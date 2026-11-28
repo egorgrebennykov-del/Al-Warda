@@ -1,5 +1,8 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { bustProductImageCache } from "../../../utils/perfumesLite";
+
+const DEFAULT_PAD_PCT = "7.0%";
+const DEFAULT_FLACON_SCALE = "1.18";
 
 /**
  * Renders a luxury perfume card stage with a bottom-grounded cutout flacon,
@@ -13,24 +16,25 @@ export default function PerfumeCardMedia({
   children,
 }) {
   const mediaRef = useRef(null);
+  const imgRef = useRef(null);
   const [prevSrc, setPrevSrc] = useState(src);
   const [overrideSrc, setOverrideSrc] = useState(null);
-  const [padPct, setPadPct] = useState("0%");
-  const [flaconScale, setFlaconScale] = useState("1");
+  const [padPct, setPadPct] = useState(DEFAULT_PAD_PCT);
+  const [flaconScale, setFlaconScale] = useState(DEFAULT_FLACON_SCALE);
   const [loaded, setLoaded] = useState(false);
 
   if (src !== prevSrc) {
     setPrevSrc(src);
     setOverrideSrc(null);
-    setPadPct("0%");
-    setFlaconScale("1");
+    setPadPct(DEFAULT_PAD_PCT);
+    setFlaconScale(DEFAULT_FLACON_SCALE);
     setLoaded(false);
   }
 
   const activeSrc = overrideSrc || bustProductImageCache(src);
 
-  const handleLoad = (e) => {
-    const imgEl = e.currentTarget;
+  const measureFlacon = useCallback((imgEl) => {
+    if (!imgEl) return;
     if (mediaRef.current) {
       mediaRef.current.classList.remove("is-processing-photo");
     }
@@ -73,10 +77,21 @@ export default function PerfumeCardMedia({
         }
       }
     } catch {
-      // ignore cross-origin canvas scan errors
+      // Keep default grounded scale/padding if pixel read is blocked
     }
     setLoaded(true);
     imgEl.style.opacity = "1";
+  }, []);
+
+  useEffect(() => {
+    const imgEl = imgRef.current;
+    if (imgEl && imgEl.complete && imgEl.naturalWidth > 0 && !loaded) {
+      measureFlacon(imgEl);
+    }
+  }, [activeSrc, loaded, measureFlacon]);
+
+  const handleLoad = (e) => {
+    measureFlacon(e.currentTarget);
   };
 
   const handleError = (e) => {
@@ -126,8 +141,10 @@ export default function PerfumeCardMedia({
       <div className="warda-perfume-card__stage">
         {activeSrc && (
           <img
+            ref={imgRef}
             src={activeSrc}
             alt={alt}
+            crossOrigin={overrideSrc ? "anonymous" : undefined}
             className="warda-perfume-card__img"
             loading={loading}
             decoding="async"
