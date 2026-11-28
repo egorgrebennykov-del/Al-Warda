@@ -16,8 +16,8 @@ export default function Contacts() {
     });
   };
 
-  const phone = "+373 68 123 456";
-  const email = "alwardaparfumes@gmail.com";
+  const phone = "+359879405078";
+  const email = "egor.grebennykov@gmail.com";
   const addressText = t("contacts.addressValue") || "ул. „Первая“, 8240 Несебр, Болгария";
   const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent("1st Street, 8240 Nessebar, Bulgaria")}`;
 
