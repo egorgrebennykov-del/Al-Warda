@@ -1017,14 +1017,6 @@ export default function BookDetails() {
               )}
             </p>
 
-            <div className="warda-details-rating">
-              <div className="warda-stars">★★★★★</div>
-              <span className="warda-rating-num">{perfume.rating} / 5.0</span>
-              <span className="warda-reviews-count">
-                ({perfume.reviewsCount} {t("details.reviews")})
-              </span>
-            </div>
-
             {/* PRIVILEGED ACCESS: DIRECT QOGITA WHOLESALE PRODUCT LINK & ADMIN CONTROLS */}
             {isPriv && (
               <div className="warda-privileged-product-bar">
