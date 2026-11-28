@@ -360,32 +360,6 @@ export default function Sets() {
           {t("sets.heroEyebrow")}
         </span>
         <h1 className="warda-shop-title">{t("sets.heroTitle")}</h1>
-        <p className="warda-shop-subtitle">{t("sets.heroSubtitle")}</p>
-
-        {/* LUXURY ASSURANCE BENEFITS */}
-        <div className="warda-sets-benefits">
-          <div className="warda-sets-benefit-item">
-            <i className="ri-shield-star-line" />
-            <div>
-              <strong>{t("sets.benefit1Title")}</strong>
-              <span>{t("sets.benefit1Desc")}</span>
-            </div>
-          </div>
-          <div className="warda-sets-benefit-item">
-            <i className="ri-flask-line" />
-            <div>
-              <strong>{t("sets.benefit2Title")}</strong>
-              <span>{t("sets.benefit2Desc")}</span>
-            </div>
-          </div>
-          <div className="warda-sets-benefit-item">
-            <i className="ri-sparkling-2-line" />
-            <div>
-              <strong>{t("sets.benefit3Title")}</strong>
-              <span>{t("sets.benefit3Desc")}</span>
-            </div>
-          </div>
-        </div>
 
         {/* FILTER CONTROLS */}
         <div className="warda-sets-controls">
@@ -398,11 +372,6 @@ export default function Sets() {
                 icon: "ri-magic-line",
               },
               { id: "gift", label: t("sets.tabGift"), icon: "ri-gift-line" },
-              {
-                id: "samples",
-                label: t("sets.tabSamples", "Пробники"),
-                icon: "ri-flask-line",
-              },
             ].map((tab) => (
               <button
                 key={tab.id}
