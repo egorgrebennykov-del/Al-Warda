@@ -76,10 +76,6 @@ button {
 
 body {
   background-color: var(--body-color);
-  background-image: url("/assets/img/stage/site-silk-bg.webp?v=5");
-  background-repeat: repeat-y;
-  background-size: 100% auto;
-  background-position: top center;
   color: var(--text-color);
   transition: background-color 0.4s;
   overflow-x: clip;
@@ -2264,10 +2260,4 @@ a.button:hover {
   background-color: #0d0a08;
   border: 1px solid rgba(197, 160, 89, 0.3);
   border-radius: 4px;
-}
-
-@media (max-width: 768px) {
-  body {
-    background-size: 185% auto;
-  }
 }
