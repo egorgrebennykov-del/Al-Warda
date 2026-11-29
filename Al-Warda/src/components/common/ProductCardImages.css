@@ -127,7 +127,7 @@
     brightness(1.03)
     contrast(1.07)
     saturate(1.12)
-    drop-shadow(0 16px 26px rgba(0, 0, 0, 0.88)) !important;
+    drop-shadow(0 0 18px rgba(0, 0, 0, 0.78)) !important;
 }
 
 .warda-perfume-card:hover .warda-perfume-card__img {
@@ -151,23 +151,42 @@
   display: block;
   object-fit: fill;
   mix-blend-mode: screen;
-  filter: brightness(1.06);
+  filter: brightness(1.22) saturate(1.12);
   -webkit-mask-image: radial-gradient(
-    ellipse 54% 56% at 50% 56%,
-    #000 45%,
-    rgba(0, 0, 0, 0.65) 70%,
-    transparent 96%
+    ellipse 72% 58% at 50% 56%,
+    #000 58%,
+    rgba(0, 0, 0, 0.72) 78%,
+    transparent 98%
   );
   mask-image: radial-gradient(
-    ellipse 54% 56% at 50% 56%,
-    #000 45%,
-    rgba(0, 0, 0, 0.65) 70%,
-    transparent 96%
+    ellipse 72% 58% at 50% 56%,
+    #000 58%,
+    rgba(0, 0, 0, 0.72) 78%,
+    transparent 98%
   );
 }
 
 .warda-perfume-card__horizon {
-  display: none;
+  display: block;
+  position: absolute;
+  left: 4%;
+  right: 4%;
+  bottom: -1px;
+  height: 3px;
+  z-index: 4;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(245, 204, 110, 0.52) 18%,
+    rgba(255, 232, 165, 0.95) 50%,
+    rgba(245, 204, 110, 0.52) 82%,
+    transparent 100%
+  );
+  box-shadow:
+    0 0 14px 3px rgba(245, 204, 110, 0.45),
+    0 0 28px 6px rgba(212, 175, 55, 0.25);
 }
 
 .warda-perfume-card__reflection {
