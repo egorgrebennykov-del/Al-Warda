@@ -131,11 +131,11 @@ export default function Footer() {
             </span>
             <span className="warda-footer__info-item">
               <i className="ri-phone-line" />
-              <a href="tel:+37368123456">+373 68 123 456</a>
+              <a href="tel:+359879405078">+359879405078</a>
             </span>
             <span className="warda-footer__info-item">
               <i className="ri-map-pin-line" />
-              <span>{t("footer.location")}</span>
+              <span>ул. „Первая“, 8240 Несебр, Болгария</span>
             </span>
           </div>
 
