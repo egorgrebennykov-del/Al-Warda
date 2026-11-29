@@ -218,23 +218,16 @@ export default function Home() {
 
         <div className="warda-hero__visual">
           <div className="warda-hero__img-frame">
-            <picture>
-              <source
-                media="(max-width: 640px)"
-                srcSet="/assets/img/perfumes/al-warda-hero-20261129-mobile.webp"
-                type="image/webp"
-              />
-              <img
-                src="/assets/img/perfumes/al-warda-hero-20261129.webp"
-                alt="Al-Warda Royal Fragrance"
-                className="warda-hero__img"
-                loading="eager"
-                fetchPriority="high"
-                decoding="async"
-                width="1600"
-                height="1066"
-              />
-            </picture>
+            <img
+              src="/assets/img/perfumes/al-warda-hero-20261129.jpg"
+              alt="Al-Warda Royal Fragrance"
+              className="warda-hero__img"
+              loading="eager"
+              fetchPriority="high"
+              decoding="async"
+              width="1024"
+              height="429"
+            />
           </div>
         </div>
       </section>

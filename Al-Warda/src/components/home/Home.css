@@ -9,12 +9,11 @@
 
 /* 1. HERO SECTION */
 .warda-hero {
-  display: grid;
-  grid-template-columns: 1fr;
+  display: flex;
   align-items: center;
-  min-height: clamp(460px, 46vw, 620px);
-  padding-top: 2rem;
-  padding-bottom: 2.5rem;
+  min-height: 0;
+  padding-top: 0.75rem;
+  padding-bottom: 2rem;
   position: relative;
 }
 
@@ -22,9 +21,12 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  max-width: 520px;
+  max-width: 47%;
   z-index: 3;
-  position: relative;
+  position: absolute;
+  left: 2.25rem;
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 .warda-hero__title {
@@ -111,14 +113,13 @@
 
 /* Hero Visual */
 .warda-hero__visual {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  width: 100%;
   display: flex;
-  justify-content: flex-end;
-  align-items: stretch;
+  justify-content: center;
+  align-items: center;
   margin: 0;
   z-index: 1;
-  pointer-events: none;
 }
 
 .warda-hero__visual::before {
@@ -140,47 +141,43 @@
   position: relative;
   width: 100%;
   max-width: none;
-  height: 100%;
+  height: auto;
   min-height: 0;
   border-radius: 0;
   overflow: hidden;
   background: transparent;
   box-shadow: none;
   z-index: 1;
-  -webkit-mask-image:
-    radial-gradient(ellipse 96% 94% at 54% 50%, #000 76%, rgba(0, 0, 0, 0.72) 89%, transparent 100%);
-  mask-image:
-    radial-gradient(ellipse 96% 94% at 54% 50%, #000 76%, rgba(0, 0, 0, 0.72) 89%, transparent 100%);
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 
 .warda-hero__img-frame::after {
   content: "";
   position: absolute;
-  inset: -2px;
+  inset: -1px;
   pointer-events: none;
   z-index: 2;
   background:
-    linear-gradient(to right, var(--body-color, #080605) 0%, rgba(8, 6, 5, 0.55) 18%, rgba(8, 6, 5, 0.18) 42%, transparent 58%, transparent 91%, var(--body-color, #080605) 100%),
-    linear-gradient(to bottom, var(--body-color, #080605) 0%, transparent 10%, transparent 88%, var(--body-color, #080605) 100%);
+    linear-gradient(to right, var(--body-color, #080605) 0%, transparent 4%, transparent 96%, var(--body-color, #080605) 100%),
+    linear-gradient(to bottom, var(--body-color, #080605) 0%, transparent 4%, transparent 95%, var(--body-color, #080605) 100%);
 }
 
 .warda-hero__img {
   width: 100%;
-  height: 100%;
+  height: auto;
   display: block;
-  object-fit: cover;
-  object-position: right center;
+  object-fit: contain;
+  object-position: center center;
   background: transparent;
-  transform: scale(1.02);
-  filter: contrast(1.05) saturate(1.08) brightness(1.03);
-  transition:
-    transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
-    filter 0.7s ease;
+  transform: none;
+  filter: none;
+  transition: none;
 }
 
 .warda-hero__img-frame:hover .warda-hero__img {
-  transform: scale(1.04);
-  filter: contrast(1.08) saturate(1.12) brightness(1.06);
+  transform: none;
+  filter: none;
 }
 
 /* 2. CATEGORIES CAROUSEL (BRIGHT, SEAMLESS, REALISTIC WITHOUT FRAMES) */
@@ -528,7 +525,7 @@
 
 @media screen and (max-width: 900px) {
   .warda-hero {
-    grid-template-columns: 1fr;
+    flex-direction: column;
     text-align: center;
     gap: 1rem;
     min-height: auto;
@@ -536,41 +533,29 @@
     padding-bottom: 1.5rem;
   }
   .warda-hero__content {
+    position: static;
+    transform: none;
     align-items: center;
     max-width: none;
   }
   .warda-hero__visual {
     position: relative;
-    inset: auto;
-    margin-top: -0.5rem;
-    margin-left: -1rem;
-    margin-right: -1rem;
+    margin: 0;
     justify-content: center;
   }
   .warda-hero__img-frame {
-    min-height: 300px;
+    min-height: 0;
     height: auto;
   }
   .warda-hero__img {
-    height: clamp(280px, 42vh, 420px);
+    width: 100%;
+    height: auto;
+    object-fit: contain;
     object-position: center center;
   }
   .warda-bestsellers__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 1.25rem;
-  }
-}
-
-@media screen and (min-width: 1220px) {
-  .warda-hero__visual {
-    left: 0;
-    right: calc((1220px - 100vw) / 2);
-  }
-}
-
-@media screen and (max-width: 767px) {
-  .warda-hero__visual {
-    margin-right: -1rem;
   }
 }
 
