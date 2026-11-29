@@ -22,6 +22,12 @@
 
 .warda-perfume-card .ornate-card__content {
   overflow: visible !important;
+  background: radial-gradient(
+    ellipse 92% 82% at 50% 65%,
+    rgba(8, 6, 5, 0.72) 0%,
+    rgba(8, 6, 5, 0.36) 58%,
+    rgba(8, 6, 5, 0) 90%
+  ) !important;
 }
 
 .warda-perfume-card .card-ornament {
@@ -69,7 +75,7 @@
   content: "";
   display: block;
   position: absolute;
-  inset: 0;
+  inset: -6% -10% -8% -10%;
   width: auto;
   height: auto;
   transform: none;
@@ -77,10 +83,16 @@
   border-radius: 0;
   background:
     radial-gradient(
-      ellipse 64% 52% at 50% 42%,
+      ellipse 46% 36% at 50% 42%,
       rgba(248, 218, 148, 0.22) 0%,
-      rgba(212, 175, 55, 0.09) 46%,
-      rgba(8, 6, 5, 0) 76%
+      rgba(212, 175, 55, 0.09) 42%,
+      rgba(8, 6, 5, 0) 70%
+    ),
+    radial-gradient(
+      ellipse 78% 72% at 50% 50%,
+      rgba(8, 6, 5, 0.84) 0%,
+      rgba(8, 6, 5, 0.62) 52%,
+      rgba(8, 6, 5, 0) 84%
     );
   pointer-events: none;
   z-index: 1;
@@ -122,7 +134,11 @@
   will-change: transform;
   backface-visibility: hidden;
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
-  filter: brightness(1.03) contrast(1.07) saturate(1.12) !important;
+  filter:
+    brightness(1.03)
+    contrast(1.07)
+    saturate(1.12)
+    drop-shadow(0 16px 26px rgba(0, 0, 0, 0.88)) !important;
 }
 
 .warda-perfume-card:hover .warda-perfume-card__img {
@@ -259,6 +275,7 @@
   -webkit-box-orient: vertical;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95), 0 0 18px rgba(8, 6, 5, 0.9);
 }
 
 .warda-perfume-card .warda-perfume-card__notes {
@@ -268,8 +285,9 @@
   min-height: 1.55em;
   line-height: 1.4 !important;
   overflow: visible !important;
-  color: rgba(242, 232, 212, 0.86) !important;
+  color: rgba(242, 232, 212, 0.9) !important;
   font-size: 0.8rem !important;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95);
 }
 
 .warda-perfume-card .warda-perfume-card__notes::before {
@@ -295,6 +313,7 @@
   justify-content: center;
   flex-wrap: wrap;
   gap: 0.45rem;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.95);
 }
 
 .warda-perfume-card .warda-perfume-card__action {
