@@ -20,6 +20,8 @@ import { addToCart } from "../../../utils/cart";
 import { useCartState } from "../../hooks/useCartState";
 import { useLanguage } from "../../context/languageContext";
 import { useCurrency } from "../../context/currencyContext";
+import { useAuth } from "../../context/AuthContext";
+import { isPrivileged as checkIsPrivileged } from "../../../utils/auth";
 import {
   getLocalizedCategory,
   getLocalizedGender,
@@ -737,6 +739,8 @@ const PAGE_SIZE = 24;
 
 export default function Featured() {
   const { language, t } = useLanguage();
+  const { user, isPrivileged: isPrivContext } = useAuth();
+  const isPriv = Boolean(isPrivContext || checkIsPrivileged(user));
   const { formatPrice } = useCurrency();
   const [, setMarketPricesTick] = useState(0);
   const navigate = useNavigate();
@@ -1538,7 +1542,7 @@ export default function Featured() {
             </div>
           </div>
 
-          {!loading && perfumes.length > 0 && (
+          {isPriv && !loading && perfumes.length > 0 && (
             <div className="warda-catalog-progress-bar" style={{ marginTop: "0.85rem", marginBottom: "0.85rem" }}>
               <div className="warda-progress-meta">
                 <span className="warda-catalog-count-text">
