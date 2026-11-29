@@ -1,12 +1,6 @@
 /* Al-Warda Home Luxury Aesthetic */
 .warda-home {
   background-color: var(--body-color, #080605);
-  background-image:
-    linear-gradient(to bottom, #080605 0%, rgba(8, 6, 5, 0) 260px),
-    url("/assets/img/stage/site-silk-bg.webp?v=6");
-  background-repeat: no-repeat, repeat-y;
-  background-size: 100% 260px, 100% auto;
-  background-position: top center, top 180px center;
   color: var(--text-color, #c2b59b);
   min-height: 100vh;
   padding-bottom: 2rem;
@@ -160,8 +154,22 @@
   background: transparent;
   box-shadow: none;
   z-index: 1;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 100%);
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 58%,
+    rgba(0, 0, 0, 0.72) 74%,
+    rgba(0, 0, 0, 0.28) 88%,
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    #000 0%,
+    #000 58%,
+    rgba(0, 0, 0, 0.72) 74%,
+    rgba(0, 0, 0, 0.28) 88%,
+    transparent 100%
+  );
 }
 
 .warda-hero__img-frame::after {
@@ -534,9 +542,6 @@
 }
 
 @media screen and (max-width: 900px) {
-  .warda-home {
-    background-size: 100% 220px, 185% auto;
-  }
   .warda-hero {
     flex-direction: column;
     text-align: center;
