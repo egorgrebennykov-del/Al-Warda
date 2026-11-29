@@ -200,7 +200,7 @@ export default function Home() {
   return (
     <div className="warda-home">
       {/* 1. HERO SECTION */}
-      <section className="warda-hero container">
+      <section className="warda-hero">
         <div className="warda-hero__content">
           <h1 className="warda-hero__title">
             Timeless Arabian<br />Fragrances

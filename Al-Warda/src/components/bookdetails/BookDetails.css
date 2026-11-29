@@ -888,6 +888,11 @@
 }
 
 @media screen and (max-width: 600px) {
+  .warda-details-title {
+    font-size: clamp(1.38rem, 5.4vw, 1.85rem);
+    line-height: 1.2;
+  }
+
   .warda-details-img-wrap {
     min-height: unset !important;
     height: auto !important;

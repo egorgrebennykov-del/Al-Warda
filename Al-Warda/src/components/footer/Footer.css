@@ -82,8 +82,15 @@
   .warda-footer__col--brand { gap: 0.65rem; }
   .warda-footer__desc { font-size: 0.78rem; line-height: 1.45; }
   .warda-footer__heading { margin: 0 0 0.7rem; font-size: 0.72rem; }
+  .warda-footer__col { min-width: 0; }
   .warda-footer .footer__links { gap: 0.45rem; }
-  .warda-footer .footer__link, .warda-footer__info-item a, .warda-footer__info-item { font-size: 0.78rem; }
+  .warda-footer .footer__link, .warda-footer__info-item a, .warda-footer__info-item {
+    font-size: 0.78rem;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    max-width: 100%;
+  }
   .warda-footer__badge { padding: 0.28rem 0.5rem; font-size: 0.66rem; }
   .warda-footer__info { gap: 0.55rem; margin-bottom: 0.9rem; }
   .warda-footer__payment-section { gap: 0.45rem; }

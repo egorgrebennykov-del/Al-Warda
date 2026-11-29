@@ -532,16 +532,20 @@
     flex-direction: column;
     text-align: center;
     gap: 1rem;
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
     min-height: auto;
-    padding-top: 1.25rem;
-    padding-bottom: 1.5rem;
+    padding: 1rem 0 1.25rem;
   }
   .warda-hero__content {
     position: static;
     transform: none;
     align-items: center;
-    max-width: none;
-    padding-inline: 1.5rem;
+    width: 100%;
+    max-width: 100%;
+    padding-inline: 1.25rem;
+    box-sizing: border-box;
   }
   .warda-hero__visual {
     position: relative;

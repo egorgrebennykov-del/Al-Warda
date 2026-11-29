@@ -449,6 +449,12 @@
   .warda-perfume-card .warda-perfume-card__action {
     padding-inline: 0.45rem !important;
   }
+
+  .warda-perfume-card .warda-btn--card,
+  .warda-perfume-card .warda-perfume-card__action .button {
+    min-height: 44px !important;
+    padding-block: 0.65rem !important;
+  }
 }
 
 @media (hover: none), (pointer: coarse) {

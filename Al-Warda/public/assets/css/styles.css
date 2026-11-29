@@ -2265,3 +2265,9 @@ a.button:hover {
   border: 1px solid rgba(197, 160, 89, 0.3);
   border-radius: 4px;
 }
+
+@media (max-width: 768px) {
+  body {
+    background-size: 185% auto;
+  }
+}
