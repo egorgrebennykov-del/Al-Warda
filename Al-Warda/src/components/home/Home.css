@@ -1,6 +1,12 @@
 /* Al-Warda Home Luxury Aesthetic */
 .warda-home {
   background-color: var(--body-color, #080605);
+  background-image:
+    linear-gradient(to bottom, #080605 0%, rgba(8, 6, 5, 0) 260px),
+    url("/assets/img/stage/site-silk-bg.webp?v=6");
+  background-repeat: no-repeat, repeat-y;
+  background-size: 100% 260px, 100% auto;
+  background-position: top center, top 180px center;
   color: var(--text-color, #c2b59b);
   min-height: 100vh;
   padding-bottom: 2rem;
@@ -13,13 +19,14 @@
   align-items: center;
   width: 100%;
   max-width: 100%;
-  margin: 0;
+  margin: 0 0 -1.5rem 0;
   min-height: 0;
   padding-top: 0;
-  padding-bottom: 2rem;
+  padding-bottom: 0;
   padding-left: 0;
   padding-right: 0;
   position: relative;
+  z-index: 2;
 }
 
 .warda-hero__content {
@@ -153,8 +160,8 @@
   background: transparent;
   box-shadow: none;
   z-index: 1;
-  -webkit-mask-image: none;
-  mask-image: none;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 76%, transparent 100%);
 }
 
 .warda-hero__img-frame::after {
@@ -163,8 +170,7 @@
   inset: -1px;
   pointer-events: none;
   z-index: 2;
-  background:
-    linear-gradient(to bottom, var(--body-color, #080605) 0%, transparent 4%, transparent 94%, rgba(8, 6, 5, 0.35) 100%);
+  background: linear-gradient(to bottom, var(--body-color, #080605) 0%, transparent 4%, transparent 100%);
 }
 
 .warda-hero__img {
