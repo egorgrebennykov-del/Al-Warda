@@ -1628,6 +1628,7 @@ No catalog items are attached to this turn. Respond to what the customer actuall
     aiResult = generateHeuristicResponse({
       isConversational: !isPerfumeSearch,
       latestMessage: englishLatestMessage,
+      rawMessage: latestMessage,
       foundPerfumes: sampleRequested ? foundPerfumes : foundPerfumes.filter((p) => !isSamplePerfume(p)),
       memory,
       language: "en", // AI produces in English
@@ -1713,6 +1714,7 @@ No catalog items are attached to this turn. Respond to what the customer actuall
 function generateHeuristicResponse({
   isConversational = false,
   latestMessage,
+  rawMessage = "",
   foundPerfumes,
   memory,
   language,
@@ -1722,6 +1724,7 @@ function generateHeuristicResponse({
 }) {
   const isRu = language === "ru";
   const q = (latestMessage || "").toLowerCase();
+  const combinedQ = `${q} ${(rawMessage || "").toLowerCase()}`;
 
   if (isConversational && !isPureGreeting) {
     const talk = generateConversationalFallback(q, isRu);
@@ -1829,6 +1832,30 @@ function generateHeuristicResponse({
         : `${genderIntroEn}: ${summaryList}. Click any card below to view the product page! ✨`,
       emotion: "happy",
       bookIds: foundPerfumes.map((p) => p.id),
+    };
+  }
+
+  if (
+    /\b(poop|shit|crap|fart|feces|turd|dung|urine|piss|vomit|puke|garbage|trash|dumpster|sewage|rotten|sweat|armpit|feet|foot|socks|homeless|bum|skunk)\b|(говн|дерьм|какаш|перд|моч[аиуе]|рвот|блев|мусор|помо[йек]|тухл|гнил|вон[ья]|бомж|пот[аом]|носк[аои]|подмыш)/i.test(
+      combinedQ
+    )
+  ) {
+    return {
+      message: isRu
+        ? "В коллекции Al-Warda представлены только изысканные восточные и нишевые ароматы — таких «парфюмов» у нас точно нет! 😅 Но я с радостью подберу для вас что-нибудь по-настоящему красивое: например, дымный уд, пряную ваниль, свежий бергамот или тёплую амбру."
+        : "Al-Warda only carries refined Middle Eastern and niche fragrances — we definitely don't have anything like that in stock! 😅 I'd be happy to recommend something genuinely captivating instead, such as smoky oud, spiced vanilla, fresh bergamot, or warm amber.",
+      emotion: "laughing",
+      bookIds: [],
+    };
+  }
+
+  if (!isConversational && !isPureGreeting) {
+    return {
+      message: isRu
+        ? "К сожалению, в нашем текущем каталоге Al-Warda не нашлось ароматов с таким профилем. Расскажите, какие ноты вам ещё нравятся (например, ваниль, уд, роза, цитрус или пряности), и я сразу подберу достойные варианты в наличии! ✨"
+        : "Unfortunately, I couldn't find any fragrances matching that exact profile in our current Al-Warda catalog. Let me know what other notes you enjoy (such as vanilla, oud, rose, citrus, or spices), and I'll gladly show you what we have in stock! ✨",
+      emotion: "speaking",
+      bookIds: [],
     };
   }
 
