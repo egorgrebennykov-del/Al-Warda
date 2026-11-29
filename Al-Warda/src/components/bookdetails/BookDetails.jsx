@@ -938,7 +938,7 @@ export default function BookDetails() {
               </div>
 
               {/* Photo Source Link (privileged users only) */}
-              {isPrivileged() && (() => {
+              {isPriv && (() => {
                 const sourceUrl =
                   perfume?.sourceUrl ||
                   perfume?.info?.imageGeneration?.sourceUrl ||
