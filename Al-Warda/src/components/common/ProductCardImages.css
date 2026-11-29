@@ -22,12 +22,7 @@
 
 .warda-perfume-card .ornate-card__content {
   overflow: visible !important;
-  background: radial-gradient(
-    ellipse 92% 82% at 50% 65%,
-    rgba(8, 6, 5, 0.72) 0%,
-    rgba(8, 6, 5, 0.36) 58%,
-    rgba(8, 6, 5, 0) 90%
-  ) !important;
+  background: transparent !important;
 }
 
 .warda-perfume-card .card-ornament {
@@ -75,7 +70,7 @@
   content: "";
   display: block;
   position: absolute;
-  inset: -6% -10% -8% -10%;
+  inset: 0;
   width: auto;
   height: auto;
   transform: none;
@@ -83,16 +78,10 @@
   border-radius: 0;
   background:
     radial-gradient(
-      ellipse 46% 36% at 50% 42%,
-      rgba(248, 218, 148, 0.22) 0%,
-      rgba(212, 175, 55, 0.09) 42%,
-      rgba(8, 6, 5, 0) 70%
-    ),
-    radial-gradient(
-      ellipse 78% 72% at 50% 50%,
-      rgba(8, 6, 5, 0.84) 0%,
-      rgba(8, 6, 5, 0.62) 52%,
-      rgba(8, 6, 5, 0) 84%
+      ellipse 60% 48% at 50% 42%,
+      rgba(248, 218, 148, 0.20) 0%,
+      rgba(212, 175, 55, 0.08) 44%,
+      rgba(8, 6, 5, 0) 72%
     );
   pointer-events: none;
   z-index: 1;
