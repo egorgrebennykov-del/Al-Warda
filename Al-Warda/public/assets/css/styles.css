@@ -76,6 +76,10 @@ button {
 
 body {
   background-color: var(--body-color);
+  background-image: url("/assets/img/stage/site-silk-bg.webp");
+  background-repeat: repeat-y;
+  background-size: 100% auto;
+  background-position: top center;
   color: var(--text-color);
   transition: background-color 0.4s;
   overflow-x: clip;
