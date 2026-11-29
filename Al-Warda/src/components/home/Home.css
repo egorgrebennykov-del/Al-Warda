@@ -10,12 +10,11 @@
 /* 1. HERO SECTION */
 .warda-hero {
   display: grid;
-  grid-template-columns: 0.74fr 1.46fr;
+  grid-template-columns: 1fr;
   align-items: center;
-  gap: 1rem;
-  min-height: 660px;
-  padding-top: 0.25rem;
-  padding-bottom: 2.25rem;
+  min-height: clamp(460px, 46vw, 620px);
+  padding-top: 2rem;
+  padding-bottom: 2.5rem;
   position: relative;
 }
 
@@ -23,6 +22,7 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
+  max-width: 520px;
   z-index: 3;
   position: relative;
 }
@@ -111,25 +111,25 @@
 
 /* Hero Visual */
 .warda-hero__visual {
+  position: absolute;
+  inset: 0;
   display: flex;
   justify-content: flex-end;
-  align-items: flex-start;
-  position: relative;
-  margin-top: -1.75rem;
-  margin-left: -3.5rem;
-  margin-right: -3rem;
+  align-items: stretch;
+  margin: 0;
   z-index: 1;
+  pointer-events: none;
 }
 
 .warda-hero__visual::before {
   content: "";
   position: absolute;
-  inset: 4% 6%;
+  inset: 4% 4%;
   pointer-events: none;
   z-index: 0;
   background: radial-gradient(
-    ellipse 66% 62% at 54% 50%,
-    rgba(212, 175, 55, 0.22) 0%,
+    ellipse 52% 66% at 76% 52%,
+    rgba(212, 175, 55, 0.2) 0%,
     rgba(168, 62, 32, 0.14) 38%,
     rgba(8, 6, 5, 0) 74%
   );
@@ -139,17 +139,18 @@
 .warda-hero__img-frame {
   position: relative;
   width: 100%;
-  max-width: 1060px;
-  min-height: 540px;
+  max-width: none;
+  height: 100%;
+  min-height: 0;
   border-radius: 0;
   overflow: hidden;
   background: transparent;
   box-shadow: none;
   z-index: 1;
   -webkit-mask-image:
-    radial-gradient(ellipse 96% 94% at 52% 50%, #000 76%, rgba(0, 0, 0, 0.72) 89%, transparent 100%);
+    radial-gradient(ellipse 96% 94% at 54% 50%, #000 76%, rgba(0, 0, 0, 0.72) 89%, transparent 100%);
   mask-image:
-    radial-gradient(ellipse 96% 94% at 52% 50%, #000 76%, rgba(0, 0, 0, 0.72) 89%, transparent 100%);
+    radial-gradient(ellipse 96% 94% at 54% 50%, #000 76%, rgba(0, 0, 0, 0.72) 89%, transparent 100%);
 }
 
 .warda-hero__img-frame::after {
@@ -159,27 +160,27 @@
   pointer-events: none;
   z-index: 2;
   background:
-    linear-gradient(to right, var(--body-color, #080605) 0%, transparent 9%, transparent 91%, var(--body-color, #080605) 100%),
-    linear-gradient(to bottom, var(--body-color, #080605) 0%, transparent 8%, transparent 90%, var(--body-color, #080605) 100%);
+    linear-gradient(to right, var(--body-color, #080605) 0%, rgba(8, 6, 5, 0.55) 18%, rgba(8, 6, 5, 0.18) 42%, transparent 58%, transparent 91%, var(--body-color, #080605) 100%),
+    linear-gradient(to bottom, var(--body-color, #080605) 0%, transparent 10%, transparent 88%, var(--body-color, #080605) 100%);
 }
 
 .warda-hero__img {
   width: 100%;
-  height: clamp(500px, 58vh, 670px);
+  height: 100%;
   display: block;
   object-fit: cover;
-  object-position: center 45%;
+  object-position: right center;
   background: transparent;
-  transform: scale(1.06);
-  filter: contrast(1.06) saturate(1.08) brightness(1.04);
+  transform: scale(1.02);
+  filter: contrast(1.05) saturate(1.08) brightness(1.03);
   transition:
     transform 0.7s cubic-bezier(0.2, 0.8, 0.2, 1),
     filter 0.7s ease;
 }
 
 .warda-hero__img-frame:hover .warda-hero__img {
-  transform: scale(1.1);
-  filter: contrast(1.09) saturate(1.14) brightness(1.07);
+  transform: scale(1.04);
+  filter: contrast(1.08) saturate(1.12) brightness(1.06);
 }
 
 /* 2. CATEGORIES CAROUSEL (BRIGHT, SEAMLESS, REALISTIC WITHOUT FRAMES) */
@@ -532,21 +533,27 @@
     gap: 1rem;
     min-height: auto;
     padding-top: 1.25rem;
+    padding-bottom: 1.5rem;
   }
   .warda-hero__content {
     align-items: center;
+    max-width: none;
   }
   .warda-hero__visual {
+    position: relative;
+    inset: auto;
     margin-top: -0.5rem;
     margin-left: -1rem;
     margin-right: -1rem;
     justify-content: center;
   }
   .warda-hero__img-frame {
-    min-height: 360px;
+    min-height: 300px;
+    height: auto;
   }
   .warda-hero__img {
-    height: clamp(360px, 48vh, 480px);
+    height: clamp(280px, 42vh, 420px);
+    object-position: center center;
   }
   .warda-bestsellers__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -556,8 +563,8 @@
 
 @media screen and (min-width: 1220px) {
   .warda-hero__visual {
-    margin-left: -4.5rem;
-    margin-right: calc((1220px - 100vw) / 2);
+    left: 0;
+    right: calc((1220px - 100vw) / 2);
   }
 }
 

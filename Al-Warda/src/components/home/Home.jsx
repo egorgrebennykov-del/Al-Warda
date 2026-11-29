@@ -221,11 +221,11 @@ export default function Home() {
             <picture>
               <source
                 media="(max-width: 640px)"
-                srcSet="/assets/img/perfumes/al-warda-rose-smoke-mobile.webp"
+                srcSet="/assets/img/perfumes/al-warda-hero-20261129-mobile.webp"
                 type="image/webp"
               />
               <img
-                src="/assets/img/perfumes/al-warda-rose-smoke-cropped.webp?v=grand-hero-20261108"
+                src="/assets/img/perfumes/al-warda-hero-20261129.webp"
                 alt="Al-Warda Royal Fragrance"
                 className="warda-hero__img"
                 loading="eager"
