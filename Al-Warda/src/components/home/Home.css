@@ -11,9 +11,14 @@
 .warda-hero {
   display: flex;
   align-items: center;
+  width: 100%;
+  max-width: 100%;
+  margin: 0;
   min-height: 0;
-  padding-top: 0.75rem;
+  padding-top: 0;
   padding-bottom: 2rem;
+  padding-left: 0;
+  padding-right: 0;
   position: relative;
 }
 
@@ -21,10 +26,10 @@
   display: flex;
   flex-direction: column;
   justify-content: center;
-  max-width: 47%;
+  max-width: 44%;
   z-index: 3;
   position: absolute;
-  left: 2.25rem;
+  left: max(2.25rem, calc((100vw - 1220px) / 2 + 1.5rem));
   top: 50%;
   transform: translateY(-50%);
 }
@@ -159,8 +164,7 @@
   pointer-events: none;
   z-index: 2;
   background:
-    linear-gradient(to right, var(--body-color, #080605) 0%, transparent 4%, transparent 96%, var(--body-color, #080605) 100%),
-    linear-gradient(to bottom, var(--body-color, #080605) 0%, transparent 4%, transparent 95%, var(--body-color, #080605) 100%);
+    linear-gradient(to bottom, var(--body-color, #080605) 0%, transparent 4%, transparent 94%, var(--body-color, #080605) 100%);
 }
 
 .warda-hero__img {
@@ -537,6 +541,7 @@
     transform: none;
     align-items: center;
     max-width: none;
+    padding-inline: 1.5rem;
   }
   .warda-hero__visual {
     position: relative;
