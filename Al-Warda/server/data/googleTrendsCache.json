@@ -65310,5 +65310,18 @@
     "max": 0,
     "passed": false,
     "checkedAt": "2026-11-21T18:26:25.827163+00:00"
+  },
+  "lattafa khamrah": {
+    "query": "Lattafa Khamrah",
+    "scores": {
+      "BG": 34,
+      "RO": 77,
+      "GR": 27,
+      "HU": 100
+    },
+    "avg": 59.5,
+    "max": 100,
+    "passed": true,
+    "checkedAt": "2026-11-23T13:23:04.648930+00:00"
   }
 }
