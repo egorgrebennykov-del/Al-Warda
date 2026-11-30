@@ -14,6 +14,11 @@ import {
   hasCompletedGeneratedImage,
   getPerfumeDetailsById,
 } from "../../../utils/perfumes";
+import {
+  classifyPerfumePalette,
+  normalizePaletteCategoryId,
+  PALETTE_CATEGORY_IDS,
+} from "../../../utils/fragrancePaletteClassifier";
 import PerfumeCardMedia from "../common/PerfumeCardMedia";
 import QogitaPriceBadge from "../common/QogitaPriceBadge";
 import { addToCart } from "../../../utils/cart";
@@ -572,80 +577,18 @@ function buildPerfumeNotesText(p) {
     .toLowerCase();
 }
 
-function matchesCategoryKey(p, catKey, allNotesText) {
+function matchesCategoryKey(p, catKey, allNotesText, paletteMap = null) {
+  const normalizedPaletteId = normalizePaletteCategoryId(catKey);
+  if (PALETTE_CATEGORY_IDS.includes(normalizedPaletteId)) {
+    const classification =
+      (paletteMap && paletteMap.get(String(p?.id))) ||
+      classifyPerfumePalette(p);
+    return classification.categories.includes(normalizedPaletteId);
+  }
+
   const pCat = (p.category || "").toLowerCase();
   const pInfoCat =
     `${p.info?.category || ""} ${p.categoryName || ""} ${p.categoryRu || ""} ${p.categoryEn || ""}`.toLowerCase();
-  if (catKey === "fresh" || catKey === "aquatic") {
-    return (
-      pCat === "fresh" ||
-      pCat === "aquatic" ||
-      pInfoCat.includes("свеж") ||
-      pInfoCat.includes("морск") ||
-      pInfoCat.includes("акват") ||
-      allNotesText.includes("морск") ||
-      allNotesText.includes("мят")
-    );
-  }
-  if (catKey === "fougere" || catKey === "woody-fougere") {
-    return (
-      pCat === "fougere" ||
-      pCat === "woody-fougere" ||
-      pInfoCat.includes("фужер") ||
-      allNotesText.includes("лаванд") ||
-      allNotesText.includes("мох")
-    );
-  }
-  if (catKey === "citrus" || catKey === "citrus-fresh") {
-    return (
-      pCat === "citrus" ||
-      pCat === "citrus-fresh" ||
-      pInfoCat.includes("цитрус") ||
-      allNotesText.includes("грейпфрут") ||
-      allNotesText.includes("лимон")
-    );
-  }
-  if (catKey === "spicy" || catKey === "spices") {
-    return (
-      pCat === "spicy" ||
-      pCat === "spices" ||
-      pInfoCat.includes("прян") ||
-      pInfoCat.includes("специ") ||
-      allNotesText.includes("кардамон") ||
-      allNotesText.includes("шафран") ||
-      allNotesText.includes("кориц")
-    );
-  }
-  if (catKey === "gourmand") {
-    return (
-      pCat === "gourmand" ||
-      pInfoCat.includes("гурман") ||
-      allNotesText.includes("карамел") ||
-      allNotesText.includes("ванил") ||
-      allNotesText.includes("миндал") ||
-      allNotesText.includes("вишн")
-    );
-  }
-  if (catKey === "floral") {
-    return (
-      pCat === "floral" ||
-      pInfoCat.includes("цвет") ||
-      pInfoCat.includes("роз") ||
-      allNotesText.includes("дамасская роза") ||
-      allNotesText.includes("таифская роза") ||
-      allNotesText.includes("жасмин")
-    );
-  }
-  if (catKey === "oud" || catKey === "wood") {
-    return (
-      pCat === "oud" ||
-      pCat === "wood" ||
-      pInfoCat.includes("уд") ||
-      pInfoCat.includes("древ") ||
-      allNotesText.includes("благородный уд") ||
-      allNotesText.includes("дымный ладан")
-    );
-  }
   if (catKey === "oriental") {
     return (
       pCat === "spicy" ||
@@ -1130,15 +1073,30 @@ export default function Featured() {
       .sort((a, b) => a.localeCompare(b));
   }, [perfumes]);
 
+  const perfumePaletteMap = useMemo(() => {
+    const map = new Map();
+    for (const p of perfumes || []) {
+      if (p && p.id != null) {
+        map.set(String(p.id), classifyPerfumePalette(p));
+      }
+    }
+    return map;
+  }, [perfumes]);
+
   const availableCategories = useMemo(() => {
     if (!perfumes || perfumes.length === 0) return categories;
     return categories.filter((cat) => {
       const catKey = (cat.slug || cat.id || "").toLowerCase();
       return perfumes.some((p, idx) =>
-        matchesCategoryKey(p, catKey, perfumeNotesTexts[idx] || ""),
+        matchesCategoryKey(
+          p,
+          catKey,
+          perfumeNotesTexts[idx] || "",
+          perfumePaletteMap,
+        ),
       );
     });
-  }, [categories, perfumes, perfumeNotesTexts]);
+  }, [categories, perfumes, perfumeNotesTexts, perfumePaletteMap]);
 
   const availableNotes = useMemo(() => {
     if (!perfumes || perfumes.length === 0) return [];
@@ -1242,7 +1200,7 @@ export default function Featured() {
         // 1. Categories filter (OR within categories)
         if (selectedCategories.length > 0) {
           const matchesAnyCat = selectedCategories.some((catKey) =>
-            matchesCategoryKey(p, catKey, allNotesText),
+            matchesCategoryKey(p, catKey, allNotesText, perfumePaletteMap),
           );
           if (!matchesAnyCat) return false;
         }
