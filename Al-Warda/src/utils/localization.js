@@ -694,7 +694,7 @@ export function getLocalizedSampleDesc(sampleKey, language = "ru") {
 /**
  * Format fallback product description in the selected language using localized pyramid notes
  */
-export function formatFallbackDescription(name, brand, top, heart, base, lang = "ru") {
+export function formatFallbackDescription(name, brand, top, heart, base, lang = "ru", options = {}) {
   const l = String(lang || "ru").toLowerCase();
   const formatList = (items) => {
     let arr = items;
@@ -707,24 +707,97 @@ export function formatFallbackDescription(name, brand, top, heart, base, lang = 
 
   // Never invent notes. If there is no generated pyramid, describe the fragrance
   // without naming any notes.
-  const noteList = [formatList(top), formatList(heart), formatList(base)].filter(Boolean).join(", ");
+  const topList = formatList(top);
+  const heartList = formatList(heart);
+  const baseList = formatList(base);
   const safeName = name || (l === "ru" ? "Аромат" : "Fragrance");
   const safeBrand = brand || "Al Warda";
+  const category = options?.category ? String(options.category).trim() : "";
+  const longevity = options?.longevity ? String(options.longevity).trim() : "";
+  const isSet = Boolean(options?.isSet);
 
-  if (l === "ru") {
-    return `${safeName} от легендарного дома ${safeBrand} — утонченное воплощение арабской парфюмерной традиции.${noteList ? ` Аромат раскрывается нотами ${noteList}.` : ""}`;
-  }
-  if (l === "hu") {
-    return `A(z) ${safeBrand} ház ${safeName} alkotása az autentikus arab parfümkészítés mesterműve.${noteList ? ` Az illat ${noteList} jegyekkel bontakozik ki.` : ""}`;
-  }
-  if (l === "bg") {
-    return `${safeName} от легендарната къща ${safeBrand} е изискано въплъщение на арабската парфюмерийна традиция.${noteList ? ` Ароматът се разкрива с нотки на ${noteList}.` : ""}`;
-  }
-  if (l === "el") {
-    return `Το ${safeName} από τον θρυλικό οίκο ${safeBrand} αποτελεί αυθεντικό αριστούργημα της ανατολίτικης αρωματοποιίας.${noteList ? ` Το άρωμα ανοίγει με νότες από ${noteList}.` : ""}`;
-  }
-  if (l === "ro") {
-    return `${safeName} creat de celebra casă ${safeBrand} este o întruchipare rafinată a tradiției parfumeriei arabe.${noteList ? ` Parfumul se deschide cu note de ${noteList}.` : ""}`;
-  }
-  return `${safeName} by ${safeBrand} is an authentic luxury Arabian fragrance.${noteList ? ` The fragrance unfolds with ${noteList}.` : ""}`;
+  const templates = {
+    ru: {
+      intro: isSet
+        ? `${safeName} от легендарного дома ${safeBrand} — эксклюзивный подарочный набор оригинальных селективных композиций в фирменном футляре${category ? ` (${category.toLowerCase()})` : ""}.`
+        : `${safeName} от легендарного дома ${safeBrand} — утонченное воплощение арабской парфюмерной традиции${category ? ` (${category.toLowerCase()})` : ""}.`,
+      top: (n) => `С первых мгновений композиция завораживает ярким вступлением, в котором гармонично переплетаются ноты ${n}.`,
+      heart: (n) => `Постепенно согреваясь на коже, аромат раскрывает своё богатое и чувственное сердце из нот ${n}, придающих звучанию глубину и объём.`,
+      base: (n) => `В финале остаётся благородный, обволакивающий шлейф${longevity ? ` (стойкость ${longevity})` : ""}, сотканный из оттенков ${n}.`,
+      noNotes: `Композиция раскрывается многогранно и постепенно, оставляя благородный, бархатистый и долгоиграющий шлейф${longevity ? ` со стойкостью ${longevity}` : ""}.`,
+      closing: isSet
+        ? `Прекрасная возможность познакомиться с культовыми ароматами бренда и подобрать композицию для любого настроения и особого повода.`
+        : `Изысканный баланс восточной роскоши и современной элегантности делает этот аромат великолепным выбором как для дневных образов, так и для особенных вечерних выходов.`,
+    },
+    en: {
+      intro: isSet
+        ? `${safeName} by ${safeBrand} is an authentic luxury Arabian fragrance discovery set in a refined presentation coffret${category ? ` (${category.toLowerCase()})` : ""}.`
+        : `${safeName} by ${safeBrand} is an authentic luxury Arabian fragrance crafted in the finest traditions of niche perfumery${category ? ` (${category.toLowerCase()})` : ""}.`,
+      top: (n) => `From the very first spritz, the composition captivates with a vibrant opening where ${n} intertwine in effortless harmony.`,
+      heart: (n) => `As it warms on the skin, the fragrance reveals an alluring, expressive heart of ${n}, lending remarkable depth, warmth, and dimension.`,
+      base: (n) => `In the dry-down, it settles into a velvety, long-lasting sillage${longevity ? ` (longevity ${longevity})` : ""} woven from refined accents of ${n}.`,
+      noNotes: `The composition unfolds gradually and gracefully on the skin, leaving a noble, enveloping, and long-lasting sillage${longevity ? ` with ${longevity} longevity` : ""}.`,
+      closing: isSet
+        ? `A wonderful opportunity to explore iconic creations of the house and find your signature scent for every mood and special occasion.`
+        : `This exquisite balance of Oriental opulence and modern elegance makes it a captivating choice for both daytime wear and memorable evening occasions.`,
+    },
+    ro: {
+      intro: isSet
+        ? `${safeName} creat de celebra casă ${safeBrand} este un set exclusivist de parfumuri arăbești autentice într-o prezentare rafinată${category ? ` (${category.toLowerCase()})` : ""}.`
+        : `${safeName} creat de celebra casă ${safeBrand} este o întruchipare rafinată a tradiției parfumeriei arabe de lux${category ? ` (${category.toLowerCase()})` : ""}.`,
+      top: (n) => `Încă din primele clipe, compoziția cucerește printr-o deschidere vibrantă, în care se împletesc armonios notele de ${n}.`,
+      heart: (n) => `Pe măsură ce se încălzește pe piele, parfumul își dezvăluie inima bogată și senzuală din ${n}, oferind profunzime și caracter.`,
+      base: (n) => `În final, lasă o trenă nobilă, catifelată și persistentă${longevity ? ` (persistență ${longevity})` : ""}, țesută din acorduri rafinate de ${n}.`,
+      noNotes: `Compoziția se dezvoltă treptat și armonios pe piele, lăsând o trenă nobilă, învăluitoare și de lungă durată${longevity ? ` (persistență ${longevity})` : ""}.`,
+      closing: isSet
+        ? `O ocazie minunată de a descoperi creațiile emblematice ale casei și de a alege aroma potrivită pentru orice stare de spirit sau moment special.`
+        : `Echilibrul desăvârșit dintre opulența orientală și eleganța modernă face din acest parfum o alegere memorabilă atât pentru zi, cât și pentru seri deosebite.`,
+    },
+    bg: {
+      intro: isSet
+        ? `${safeName} от легендарната къща ${safeBrand} е ексклузивен подаръчен комплект от автентични нишови композиции в елегантна кутия${category ? ` (${category.toLowerCase()})` : ""}.`
+        : `${safeName} от легендарната къща ${safeBrand} е изискано въплъщение на арабската парфюмерийна традиция${category ? ` (${category.toLowerCase()})` : ""}.`,
+      top: (n) => `Още от първите мигове композицията пленява с ярко начало, в което хармонично се преплитат нотки на ${n}.`,
+      heart: (n) => `Постепенно стопляйки се върху кожата, ароматът разкрива богатото си и чувствено сърце от ${n}, което придава дълбочина и обем.`,
+      base: (n) => `На финала остава благороден, кадифен и дълготраен шлейф${longevity ? ` (трайност ${longevity})` : ""}, изтъкан от нюанси на ${n}.`,
+      noNotes: `Композицията се разгръща многопластово и постепенно, оставяйки благороден, обгръщащ и дълготраен шлейф${longevity ? ` с трайност ${longevity}` : ""}.`,
+      closing: isSet
+        ? `Прекрасна възможност да се запознаете с емблематичните аромати на марката и да откриете своя любим подпис за всеки специален повод.`
+        : `Изисканият баланс между ориенталски разкош и съвременна елегантност прави този аромат чудесен избор както за ежедневието, така и за специални вечерни моменти.`,
+    },
+    hu: {
+      intro: isSet
+        ? `A(z) ${safeBrand} ház ${safeName} alkotása egy exkluzív, autentikus arab parfümöket tartalmazó ajándékszett elegáns díszdobozban${category ? ` (${category.toLowerCase()})` : ""}.`
+        : `A(z) ${safeBrand} ház ${safeName} alkotása az autentikus arab parfümkészítés mesterműve${category ? ` (${category.toLowerCase()})` : ""}.`,
+      top: (n) => `Az első pillanattól kezdve lenyűgöz élénk nyitányával, amelyben a(z) ${n} jegyei harmonikusan fonódnak össze.`,
+      heart: (n) => `Ahogy a bőrön felmelegszik, az illat kibontakoztatja gazdag és érzéki szívét, amelyet ${n} alkot, különleges mélységet és karaktert adva neki.`,
+      base: (n) => `A lecsengésben nemes, bársonyos és hosszan tartó illatfelhőt hagy maga után${longevity ? ` (${longevity} tartóssággal)` : ""}, amelyet ${n} finom tónusai szőnek át.`,
+      noNotes: `A kompozíció fokozatosan és kifinomultan bontakozik ki a bőrön, nemes, körülölelő és hosszan tartó hatást nyújtva${longevity ? ` (${longevity} tartóssággal)` : ""}.`,
+      closing: isSet
+        ? `Kiváló lehetőség a parfümház ikonikus illatainak megismerésére, hogy minden hangulathoz és különleges alkalomhoz megtalálja a tökéletes választást.`
+        : `A keleti fényűzés és a modern elegancia kifinomult egyensúlya ideális választássá teszi mind a nappali viselethez, mind a különleges esti alkalmakhoz.`,
+    },
+    el: {
+      intro: isSet
+        ? `Το ${safeName} από τον θρυλικό οίκο ${safeBrand} είναι ένα εκλεπτυσμένο σετ δώρου με αυθεντικές αραβικές συνθέσεις σε πολυτελή κασετίνα${category ? ` (${category.toLowerCase()})` : ""}.`
+        : `Το ${safeName} από τον θρυλικό οίκο ${safeBrand} αποτελεί αυθεντικό αριστούργημα της ανατολίτικης αρωματοποιίας${category ? ` (${category.toLowerCase()})` : ""}.`,
+      top: (n) => `Από την πρώτη στιγμή, η σύνθεση μαγεύει με ένα ζωντανό άνοιγμα όπου οι νότες από ${n} συνδυάζονται αρμονικά.`,
+      heart: (n) => `Καθώς ζεσταίνεται στο δέρμα, το άρωμα αποκαλύπτει μια πλούσια και αισθησιακή καρδιά από ${n}, χαρίζοντας βάθος και χαρακτήρα.`,
+      base: (n) => `Στο τελείωμα αφήνει ένα ευγενές, βελούδινο και μακράς διάρκειας ίχνος${longevity ? ` (διάρκεια ${longevity})` : ""}, υφασμένο από εκλεπτυσμένες νότες ${n}.`,
+      noNotes: `Η σύνθεση ξεδιπλώνεται σταδιακά και αρμονικά πάνω στο δέρμα, αφήνοντας ένα αριστοκρατικό και μακράς διάρκειας αρωματικό ίχνος${longevity ? ` (διάρκεια ${longevity})` : ""}.`,
+      closing: isSet
+        ? `Μια υπέροχη ευκαιρία να γνωρίσετε τις εμβληματικές δημιουργίες του οίκου και να επιλέξετε το άρωμα που ταιριάζει σε κάθε ξεχωριστή περίσταση.`
+        : `Η εκλεπτυσμένη ισορροπία ανάμεσα στην ανατολίτικη πολυτέλεια και τη σύγχρονη κομψότητα το καθιστά ιδανική επιλογή τόσο για την ημέρα όσο και για ξεχωριστές βραδινές εμφανίσεις.`,
+    },
+  };
+
+  const t = templates[l] || templates.en;
+  const parts = [t.intro];
+  if (topList) parts.push(t.top(topList));
+  if (heartList) parts.push(t.heart(heartList));
+  if (baseList) parts.push(t.base(baseList));
+  if (!topList && !heartList && !baseList) parts.push(t.noNotes);
+  parts.push(t.closing);
+
+  return parts.join(" ");
 }

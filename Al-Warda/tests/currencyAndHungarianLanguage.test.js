@@ -455,4 +455,19 @@ test("formatFallbackDescription generates natural, fully localized fragrance des
   assert.match(enDesc, /Pink Pepper/);
   assert.match(enDesc, /White Musk/);
   assert.ok(!/[а-яА-ЯёЁ]/.test(enDesc), "English description must not contain Cyrillic");
+
+  // All languages should have comparably rich, full-length descriptions (not short 1-sentence stubs)
+  const ruDesc = formatFallbackDescription("Raghba", "Lattafa", top, heart, base, "ru");
+  for (const [langCode, desc] of [
+    ["en", enDesc],
+    ["ro", roDesc],
+    ["bg", bgDesc],
+    ["hu", huDesc],
+    ["el", elDesc],
+  ]) {
+    assert.ok(
+      desc.length >= ruDesc.length * 0.85,
+      `Expected ${langCode} description (${desc.length} chars) to be comparably long to Russian (${ruDesc.length} chars)`,
+    );
+  }
 });

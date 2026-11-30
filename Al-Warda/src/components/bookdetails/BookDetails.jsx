@@ -739,11 +739,20 @@ export default function BookDetails() {
     }
   }
 
+  const ruBaselineLen = (
+    enrichedPerfume?.descriptionRu ||
+    enrichedPerfume?.description ||
+    ""
+  ).length;
+
   const isCorruptedOrNonNative =
     !displayDesc ||
     displayDesc.includes("Сертифицированная оригинальная") ||
     displayDesc.length < 25 ||
-    (language !== "ru" && language !== "bg" && /[а-яА-ЯёЁ]/.test(displayDesc));
+    (language !== "ru" && language !== "bg" && /[а-яА-ЯёЁ]/.test(displayDesc)) ||
+    (language !== "ru" &&
+      ((ruBaselineLen >= 180 && displayDesc.length < ruBaselineLen * 0.65) ||
+        displayDesc.length < 150));
 
   if (isCorruptedOrNonNative) {
     displayDesc = formatFallbackDescription(
@@ -753,6 +762,15 @@ export default function BookDetails() {
       heartNotes,
       baseNotes,
       language,
+      {
+        category: enrichedPerfume?.category
+          ? getLocalizedCategory(enrichedPerfume.category, language)
+          : "",
+        longevity: enrichedPerfume?.longevity
+          ? getLocalizedLongevity(enrichedPerfume.longevity, language)
+          : "",
+        isSet,
+      },
     );
   }
 

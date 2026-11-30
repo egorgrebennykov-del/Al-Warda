@@ -1411,22 +1411,22 @@ export function generateRichPerfumeDescriptions({
   const enClauses = [];
   if (topStrEn) {
     enClauses.push(
-      `From the very first spritz, the composition captivates with a vibrant opening of ${topStrEn}.`,
+      `From the very first spritz, the composition captivates with a vibrant opening in which ${topStrEn} intertwine in effortless harmony.`,
     );
   }
   if (heartStrEn) {
     enClauses.push(
-      `As it warms on the skin, the fragrance reveals an alluring heart of ${heartStrEn}, lending remarkable depth and dimension.`,
+      `As it gradually warms on the skin, the fragrance reveals an alluring, expressive heart of ${heartStrEn}, lending remarkable depth, warmth, and dimension.`,
     );
   }
   if (baseStrEn) {
     enClauses.push(
-      `It settles into a velvety, long-lasting sillage (longevity ${longevityEn}) crafted from ${baseStrEn}.`,
+      `In the dry-down, it settles into a noble, velvety, long-lasting sillage (longevity ${longevityEn}) woven from refined accents of ${baseStrEn}.`,
     );
   }
   if (!enClauses.length) {
     enClauses.push(
-      `The composition unfolds gradually and leaves a noble, long-lasting sillage (longevity ${longevityEn}).`,
+      `The composition unfolds gradually and gracefully on the skin, leaving a noble, velvety, long-lasting sillage (longevity ${longevityEn}).`,
     );
   }
 
@@ -2044,7 +2044,7 @@ export function ensurePerfumeEnrichment(p) {
       descRu.includes("С первых мгновений композиция завораживает")
     ) {
       descRu = `Эксклюзивный подарочный набор ${name} от парфюмерного дома ${brand}. Включает коллекцию оригинальных селективных композиций в фирменном футляре. Прекрасная возможность познакомиться с культовыми ароматами бренда и найти своего персонального фаворита.`;
-      descEn = `Exclusive fragrance discovery gift set ${name} by ${brand}. Features a curated collection of authentic niche miniatures in a presentation coffret.`;
+      descEn = `Exclusive fragrance discovery gift set ${name} by the house of ${brand}. Features a curated collection of authentic selective compositions in a signature presentation coffret. A wonderful opportunity to explore iconic creations of the brand and find your personal signature scent.`;
     }
   } else {
     if (isGenericOrShortDescription(descRu)) {
