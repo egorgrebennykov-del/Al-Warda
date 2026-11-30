@@ -62,7 +62,7 @@ const CATEGORY_DEFINITIONS = {
       { id: "lime", patterns: ["лайм", "lime"], weight: 1.2 },
       { id: "grapefruit", patterns: ["грейпфрут", "grapefruit", "помело", "pomelo"], weight: 1.3 },
       { id: "mandarin", patterns: ["мандарин", "танжерин", "клементин", "mandarin", "tangerine", "clementine"], weight: 1.2 },
-      { id: "orange", patterns: ["апельсин", "красный апельсин", "горький апельсин", "orange", "blood orange", "bitter orange"], weight: 1.2 },
+      { id: "orange", patterns: ["красный апельсин", "горький апельсин", "сладкий апельсин", "апельсин", "blood orange", "bitter orange", "sweet orange", "orange"], excludePatterns: ["цветок апельсина", "апельсиновый цвет", "orange blossom"], weight: 1.2 },
       { id: "yuzu", patterns: ["юзу", "yuzu"], weight: 1.3 },
       { id: "citrus_other", patterns: ["цитрус", "петитгрейн", "вербена", "лаймовый", "citrus", "petitgrain", "verbena", "neroli"], weight: 1.1 },
     ],
@@ -311,13 +311,22 @@ export function classifyPerfumePalette(perfume) {
       catReasons.push(`name:${nameHits[0]}`);
     }
 
-    // 4. Pyramid analysis weighted by longevity tier: base (1.65) > heart (1.45) > top (0.85)
+    // 4. Pyramid analysis weighted by longevity tier: base (1.65) > heart (1.45) > top (0.85; 1.15 for citrus since citrus lives in top notes)
+    const topTierFactor = catId === "citrus-fresh" ? 1.15 : 0.85;
     for (const noteRule of def.notes) {
-      const inBase = noteRule.patterns.some((p) => textHasPattern(baseText, p));
-      const inHeart = noteRule.patterns.some((p) => textHasPattern(heartText, p));
-      const inTop = noteRule.patterns.some((p) => textHasPattern(topText, p));
-      const inSummary = !inBase && !inHeart && !inTop && noteRule.patterns.some((p) => textHasPattern(summaryText, p));
-      const inDescOnly = !inBase && !inHeart && !inTop && !inSummary && noteRule.patterns.some((p) => textHasPattern(descText, p));
+      const matchesTier = (txt) => {
+        if (!txt) return false;
+        if (noteRule.excludePatterns?.some((ex) => txt.includes(ex))) {
+          const stripped = noteRule.excludePatterns.reduce((acc, ex) => acc.split(ex).join(" "), txt);
+          return noteRule.patterns.some((p) => textHasPattern(stripped, p));
+        }
+        return noteRule.patterns.some((p) => textHasPattern(txt, p));
+      };
+      const inBase = matchesTier(baseText);
+      const inHeart = matchesTier(heartText);
+      const inTop = matchesTier(topText);
+      const inSummary = !inBase && !inHeart && !inTop && matchesTier(summaryText);
+      const inDescOnly = !inBase && !inHeart && !inTop && !inSummary && matchesTier(descText);
 
       let noteTierScore = 0;
       if (inBase) {
@@ -329,7 +338,7 @@ export function classifyPerfumePalette(perfume) {
         matchedHeartOrBase = true;
       }
       if (inTop) {
-        noteTierScore += 0.85 * noteRule.weight;
+        noteTierScore += topTierFactor * noteRule.weight;
       }
       if (inSummary) {
         noteTierScore += 1.1 * noteRule.weight;
@@ -361,12 +370,6 @@ export function classifyPerfumePalette(perfume) {
       score = 0;
     }
 
-    // Citrus top-notes alone (e.g. bergamot + mandarin opening on a sweet/oud base)
-    // should not dominate unless citrus also appears in heart/base/family or >= 3 citrus notes.
-    if (catId === "citrus-fresh" && !matchedHeartOrBase && !matchedFamily && !matchedName && noteDiversity < 3) {
-      score = Math.min(score, 2.4);
-    }
-
     scores[catId] = Math.round(score * 100) / 100;
     matchedNoteIds[catId] = noteDiversity;
     reasons[catId] = catReasons;
@@ -394,7 +397,7 @@ export function classifyPerfumePalette(perfume) {
   // Second category: pronounced secondary direction
   if (ranked.length >= 2) {
     const second = ranked[1];
-    if (second.score >= 3.0 && second.score >= first.score * 0.52) {
+    if (second.score >= 2.5 && second.score >= first.score * 0.4) {
       selected.push(second.id);
     }
   }
@@ -402,7 +405,7 @@ export function classifyPerfumePalette(perfume) {
   // Third category: only when genuinely noticeable (never added just to fill 3 slots)
   if (selected.length === 2 && ranked.length >= 3) {
     const third = ranked[2];
-    if (third.score >= 4.2 && third.score >= first.score * 0.55 && third.diversity >= 2) {
+    if (third.score >= 3.2 && third.score >= first.score * 0.42 && third.diversity >= 2) {
       selected.push(third.id);
     }
   }
