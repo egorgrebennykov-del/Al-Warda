@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Link, NavLink, useNavigate } from "react-router";
+import { Link, NavLink, useLocation, useNavigate } from "react-router";
 import { formatRoleName } from "../../../utils/auth";
 import { useLanguage } from "../../context/languageContext";
 import { useCurrency } from "../../context/currencyContext";
@@ -34,6 +34,7 @@ export const CURRENCY_LIST = [
 
 export default function Header({ theme, isLight, onSearch }) {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
   const { language, setLanguage, toggleLanguage, t } = useLanguage();
   const confirm = useConfirm();
   const { currency, setCurrency, toggleCurrency } = useCurrency();
@@ -41,6 +42,8 @@ export default function Header({ theme, isLight, onSearch }) {
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isLangDropdownOpen, setIsLangDropdownOpen] = useState(false);
   const [isCurrencyDropdownOpen, setIsCurrencyDropdownOpen] = useState(false);
+  const [isHeaderHidden, setIsHeaderHidden] = useState(false);
+  const lastScrollYRef = useRef(0);
 
   const sortedCurrencies = useMemo(() => {
     return [...CURRENCY_LIST].sort((a, b) => {
@@ -236,9 +239,49 @@ export default function Header({ theme, isLight, onSearch }) {
     navigate("/");
   };
 
+  useEffect(() => {
+    setIsHeaderHidden(false);
+    lastScrollYRef.current = window.scrollY || 0;
+  }, [pathname]);
+
+  useEffect(() => {
+    const anyMenuOpen =
+      isMenuOpen ||
+      isDropdownOpen ||
+      isLangDropdownOpen ||
+      isCurrencyDropdownOpen;
+
+    if (anyMenuOpen) {
+      setIsHeaderHidden(false);
+    }
+
+    const handleScroll = () => {
+      const currentY = Math.max(0, window.scrollY || 0);
+      if (anyMenuOpen || currentY <= 80) {
+        setIsHeaderHidden(false);
+        lastScrollYRef.current = currentY;
+        return;
+      }
+      const delta = currentY - lastScrollYRef.current;
+      if (delta > 8) {
+        setIsHeaderHidden(true);
+        lastScrollYRef.current = currentY;
+      } else if (delta < -6) {
+        setIsHeaderHidden(false);
+        lastScrollYRef.current = currentY;
+      }
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, [isMenuOpen, isDropdownOpen, isLangDropdownOpen, isCurrencyDropdownOpen]);
+
   return (
     <>
-      <header className="header warda-header" id="header">
+      <header
+        className={`header warda-header${isHeaderHidden ? " warda-header--hidden" : ""}`}
+        id="header"
+      >
         <nav className="nav container warda-nav">
           <button
             type="button"

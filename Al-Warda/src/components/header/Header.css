@@ -8,6 +8,13 @@
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+.warda-header.warda-header--hidden {
+  transform: translateY(-100%);
+  pointer-events: none;
 }
 
 .warda-nav {
