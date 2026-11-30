@@ -59,8 +59,9 @@ export function formatAssistantSpeech(content) {
   // 4. Prevent emoji from hanging at the end of a line without its opening word
   text = text.replace(/([\p{Extended_Pictographic}\u2600-\u27bf])\s+([\p{L}])/gu, "$1\u00A0$2");
 
-  // 5. Typographical non-breaking space for single-letter prepositions/conjunctions in Russian/English
+  // 5. Typographical non-breaking space for single-letter prepositions/conjunctions and before dashes
   text = text.replace(/(?<=^|[\s«"'(])([а-яёА-ЯЁa-zA-Z])\s+/gu, "$1\u00A0");
+  text = text.replace(/(\S)[ \t]+([—–])/gu, "$1\u00A0$2");
 
   // 6. Normalize excessive newlines
   text = text.replace(/\n{3,}/g, "\n\n");

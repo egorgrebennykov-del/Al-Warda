@@ -13,6 +13,7 @@ import {
   getDefaultCatalogPrice,
   loadPublicMarketPrices,
 } from "../../../utils/perfumes";
+import { preventLeadingDash } from "../../../utils/perfumesLite";
 import { isPrivileged as checkIsPrivileged } from "../../../utils/auth";
 import { useAuth } from "../../context/AuthContext";
 import QogitaPriceBadge from "../common/QogitaPriceBadge";
@@ -779,6 +780,7 @@ export default function BookDetails() {
       },
     );
   }
+  displayDesc = preventLeadingDash(displayDesc);
 
   return (
     <div className="warda-details-page">

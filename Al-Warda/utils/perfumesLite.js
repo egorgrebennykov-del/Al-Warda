@@ -9,6 +9,11 @@ import { PERFUME_CATEGORIES } from "../src/data/perfumesData.js";
 
 export { PERFUME_CATEGORIES };
 
+export function preventLeadingDash(text) {
+  if (typeof text !== "string" || !text) return text || "";
+  return text.replace(/(\S)[ \t]+([—–])/g, "$1\u00A0$2");
+}
+
 export function getCategories() {
   return PERFUME_CATEGORIES;
 }
