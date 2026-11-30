@@ -36,14 +36,19 @@
 }
 
 .warda-hero__title {
-  font-family: var(--second-font, "Playfair Display", Georgia, serif);
-  font-size: clamp(2.4rem, 4.5vw, 3.8rem);
-  font-weight: 500;
-  line-height: 1.15;
-  color: var(--title-color, #f7ede2);
+  font-family: "Cinzel Decorative", "Cinzel", var(--second-font, Georgia, serif);
+  font-size: clamp(2.8rem, 5.8vw, 5.0rem);
+  font-weight: 700;
+  line-height: 1.12;
+  letter-spacing: 0.06em;
   margin-bottom: 1.25rem;
-  letter-spacing: -0.01em;
-  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.8);
+  color: #f7ede2;
+  background: linear-gradient(135deg, #fff6e0 0%, #edd08c 50%, #d4af37 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 4px 22px rgba(0, 0, 0, 0.85))
+    drop-shadow(0 0 18px rgba(212, 175, 55, 0.24));
 }
 
 .warda-hero__subtitle {

@@ -280,7 +280,7 @@ export default function Home() {
       <section className="warda-hero">
         <div className="warda-hero__content">
           <h1 className="warda-hero__title">
-            Timeless Arabian<br />Fragrances
+            Al-Warda
           </h1>
           <p className="warda-hero__subtitle">
             {t("home.heroSubtitle")}
