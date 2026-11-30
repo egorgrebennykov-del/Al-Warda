@@ -1433,8 +1433,27 @@ export default function Featured() {
   return (
     <div className="container warda-shop-page">
       <div className="warda-shop-header">
-        <h1 className="warda-shop-title">{t("featured.heading")}</h1>
-        <p className="warda-shop-subtitle">{t("featured.subheading")}</p>
+        {(() => {
+          const activeCatLabels = selectedCategories
+            .map((c) => getLocalizedCategory(c, language))
+            .filter(Boolean);
+          const headingText =
+            activeCatLabels.length > 0
+              ? `${t("featured.heading")} · ${activeCatLabels.join(", ")}`
+              : t("featured.heading");
+          const subheadingText =
+            activeCatLabels.length > 0
+              ? `${activeCatLabels.join(", ")} — ${filteredPerfumes.length} ${t("featured.fragrancesCount")}`
+              : totalActiveFilters > 0
+                ? `${t("featured.subheading")} (${filteredPerfumes.length} ${t("featured.fragrancesCount")})`
+                : t("featured.subheading");
+          return (
+            <>
+              <h1 className="warda-shop-title">{headingText}</h1>
+              <p className="warda-shop-subtitle">{subheadingText}</p>
+            </>
+          );
+        })()}
 
         {/* MULTI-FILTER TOOLBAR */}
         <div className="warda-filter-toolbar">
