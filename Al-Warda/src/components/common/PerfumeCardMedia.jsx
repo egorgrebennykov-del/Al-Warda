@@ -176,6 +176,7 @@ export default function PerfumeCardMedia({
             onError={handleError}
           />
         )}
+        <span className="warda-perfume-card__horizon" aria-hidden="true" />
       </div>
 
       <div className="warda-perfume-card__reflection" aria-hidden="true">
