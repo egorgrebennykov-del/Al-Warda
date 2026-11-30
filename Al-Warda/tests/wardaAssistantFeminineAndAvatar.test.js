@@ -923,3 +923,81 @@ test("processWardaChat returns empty books for 'духи с запахом бо�
   const enMatches = searchPerfumesInDatabase("give me perfumes that smell like a homeless person");
   assert.equal(enMatches.length, 0, "Must not match 'home' from 'homeless' or 'perfume' from 'perfumes'");
 });
+
+test("processWardaChat returns multiple fruity perfumes across mango, passionfruit, peach, pineapple and genders", async () => {
+  const catalog = [
+    {
+      id: "fruity-unisex-1",
+      name: "Mango Oud Elixir",
+      brand: "Lattafa",
+      category: "Фруктовые",
+      gender: "Унисекс",
+      price: 39.99,
+      image: "/assets/img/generated-products/mango.png",
+      notesVerified: true,
+      topNotesRu: ["Манго", "Маракуйя"],
+      heartNotesRu: ["Жасмин"],
+      baseNotesRu: ["Уд", "Амбра"],
+      notesSummaryRu: "Манго · Маракуйя · Амбра",
+    },
+    {
+      id: "fruity-women-2",
+      name: "Velvet Peach Bloom",
+      brand: "Afnan",
+      category: "Цветочно-фруктовые",
+      gender: "Женский",
+      price: 34.5,
+      image: "/assets/img/generated-products/peach.png",
+      notesVerified: true,
+      topNotesRu: ["Персик", "Личи"],
+      heartNotesRu: ["Роза", "Малина"],
+      baseNotesRu: ["Ваниль", "Мускус"],
+      notesSummaryRu: "Персик · Малина · Ваниль",
+    },
+    {
+      id: "fruity-men-3",
+      name: "Pineapple Supremacy",
+      brand: "Armaf",
+      category: "Шипровые фруктовые",
+      gender: "Мужской",
+      price: 42.0,
+      image: "/assets/img/generated-products/pineapple.png",
+      notesVerified: true,
+      topNotesRu: ["Ананас", "Чёрная смородина"],
+      heartNotesRu: ["Берёза"],
+      baseNotesRu: ["Дубовый мох"],
+      notesSummaryRu: "Ананас · Чёрная смородина",
+    },
+    {
+      id: "woody-leather-4",
+      name: "Dark Leather Oud",
+      brand: "Rasasi",
+      category: "Кожаные",
+      gender: "Унисекс",
+      price: 55.0,
+      image: "/assets/img/generated-products/leather.png",
+      notesVerified: true,
+      topNotesRu: ["Шафран"],
+      heartNotesRu: ["Кожа"],
+      baseNotesRu: ["Уд", "Кедр"],
+      notesSummaryRu: "Шафран · Кожа · Уд",
+    },
+  ];
+
+  const { processWardaChat, searchPerfumesInDatabase } = await import("../server/wardaAssistantService.js");
+  const result = await processWardaChat({
+    messages: [{ role: "user", content: "подбери фруктовые духи" }],
+    language: "ru",
+    context: { catalog },
+  });
+
+  const ids = result.books.map((b) => b.id);
+  assert.ok(ids.length >= 3, `Expected at least 3 fruity perfumes, got ${ids.length}: ${ids.join(", ")}`);
+  assert.ok(ids.includes("fruity-unisex-1"), "Should include Mango/Passionfruit unisex perfume");
+  assert.ok(ids.includes("fruity-women-2"), "Should include Peach/Lychee/Raspberry women's perfume");
+  assert.ok(ids.includes("fruity-men-3"), "Should include Pineapple/Blackcurrant men's perfume");
+  assert.ok(!ids.includes("woody-leather-4"), "Should exclude non-fruity leather/oud perfume");
+
+  const directSearch = searchPerfumesInDatabase("fruity perfume");
+  assert.equal(directSearch.length, 3, "searchPerfumesInDatabase should return all 3 fruity matches across genders");
+});

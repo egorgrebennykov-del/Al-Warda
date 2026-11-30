@@ -2154,10 +2154,21 @@ function categorySlugFor(categoryName) {
 // keep the catalog payload small. The full `info` is loaded on demand via
 // getPerfumeDetailsById(id).
 function mapStockRowLight(r) {
+  const notesVerified = r.notesVerified === true;
+  const rawNotesObj =
+    notesVerified && r.notes && typeof r.notes === "object" ? r.notes : null;
   const info = {
     // Minimal stub so hasCompletedGeneratedImage() keeps passing — the catalog
     // query already filtered info->imageGeneration->>status = completed.
     imageGeneration: { status: "completed", imageUrl: r.image || "" },
+    ...(notesVerified && rawNotesObj
+      ? {
+          notesVerified: true,
+          notes: rawNotesObj,
+          notesSummary: r.notesSummary || "",
+          notesSummaryEn: r.notesSummaryEn || "",
+        }
+      : {}),
   };
   const rawPerfumeName = r.name || r.title;
   const cleanPerfumeName = stripVolumeFromName(rawPerfumeName);
@@ -2191,6 +2202,34 @@ function mapStockRowLight(r) {
       ? Number(gtMaxRaw)
       : NaN;
 
+  const rawGender = String(r.gender || "").trim();
+  const rawGenderLower = rawGender.toLowerCase();
+  const resolvedGenderRu =
+    rawGenderLower.includes("жен") || rawGenderLower.includes("women") || rawGenderLower.includes("femme")
+      ? "Женский"
+      : rawGenderLower.includes("муж") || rawGenderLower.includes("men") || rawGenderLower.includes("homme")
+        ? "Мужской"
+        : "Унисекс";
+  const resolvedGenderEn =
+    resolvedGenderRu === "Женский"
+      ? "Women"
+      : resolvedGenderRu === "Мужской"
+        ? "Men"
+        : "Unisex";
+
+  const lightTopRu = notesVerified && rawNotesObj ? (rawNotesObj.ru?.top || rawNotesObj.top || []) : [];
+  const lightHeartRu = notesVerified && rawNotesObj ? (rawNotesObj.ru?.heart || rawNotesObj.heart || []) : [];
+  const lightBaseRu = notesVerified && rawNotesObj ? (rawNotesObj.ru?.base || rawNotesObj.base || []) : [];
+  const lightTopEn = notesVerified && rawNotesObj ? (rawNotesObj.en?.top || lightTopRu) : [];
+  const lightHeartEn = notesVerified && rawNotesObj ? (rawNotesObj.en?.heart || lightHeartRu) : [];
+  const lightBaseEn = notesVerified && rawNotesObj ? (rawNotesObj.en?.base || lightBaseRu) : [];
+  const lightNotesSummary = notesVerified
+    ? (r.notesSummary || lightHeartRu.slice(0, 3).join(" · ") || "")
+    : "";
+  const lightNotesSummaryEn = notesVerified
+    ? (r.notesSummaryEn || lightHeartEn.slice(0, 3).join(" · ") || lightNotesSummary)
+    : "";
+
   const perfumeObj = {
     id: String(r.id),
     slug: `stock-${r.id}`,
@@ -2203,10 +2242,10 @@ function mapStockRowLight(r) {
     categoryRu: r.category || "Восточные",
     categoryEn: "Oriental",
     categoryName: r.category || "Восточные",
-    notesSummary: "",
-    notesSummaryRu: "",
-    notesSummaryEn: "",
-    notesVerified: false,
+    notesSummary: lightNotesSummary,
+    notesSummaryRu: lightNotesSummary,
+    notesSummaryEn: lightNotesSummaryEn,
+    notesVerified,
     notesSource: null,
     notesLookup: null,
     price: parsedPrice,
@@ -2220,9 +2259,9 @@ function mapStockRowLight(r) {
       info,
     }),
     concentration: "Eau De Parfum",
-    gender: "Унисекс",
-    genderRu: "Унисекс",
-    genderEn: "Unisex",
+    gender: resolvedGenderRu,
+    genderRu: resolvedGenderRu,
+    genderEn: resolvedGenderEn,
     longevity: "8–12 часов",
     longevityRu: "8–12 часов",
     longevityEn: "8–12 hours",
@@ -2239,15 +2278,15 @@ function mapStockRowLight(r) {
     image: resolveCardImage(r.image || "", r.gtin, null),
     fullCardImage: resolveCardImage(r.image || "", r.gtin, null),
     rawImage: null,
-    topNotes: [],
-    heartNotes: [],
-    baseNotes: [],
-    topNotesRu: [],
-    heartNotesRu: [],
-    baseNotesRu: [],
-    topNotesEn: [],
-    heartNotesEn: [],
-    baseNotesEn: [],
+    topNotes: lightTopRu,
+    heartNotes: lightHeartRu,
+    baseNotes: lightBaseRu,
+    topNotesRu: lightTopRu,
+    heartNotesRu: lightHeartRu,
+    baseNotesRu: lightBaseRu,
+    topNotesEn: lightTopEn,
+    heartNotesEn: lightHeartEn,
+    baseNotesEn: lightBaseEn,
     description: fixDescriptionWording(r.description || ""),
     descriptionRu: fixDescriptionWording(r.description || ""),
     descriptionEn: "",

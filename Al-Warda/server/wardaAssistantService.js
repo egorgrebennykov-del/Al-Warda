@@ -374,21 +374,21 @@ export async function ensureCatalogLoaded(contextCatalog = null) {
 // 2. NOTE KEYWORDS & SYNONYMS
 // ============================================================================
 const NOTE_SYNONYMS = {
-  ягоды: ["ягод", "клубник", "малин", "земляник", "смородин", "ежевик", "черник", "брусник", "клюкв", "вишн", "черешн", "барбарис", "гранат", "смородина", "черная смородина", "berry", "berries", "strawberry", "raspberry", "blackberry", "blueberry", "currant", "blackcurrant", "cherry", "cranberry", "pomegranate"],
-  ваниль: ["ваниль", "ванилин", "vanilla", "vanille"],
-  сладкий: ["сладк", "гурман", "карамел", "сливк", "пралине", "маршмеллоу", "бобы тонка", "sweet", "gourmand", "caramel", "tonka"],
-  уд: ["уд", "агар", "смол", "смолист", "ладан", "oud", "agarwood", "smoke", "incense", "frankincense"],
+  ягоды: ["ягод", "клубник", "малин", "земляник", "смородин", "ежевик", "черник", "брусник", "клюкв", "вишн", "черешн", "барбарис", "гранат", "черная смородина", "красная смородина", "berry", "berries", "strawberry", "raspberry", "blackberry", "blueberry", "currant", "blackcurrant", "black currant", "red currant", "cherry", "cranberry", "pomegranate", "red berries"],
+  ваниль: ["ваниль", "ванилин", "vanilla", "vanille", "bourbon vanilla"],
+  сладкий: ["сладк", "гурман", "карамел", "сливк", "пралине", "маршмеллоу", "бобы тонка", "тонка", "мед", "мёд", "сахар", "сладост", "sweet", "gourmand", "caramel", "tonka", "praline", "marshmallow", "honey", "sugar", "cotton candy"],
+  уд: ["уд", "агар", "смол", "смолист", "ладан", "oud", "oudh", "agarwood", "smoke", "incense", "frankincense"],
   роза: ["роз", "таиф", "лепестк", "дамасск", "rose", "taif", "damask"],
   амбра: ["амбр", "янтарь", "amber", "ambroxan"],
-  мускус: ["мускус", "musk", "белый мускус"],
-  цитрус: ["цитрус", "бергамот", "лимон", "грейпфрут", "мандарин", "лайм", "апельсин", "нероли", "citrus", "bergamot", "lemon", "grapefruit", "mandarin", "lime"],
-  кофе: ["кофе", "шоколад", "какао", "кофейн", "coffee", "chocolate", "qahwa"],
-  пряност: ["прян", "шафран", "кориц", "кардамон", "перец", "гвоздик", "мускат", "имбир", "табак", "spic", "saffron", "cinnamon", "cardamom", "pepper", "tobacco"],
-  свежесть: ["свеж", "морск", "водн", "зелен", "акватич", "океан", "мят", "лаванд", "фужер", "fresh", "aquatic", "ozonic", "mint", "lavender", "fougere"],
+  мускус: ["мускус", "musk", "белый мускус", "white musk"],
+  цитрус: ["цитрус", "бергамот", "лимон", "грейпфрут", "мандарин", "лайм", "апельсин", "нероли", "юзу", "помело", "клементин", "citrus", "bergamot", "lemon", "grapefruit", "mandarin", "lime", "orange", "neroli", "tangerine", "yuzu", "pomelo"],
+  кофе: ["кофе", "шоколад", "какао", "кофейн", "coffee", "chocolate", "cacao", "cocoa", "qahwa", "espresso"],
+  пряност: ["прян", "шафран", "кориц", "кардамон", "перец", "гвоздик", "мускат", "имбир", "табак", "spic", "saffron", "cinnamon", "cardamom", "pepper", "ginger", "clove", "nutmeg", "tobacco"],
+  свежесть: ["свеж", "морск", "водн", "зелен", "акватич", "океан", "мят", "лаванд", "фужер", "fresh", "aquatic", "ozonic", "marine", "mint", "lavender", "fougere"],
   кожа: ["кож", "замш", "leather", "suede"],
-  дерево: ["дерев", "сандал", "кедр", "пачули", "древесн", "ветивер", "мох", "wood", "sandalwood", "cedar", "patchouli", "vetiver"],
-  цветы: ["цвет", "жасмин", "ирис", "тубероз", "пион", "ландыш", "фиалк", "иланг", "флердоранж", "floral", "jasmine", "iris", "violet", "ylang"],
-  фрукты: ["фрукт", "персик", "яблок", "вишн", "малин", "гранат", "слив", "груш", "ананас", "ягод", "клубник", "fruity", "cherry", "peach", "apple", "pear"],
+  дерево: ["дерев", "сандал", "кедр", "пачули", "древесн", "ветивер", "мох", "wood", "woody", "sandalwood", "cedar", "patchouli", "vetiver", "moss"],
+  цветы: ["цвет", "жасмин", "ирис", "тубероз", "пион", "ландыш", "фиалк", "иланг", "флердоранж", "магнол", "гарден", "орхиде", "лотос", "floral", "flower", "jasmine", "iris", "tuberose", "peony", "lily", "violet", "ylang", "orange blossom", "magnolia", "gardenia", "orchid", "lotus"],
+  фрукты: ["фрукт", "персик", "абрикос", "нектарин", "яблок", "вишн", "черешн", "малин", "гранат", "слив", "груш", "ананас", "манго", "маракуй", "личи", "инжир", "арбуз", "дын", "банан", "папай", "гуав", "айв", "киви", "виноград", "смородин", "ежевик", "черник", "клюкв", "ягод", "клубник", "тропическ", "красные фрукты", "fruity", "fruit", "fruits", "cherry", "peach", "apricot", "nectarine", "apple", "pear", "pineapple", "mango", "passionfruit", "passion fruit", "lychee", "litchi", "fig", "watermelon", "melon", "banana", "papaya", "guava", "quince", "kiwi", "grape", "plum", "mirabelle", "pomegranate", "raspberry", "strawberry", "blackberry", "blueberry", "cranberry", "currant", "blackcurrant", "black currant", "berry", "berries", "tropical", "red fruits"],
 };
 
 const STOP_WORDS = new Set([
@@ -563,15 +563,21 @@ export function searchPerfumesInDatabase(query, options = {}) {
     }
 
     const hasStructuredNotes = Boolean(topStr || heartStr || baseStr);
+    const categoryLower = (p.category || "").toLowerCase();
     const noteSearchText = hasStructuredNotes
-      ? `${nameLower} ${notesSummary} ${topStr} ${heartStr} ${baseStr}`
-      : `${nameLower} ${notesSummary} ${descStr}`;
+      ? `${nameLower} ${categoryLower} ${notesSummary} ${topStr} ${heartStr} ${baseStr}`
+      : `${nameLower} ${categoryLower} ${notesSummary} ${descStr}`;
 
     for (const synGroup of matchedNoteCategories) {
-      const groupMatched = synGroup.some((syn) => noteSearchText.includes(syn));
-      if (groupMatched) {
-        score += 40;
+      const matchedInNotes = synGroup.filter((syn) => noteSearchText.includes(syn));
+      const matchedInDescOnly = matchedInNotes.length === 0 && hasStructuredNotes && synGroup.some((syn) => descStr.includes(syn));
+      if (matchedInNotes.length > 0 || matchedInDescOnly) {
+        score += matchedInNotes.length > 0 ? 40 : 22;
+        if (matchedInNotes.length > 1) {
+          score += Math.min(24, (matchedInNotes.length - 1) * 8);
+        }
         if (synGroup.some((syn) => notesSummary.includes(syn))) score += 25;
+        if (synGroup.some((syn) => categoryLower.includes(syn))) score += 20;
         if (synGroup.some((syn) => topStr.includes(syn) || heartStr.includes(syn) || baseStr.includes(syn))) {
           score += 35;
         }
@@ -649,9 +655,17 @@ export function searchPerfumesInDatabase(query, options = {}) {
     }
   }
 
-  // If user didn't specify a gender and unisex-only returned nothing, widen to all genders
-  if (combined.length === 0 && hasQueryTerms && !preferredGender && strictUnisex) {
-    return searchPerfumesInDatabase(query, { ...options, strictUnisex: false });
+  // If user didn't specify a gender and unisex-only returned fewer than `limit`, widen to all genders
+  if (combined.length < limit && hasQueryTerms && !preferredGender && strictUnisex) {
+    const widened = searchPerfumesInDatabase(query, { ...options, strictUnisex: false });
+    const existingIds = new Set(combined.map((item) => item.id));
+    for (const item of widened) {
+      if (!existingIds.has(item.id)) {
+        combined.push(item);
+        existingIds.add(item.id);
+        if (combined.length >= limit) break;
+      }
+    }
   }
 
   return combined.slice(0, limit);
@@ -1634,7 +1648,19 @@ No catalog items are attached to this turn. Respond to what the customer actuall
   if (aiResult && Array.isArray(aiResult.bookIds) && !(isPerfumeSearch && foundPerfumes.length === 0)) {
     resolvedAI = aiResult.bookIds
       .map((id) => PERFUME_BY_ID.get(String(id).toLowerCase()))
-      .filter((p) => p && (sampleRequested || !isSamplePerfume(p)) && (memory.isSpecificInquiry || matchesTargetGender(p, memory.preferredGender)));
+      .filter((p) => p && (sampleRequested || !isSamplePerfume(p)) && (memory.isSpecificInquiry || matchesTargetGender(p, memory.preferredGender, false)));
+  }
+
+  if (isPerfumeSearch && !memory.isSpecificInquiry && foundPerfumes.length >= 2 && resolvedAI.length === 1) {
+    const existingIds = new Set(resolvedAI.map((p) => p.id));
+    const targetCount = Math.min(4, foundPerfumes.length);
+    for (const p of foundPerfumes) {
+      if (!existingIds.has(p.id) && (sampleRequested || !isSamplePerfume(p))) {
+        resolvedAI.push(p);
+        existingIds.add(p.id);
+        if (resolvedAI.length >= targetCount) break;
+      }
+    }
   }
 
   let usedNativeRu = false;
@@ -1859,19 +1885,24 @@ function generateHeuristicResponse({
       )
       .join("; ");
 
+    const allUnisex = foundPerfumes.every((p) => getPerfumeGenderFlags(p).isUnisex);
     const genderIntroRu =
       memory.preferredGender === "мужской"
         ? "Вот лучшие мужские и унисекс ароматы из нашего каталога по вашему запросу"
         : memory.preferredGender === "женский"
         ? "Вот утончённые женские и унисекс ароматы из нашего каталога по вашему запросу"
-        : "Подобрала для вас универсальные унисекс ароматы из нашего каталога (уточните, если ищете мужской или женский парфюм)";
+        : allUnisex
+        ? "Подобрала для вас универсальные унисекс ароматы из нашего каталога (уточните, если ищете мужской или женский парфюм)"
+        : "Подобрала для вас ароматы из нашего каталога по вашему запросу (уточните, если ищете конкретно мужской, женский или унисекс парфюм)";
 
     const genderIntroEn =
       memory.preferredGender === "мужской"
         ? "Here are the finest men's and unisex fragrances from our catalog"
         : memory.preferredGender === "женский"
         ? "Here are the finest women's and unisex fragrances from our catalog"
-        : "I have selected versatile unisex fragrances from our catalog for you (let me know if you prefer men's or women's perfumes)";
+        : allUnisex
+        ? "I have selected versatile unisex fragrances from our catalog for you (let me know if you prefer men's or women's perfumes)"
+        : "Here are matching fragrances from our catalog for your request (let me know if you prefer men's, women's, or unisex perfumes)";
 
     return {
       message: isRu
