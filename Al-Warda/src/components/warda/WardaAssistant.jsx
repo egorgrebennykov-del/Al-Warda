@@ -131,6 +131,7 @@ export default function WardaAssistant() {
       : false,
   );
   const [expandedMsgIds, setExpandedMsgIds] = useState(() => new Set());
+  const [viewportMetrics, setViewportMetrics] = useState(null);
   const [loading, setLoading] = useState(false);
   const [loadingStatus, setLoadingStatus] = useState("typing");
   const [cartAddingId, setCartAddingId] = useState(null);
@@ -139,8 +140,49 @@ export default function WardaAssistant() {
   const [loginAlert, setLoginAlert] = useState("");
 
   const messagesEndRef = useRef(null);
+  const chatBodyRef = useRef(null);
   const inputRef = useRef(null);
   const pendingQueryRef = useRef(null);
+
+  // Keep mobile assistant anchored to visualViewport so iOS/Android keyboard
+  // shrinks and scrolls only the messages area instead of pushing the whole panel off-screen.
+  useEffect(() => {
+    if (!isOpen || typeof window === "undefined") {
+      setViewportMetrics(null);
+      return undefined;
+    }
+    const vv = window.visualViewport;
+    if (!vv) return undefined;
+
+    const updateMetrics = () => {
+      const isNarrow = window.matchMedia("(max-width: 819px)").matches;
+      if (!isNarrow) {
+        setViewportMetrics(null);
+        return;
+      }
+      const keyboardOpen = window.innerHeight - vv.height > 120;
+      setViewportMetrics({
+        height: Math.round(vv.height),
+        top: Math.max(0, Math.round(vv.offsetTop)),
+        keyboardOpen,
+      });
+      if (keyboardOpen && chatBodyRef.current) {
+        requestAnimationFrame(() => {
+          if (chatBodyRef.current) {
+            chatBodyRef.current.scrollTop = chatBodyRef.current.scrollHeight;
+          }
+        });
+      }
+    };
+
+    updateMetrics();
+    vv.addEventListener("resize", updateMetrics);
+    vv.addEventListener("scroll", updateMetrics);
+    return () => {
+      vv.removeEventListener("resize", updateMetrics);
+      vv.removeEventListener("scroll", updateMetrics);
+    };
+  }, [isOpen]);
 
   // Initialize messages from sessionStorage or default welcome
   const [messages, setMessages] = useState(() => {
@@ -649,8 +691,21 @@ export default function WardaAssistant() {
     t("assistant.q5"),
   ];
 
+  const rootStyle =
+    isOpen && viewportMetrics
+      ? {
+          "--warda-vv-height": `${viewportMetrics.height}px`,
+          "--warda-vv-top": `${viewportMetrics.top}px`,
+        }
+      : undefined;
+
   return (
-    <div className={`warda-assistant-root ${isOpen ? "warda-assistant-root--open" : ""}`}>
+    <div
+      className={`warda-assistant-root ${isOpen ? "warda-assistant-root--open" : ""} ${
+        isOpen && viewportMetrics?.keyboardOpen ? "warda-assistant-root--keyboard-open" : ""
+      }`}
+      style={rootStyle}
+    >
       {/* Floating trigger button when closed */}
       {!isOpen && (
         <div className="warda-trigger-container">
@@ -827,7 +882,7 @@ export default function WardaAssistant() {
             )}
 
             {/* Messages Body */}
-            <div className="warda-chat-body">
+            <div className="warda-chat-body" ref={chatBodyRef}>
               {messages.map((msg) => {
                 const isUser = msg.role === "user";
                 const isLongMsg =
