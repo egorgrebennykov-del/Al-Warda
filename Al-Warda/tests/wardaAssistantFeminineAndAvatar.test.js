@@ -506,7 +506,7 @@ test("extractVolumeFromName and ensurePerfumeEnrichment accurately extract expli
   // Non-100ml flacons
   assert.equal(parseVolumeMl("Lattafa Atlas 55ml EDP"), 55);
   assert.equal(parseVolumeMl("Armaf Club De Nuit Intense Man 105ml EDT"), 105);
-  assert.equal(extractVolumeFromName("Lattafa Ana Abiyedh 60ml EDP"), "60 мл / 2.0 FL.OZ.");
+  assert.equal(extractVolumeFromName("Lattafa Ana Abiyedh 60ml EDP"), "60 мл");
   assert.equal(extractVolumeFromName("Afnan 9pm Discovery Set 5x2ml"), "5 × 2 мл");
 });
 

@@ -53,5 +53,5 @@ test("resolvePerfumeVolume falls back to aromadealHandle when name and descripti
       aromadealHandle: "lattafa-his-confession-eau-de-parfum-for-men-100-ml-2051036",
     },
   });
-  assert.equal(vol, "100 мл / 3.4 FL.OZ.");
+  assert.equal(vol, "100 мл");
 });

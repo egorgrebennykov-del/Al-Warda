@@ -348,7 +348,9 @@ test("formatVolume correctly localizes volume units (мл for ru/bg, ml for ro/e
 
   // Romanian (ro)
   assert.equal(formatVolume("100 мл EDP", "ro"), "100 ml EDP");
-  assert.equal(formatVolume("100 мл / 3.4 FL.OZ.", "ro"), "100 ml / 3.4 FL.OZ.");
+  assert.equal(formatVolume("100 мл / 3.4 FL.OZ.", "ro"), "100 ml");
+  assert.equal(formatVolume("3.4 FL.OZ.", "ru"), "100 мл");
+  assert.equal(formatVolume("1.7 fl oz", "en"), "50 ml");
   assert.equal(formatVolume("5 × 2 мл", "ro"), "5 × 2 ml");
   assert.equal(formatVolume(100, "ro"), "100 ml");
   assert.equal(formatVolume("100", "ro"), "100 ml");

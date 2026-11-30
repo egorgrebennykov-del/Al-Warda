@@ -1701,8 +1701,7 @@ export function parseVolumeFromText(text) {
   );
   if (mlMatch) {
     const num = parseFloat(mlMatch[1].replace(",", "."));
-    if (num > 0)
-      return `${formatVolumeNumber(num)} мл / ${(num * 0.033814).toFixed(1)} FL.OZ.`;
+    if (num > 0) return `${formatVolumeNumber(num)} мл`;
   }
 
   const ozMatch = text.match(
@@ -1710,7 +1709,7 @@ export function parseVolumeFromText(text) {
   );
   if (ozMatch) {
     const oz = normalizeOunces(ozMatch[1]);
-    if (oz) return `${ouncesToMl(oz)} мл / ${formatVolumeNumber(oz)} FL.OZ.`;
+    if (oz) return `${ouncesToMl(oz)} мл`;
   }
 
   const gramMatch = text.match(
@@ -3201,7 +3200,7 @@ export const INITIAL_BEST_SELLERS = [
     name: "Afnan Mirsaal Of Trust Eau De Parfum 90ml",
     brand: "Afnan",
     price: 34.5,
-    volume: "90 мл / 3.0 FL.OZ.",
+    volume: "90 мл",
     image:
       "/assets/img/generated-products/fe9c83a22cea23855fda914b174b89ef616d2403dc69304a09532bbaa9613ded.png",
     fullCardImage:
@@ -3224,7 +3223,7 @@ export const INITIAL_BEST_SELLERS = [
     name: "Afnan Rare Tiffany Eau De Parfum 100ml Spray",
     brand: "Afnan",
     price: 32.0,
-    volume: "100 мл / 3.4 FL.OZ.",
+    volume: "100 мл",
     image:
       "/assets/img/generated-products/0bdee47030766f0cf79ea8daf46ee8db0c8651168e61b8a62703a2dbbab56324.png",
     fullCardImage:
@@ -3247,7 +3246,7 @@ export const INITIAL_BEST_SELLERS = [
     name: "Afnan Supremacy Not Only Intense Eau De Parfum 100ml For Men",
     brand: "Afnan",
     price: 36.9,
-    volume: "100 мл / 3.4 FL.OZ.",
+    volume: "100 мл",
     image:
       "/assets/img/generated-products/d7d505ab1c19170d00a33322cf477015e6f9a4f61d01b36706becef35a7049f9.png",
     fullCardImage:

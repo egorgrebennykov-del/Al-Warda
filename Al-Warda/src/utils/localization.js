@@ -677,7 +677,35 @@ export function formatVolume(volumeStrOrMl, language = "ru") {
     return `${trimmed} ${unit}`;
   }
 
-  return trimmed
+  let cleaned = trimmed;
+  if (/(?:ml|мл)(?![a-zA-Zа-яА-ЯёЁ0-9])/i.test(cleaned)) {
+    cleaned = cleaned
+      .replace(
+        /(?:\s*\/\s*|\s*\()?\b\d+(?:[.,]\d+)?\s*(?:fl\.?\s*oz\.?|fluid\s*ounces?|oz\.?|ounces?)\)?/gi,
+        "",
+      )
+      .trim();
+  } else {
+    const ozOnly = cleaned.match(
+      /^(\d+(?:[.,]\d+)?)\s*(?:fl\.?\s*oz\.?|fluid\s*ounces?|oz\.?|ounces?)$/i,
+    );
+    if (ozOnly) {
+      const oz = parseFloat(ozOnly[1].replace(",", "."));
+      if (Number.isFinite(oz) && oz > 0) {
+        const OZ_TO_ML_EXACT = {
+          0.33: 10, 0.34: 10, 0.5: 15, 0.67: 20, 0.68: 20, 1: 30, 1.0: 30,
+          1.7: 50, 2: 60, 2.0: 60, 2.5: 75, 2.7: 80, 3: 90, 3.0: 90,
+          3.3: 100, 3.33: 100, 3.38: 100, 3.4: 100, 4.2: 125, 5: 150, 5.0: 150,
+          6.7: 200, 6.8: 200,
+        };
+        const roundedKey = Math.round(oz * 100) / 100;
+        const ml = OZ_TO_ML_EXACT[roundedKey] || Math.round(oz * 29.5735);
+        return `${ml} ${unit}`;
+      }
+    }
+  }
+
+  return cleaned
     .replace(/(\d)\s*(?:ml|мл)(?![a-zA-Zа-яА-ЯёЁ0-9])/gi, `$1 ${unit}`)
     .replace(/(^|[^a-zA-Zа-яА-ЯёЁ0-9])(?:ml|мл)(?![a-zA-Zа-яА-ЯёЁ0-9])/gi, `$1${unit}`);
 }
