@@ -10,7 +10,7 @@ export const PERFUME_CATEGORIES = [
     nameRo: "OUD ȘI FUM",
     slug: "oud",
     title: "Oud & Smoke Collection",
-    image: "/assets/img/categories/oud-smoke.webp?v=2",
+    image: "/assets/img/categories/oud-smoke.webp?v=3",
     description: "Deep, resinous agarwood from ancient Arabian traditions. Rich, smoky, and majestic.",
   },
   {
