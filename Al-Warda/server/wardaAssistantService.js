@@ -450,11 +450,13 @@ function getPerfumeGenderFlags(p) {
   return { isWomen, isMen, isUnisex };
 }
 
-function matchesTargetGender(p, preferredGender) {
+function matchesTargetGender(p, preferredGender, strictUnisex = true) {
   const { isWomen, isMen, isUnisex } = getPerfumeGenderFlags(p);
-  // If interlocutor gender is unknown or unisex is requested -> strictly recommend ONLY unisex perfumes
-  if (!preferredGender || preferredGender === "унисекс") {
+  if (preferredGender === "унисекс") {
     return isUnisex;
+  }
+  if (!preferredGender) {
+    return strictUnisex ? isUnisex : true;
   }
   if (preferredGender === "мужской") {
     return isMen || isUnisex;
@@ -462,7 +464,7 @@ function matchesTargetGender(p, preferredGender) {
   if (preferredGender === "женский") {
     return isWomen || isUnisex;
   }
-  return isUnisex;
+  return strictUnisex ? isUnisex : true;
 }
 
 export function searchPerfumesInDatabase(query, options = {}) {
@@ -474,6 +476,7 @@ export function searchPerfumesInDatabase(query, options = {}) {
     minPrice = null,
     allowSamples = false,
     limit = 6,
+    strictUnisex = true,
   } = options;
 
   const q = (query || "").trim().toLowerCase();
@@ -514,7 +517,7 @@ export function searchPerfumesInDatabase(query, options = {}) {
     // - Unknown gender or "унисекс" -> ONLY unisex perfumes
     // - "мужской" -> Men's & Unisex perfumes (never Women's)
     // - "женский" -> Women's & Unisex perfumes (never Men's)
-    if (!matchesTargetGender(p, preferredGender)) {
+    if (!matchesTargetGender(p, preferredGender, strictUnisex)) {
       continue;
     }
 
@@ -579,9 +582,11 @@ export function searchPerfumesInDatabase(query, options = {}) {
       if (allWords.some((w) => w === tok || (tok.length >= 4 && w.startsWith(tok)))) {
         if (notesSummary.includes(tok)) score += 25;
         else score += 15;
-      } else if (tok.length >= 5) {
-        const stem = tok.slice(0, 5);
-        if (allWords.some((w) => w.startsWith(stem))) score += 12;
+      } else if (tok.length >= 4) {
+        const stem = tok.slice(0, tok.length >= 5 ? 5 : 4);
+        if (allWords.some((w) => w.startsWith(stem) && Math.abs(w.length - tok.length) <= 3)) {
+          score += 12;
+        }
       }
     }
 
@@ -639,6 +644,11 @@ export function searchPerfumesInDatabase(query, options = {}) {
         if (combined.length >= limit) break;
       }
     }
+  }
+
+  // If user didn't specify a gender and unisex-only returned nothing, widen to all genders
+  if (combined.length === 0 && hasQueryTerms && !preferredGender && strictUnisex) {
+    return searchPerfumesInDatabase(query, { ...options, strictUnisex: false });
   }
 
   return combined.slice(0, limit);
@@ -1677,6 +1687,37 @@ No catalog items are attached to this turn. Respond to what the customer actuall
   const rawEmotion = aiResult.emotion || (isPureGreeting ? "greeting" : "happy");
   const resolvedEmotion = rawEmotion === "thinking" ? "speaking" : rawEmotion;
   const cleanEmotion = getCanonicalEmotion(resolvedEmotion);
+
+  if (
+    isPerfumeSearch &&
+    !isPureGreeting &&
+    finalPerfumes.length === 0 &&
+    typeof window !== "undefined" &&
+    typeof fetch === "function" &&
+    latestMessage.trim()
+  ) {
+    fetch("/api/rest/v1/inquiries", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        interlocutors_info: {
+          type: "warda_unmatched_query",
+          source: "warda-assistant",
+          language: requestLanguage,
+          query: latestMessage.trim(),
+          englishQuery: String(englishLatestMessage || "").trim(),
+          preferredGender: memory?.preferredGender || null,
+          catalogSize: ALL_PERFUMES.length,
+        },
+        chat: [
+          { role: "user", content: latestMessage.trim(), created_at: new Date().toISOString() },
+          { role: "assistant", content: cleanMessage, created_at: new Date().toISOString() },
+        ],
+        notifications_admin: true,
+        notifications_user: false,
+      }),
+    }).catch(() => {});
+  }
 
   return {
     message: cleanMessage,
