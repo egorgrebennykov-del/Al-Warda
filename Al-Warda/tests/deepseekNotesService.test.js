@@ -4,14 +4,19 @@ import {
   buildNotesInfo,
   generateFragranceNotes,
   getDeepSeekApiKey,
+  getGeminiApiKey,
   normalizePyramid,
   normalizeText,
 } from "../server/deepseekNotesService.js";
 
 const originalFetch = globalThis.fetch;
 const originalDeepSeekKey = globalThis.process?.env?.DEEPSEEK_API_KEY;
+const originalGeminiKey = globalThis.process?.env?.GEMINI_API_KEY;
+const originalViteGeminiKey = globalThis.process?.env?.VITE_GEMINI_API_KEY;
 if (globalThis.process?.env) {
   delete globalThis.process.env.DEEPSEEK_API_KEY;
+  delete globalThis.process.env.GEMINI_API_KEY;
+  delete globalThis.process.env.VITE_GEMINI_API_KEY;
 }
 
 afterEach(() => {
@@ -21,6 +26,12 @@ afterEach(() => {
 after(() => {
   if (originalDeepSeekKey !== undefined && globalThis.process?.env) {
     globalThis.process.env.DEEPSEEK_API_KEY = originalDeepSeekKey;
+  }
+  if (originalGeminiKey !== undefined && globalThis.process?.env) {
+    globalThis.process.env.GEMINI_API_KEY = originalGeminiKey;
+  }
+  if (originalViteGeminiKey !== undefined && globalThis.process?.env) {
+    globalThis.process.env.VITE_GEMINI_API_KEY = originalViteGeminiKey;
   }
 });
 
@@ -60,23 +71,24 @@ describe("normalizePyramid", () => {
 });
 
 describe("buildNotesInfo", () => {
-  it("stores a generated pyramid as verified DeepSeek notes", () => {
+  it("stores a generated pyramid as verified Gemini notes", () => {
     const info = buildNotesInfo(
       { category: "Oriental" },
       {
         status: "found",
+        source: "gemini",
         notes: {
           en: { top: ["Bergamot"], heart: ["Rose"], base: ["Oud"] },
           ru: { top: ["Бергамот"], heart: ["Роза"], base: ["Уд"] },
         },
-        model: "deepseek-chat",
+        model: "gemini-2.5-flash",
         checkedAt: "2026-01-01T00:00:00.000Z",
       },
     );
 
     assert.equal(info.category, "Oriental");
     assert.equal(info.notesVerified, true);
-    assert.equal(info.notesSource, "deepseek");
+    assert.equal(info.notesSource, "gemini");
     assert.equal(info.notesLookup.status, "found");
     assert.equal(info.notesLookup.generated, true);
     assert.deepEqual(info.notes.ru.top, ["Бергамот"]);
@@ -116,27 +128,36 @@ describe("buildNotesInfo", () => {
 });
 
 describe("generateFragranceNotes", () => {
-  it("parses the DeepSeek chat completion response", async () => {
+  it("parses the Gemini generateContent response and enforces flanker rules", async () => {
     globalThis.fetch = async (url, options) => {
-      assert.equal(url, "https://api.deepseek.com/chat/completions");
+      assert.match(
+        url,
+        /^https:\/\/generativelanguage\.googleapis\.com\/v1beta\/models\/.+:generateContent\?key=test-key$/,
+      );
       assert.equal(options.method, "POST");
-      assert.equal(options.headers.Authorization, "Bearer test-key");
       const body = JSON.parse(options.body);
-      assert.equal(body.model, "deepseek-chat");
-      assert.deepEqual(body.response_format, { type: "json_object" });
+      assert.equal(body.generationConfig.responseMimeType, "application/json");
+      assert.equal(body.generationConfig.temperature, 0.1);
+      const promptText = body.contents[0].parts[0].text;
+      assert.match(promptText, /Asad Zanzibar/);
+      assert.match(promptText, /NEVER invent, guess, or fall back to generic family notes/);
       return new Response(
         JSON.stringify({
-          choices: [
+          candidates: [
             {
-              message: {
-                content: JSON.stringify({
-                  top: ["bergamot"],
-                  heart: ["rose"],
-                  base: ["oud"],
-                  topRu: ["бергамот"],
-                  heartRu: ["роза"],
-                  baseRu: ["уд"],
-                }),
+              content: {
+                parts: [
+                  {
+                    text: JSON.stringify({
+                      top: ["bergamot"],
+                      heart: ["rose"],
+                      base: ["oud"],
+                      topRu: ["бергамот"],
+                      heartRu: ["роза"],
+                      baseRu: ["уд"],
+                    }),
+                  },
+                ],
               },
             },
           ],
@@ -148,11 +169,11 @@ describe("generateFragranceNotes", () => {
     const lookup = await generateFragranceNotes({
       name: "Unique Test Fragrance A",
       brand: "Test House",
-      env: { DEEPSEEK_API_KEY: "test-key" },
+      env: { GEMINI_API_KEY: "test-key" },
     });
 
     assert.equal(lookup.status, "found");
-    assert.equal(lookup.source, "deepseek");
+    assert.equal(lookup.source, "gemini");
     assert.deepEqual(lookup.notes.en.top, ["Bergamot"]);
     assert.deepEqual(lookup.notes.ru.base, ["Уд"]);
   });
@@ -169,24 +190,24 @@ describe("generateFragranceNotes", () => {
     });
 
     assert.equal(lookup.status, "error");
-    assert.match(lookup.error, /DEEPSEEK_API_KEY/);
+    assert.match(lookup.error, /GEMINI_API_KEY/);
   });
 
-  it("surfaces DeepSeek HTTP failures", async () => {
+  it("surfaces Gemini HTTP failures", async () => {
     globalThis.fetch = async () =>
-      new Response(JSON.stringify({ error: { message: "Insufficient Balance" } }), {
-        status: 402,
+      new Response(JSON.stringify({ error: { message: "API key not valid" } }), {
+        status: 403,
         headers: { "Content-Type": "application/json" },
       });
 
     const lookup = await generateFragranceNotes({
       name: "Unique Test Fragrance C",
       brand: "Test House",
-      env: { DEEPSEEK_API_KEY: "test-key" },
+      env: { GEMINI_API_KEY: "test-key" },
     });
 
     assert.equal(lookup.status, "error");
-    assert.match(lookup.error, /insufficient balance/i);
+    assert.match(lookup.error, /rejected the API key/i);
   });
 });
 
@@ -195,7 +216,9 @@ describe("helpers", () => {
     assert.equal(normalizeText("  Café  Noir "), "cafe noir");
   });
 
-  it("reads the key from env", () => {
+  it("reads keys from env", () => {
+    assert.equal(getGeminiApiKey({ GEMINI_API_KEY: "gem" }), "gem");
+    assert.equal(getGeminiApiKey({}), "");
     assert.equal(getDeepSeekApiKey({ DEEPSEEK_API_KEY: "abc" }), "abc");
     assert.equal(getDeepSeekApiKey({}), "");
   });

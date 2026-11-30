@@ -1028,10 +1028,18 @@ export function inferPerfumeProfile(perfume) {
     ""
   ).toLowerCase();
 
+  let bestProfile = null;
+  let bestMatchLen = 0;
   for (const profile of SPECIFIC_PERFUME_PROFILES) {
-    if (profile.match.some((kw) => name.includes(kw))) {
-      return profile;
+    for (const kw of profile.match) {
+      if (name.includes(kw) && kw.length > bestMatchLen) {
+        bestProfile = profile;
+        bestMatchLen = kw.length;
+      }
     }
+  }
+  if (bestProfile) {
+    return bestProfile;
   }
 
   if (name.includes("cherry") || name.includes("вишн")) {

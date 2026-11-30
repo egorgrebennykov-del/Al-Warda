@@ -19,8 +19,20 @@ import { hasCompletedGeneratedImage } from "../utils/generatedProductImage.js";
 import { isPerfumeSet } from "../utils/perfumes.js";
 import { withGeminiDescriptions } from "./geminiDescriptionService.js";
 
-const DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions";
-const DEEPSEEK_MODEL = "deepseek-chat";
+const GEMINI_MODELS = [
+  "gemini-2.5-flash",
+  "gemini-3.1-flash-lite",
+  "gemini-3.1-flash-lite-preview",
+  "gemini-3.5-flash-lite",
+  "gemini-3-flash-preview",
+  "gemini-3.5-flash",
+  "gemini-3.7-flash",
+  "gemma-4-26b-a4b-it",
+  "gemma-4-31b-it",
+];
+const DEFAULT_NOTES_MODEL = GEMINI_MODELS[0];
+const GEMINI_RETRIES = 3;
+const GEMINI_RETRY_DELAY_MS = 1000;
 const FOUND_CACHE_TTL_MS = 12 * 60 * 60 * 1000;
 const ERROR_CACHE_TTL_MS = 5 * 60 * 1000;
 const MAX_ADMIN_BATCH = 25;
@@ -28,6 +40,26 @@ const MAX_NOTES_PER_LAYER = 8;
 
 const notesCache = new Map();
 const pendingLookups = new Map();
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function isGemmaModel(model) {
+  return /^gemma/i.test(model);
+}
+
+function candidateText(data) {
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts) || parts.length === 0) return "";
+  const answer = parts.filter(
+    (part) => part && part.thought !== true && typeof part?.text === "string",
+  );
+  const chosen = answer.length > 0 ? answer : parts;
+  return chosen
+    .map((part) => (typeof part?.text === "string" ? part.text : ""))
+    .join("");
+}
 
 function json(body, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(body), {
@@ -40,6 +72,16 @@ function json(body, status = 200, extraHeaders = {}) {
       ...extraHeaders,
     },
   });
+}
+
+export function getGeminiApiKey(env) {
+  return (
+    env?.GEMINI_API_KEY ||
+    env?.VITE_GEMINI_API_KEY ||
+    globalThis.process?.env?.GEMINI_API_KEY ||
+    globalThis.process?.env?.VITE_GEMINI_API_KEY ||
+    ""
+  );
 }
 
 export function getDeepSeekApiKey(env) {
@@ -205,116 +247,157 @@ function buildMessages(name, brand) {
         '{"top":["..."],"heart":["..."],"base":["..."],' +
         '"topRu":["..."],"heartRu":["..."],"baseRu":["..."]}\n' +
         "Rules:\n" +
-        "- 3 to 8 notes per layer.\n" +
+        "- 1 to 8 verified notes per layer (only notes present in this exact edition's official pyramid).\n" +
+        "- CRITICAL: Pay strict attention to flankers and edition suffixes (e.g., 'Asad Zanzibar' is completely different from 'Asad', 'Khamrah Qahwa' or 'Khamrah Dukhan' differs from 'Khamrah', 'Yara Tous'/'Yara Moi'/'Yara Candy' differ from 'Yara', '9pm Rebel' differs from '9pm'). NEVER copy or mix notes from the original flagship or another flanker in the same line.\n" +
         '- Every array element must be ONE single note. Never combine two notes into one element using "and", "и", "&", "/" or a comma.\n' +
         '  Split each combined entry into separate elements: ["Grapefruit","Lemon"], NOT ["Grapefruit and Lemon"]; ["Ginger","Nutmeg"], NOT ["Ginger and Nutmeg"].\n' +
         "- top/heart/base must contain English note names.\n" +
         '- topRu/heartRu/baseRu must contain the same notes translated to Russian, also one note per element: ["Грейпфрут","Лимон"], NOT ["Грейпфрут и лимон"].\n' +
-        "- Use the real notes of this fragrance when known; otherwise give the most plausible notes for its fragrance family.\n" +
+        "- NEVER invent, guess, or fall back to generic family notes. If you are not certain of the official pyramid for this exact fragrance and flanker, return empty arrays for all keys.\n" +
         "- Return every key even if a layer is short.",
     },
   ];
 }
 
-async function requestDeepSeek({ name, brand, env, timeoutMs = 25000 }) {
-  const apiKey = getDeepSeekApiKey(env);
+async function requestGemini({ name, brand, env, timeoutMs = 25000 }) {
+  const apiKey = getGeminiApiKey(env);
   if (!apiKey) {
     return {
       status: "error",
       notes: null,
-      source: "deepseek",
-      error: "DEEPSEEK_API_KEY is not configured",
+      source: "gemini",
+      error: "GEMINI_API_KEY is not configured",
       checkedAt: new Date().toISOString(),
     };
   }
 
-  const controller =
-    typeof AbortController !== "undefined" ? new AbortController() : null;
-  const timer =
-    controller && typeof setTimeout === "function"
-      ? setTimeout(() => controller.abort(), timeoutMs)
-      : null;
+  const messages = buildMessages(name, brand);
+  const systemInstruction = messages[0]?.content || "";
+  const userPrompt = messages[1]?.content || "";
+  let lastError = "Gemini request failed";
 
-  try {
-    const response = await fetch(DEEPSEEK_API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        model: DEEPSEEK_MODEL,
-        messages: buildMessages(name, brand),
-        temperature: 0.3,
-        max_tokens: 900,
-        response_format: { type: "json_object" },
-      }),
-      signal: controller?.signal,
-    });
+  for (let attempt = 1; attempt <= GEMINI_RETRIES; attempt += 1) {
+    let sawRetryable = false;
+    for (const model of GEMINI_MODELS) {
+      const controller =
+        typeof AbortController !== "undefined" ? new AbortController() : null;
+      const effectiveTimeout = isGemmaModel(model)
+        ? Math.max(timeoutMs, 90000)
+        : timeoutMs;
+      const timer =
+        controller && typeof setTimeout === "function"
+          ? setTimeout(() => controller.abort(), effectiveTimeout)
+          : null;
 
-    if (!response.ok) {
-      let detail = "";
       try {
-        const payload = await response.json();
-        detail = payload?.error?.message || payload?.message || "";
-      } catch {
-        detail = await response.text().catch(() => "");
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+        const requestBody = isGemmaModel(model)
+          ? {
+              contents: [
+                {
+                  role: "user",
+                  parts: [
+                    {
+                      text: `${systemInstruction}\n\n${userPrompt}\n\nOutput ONLY the JSON object and nothing else.`,
+                    },
+                  ],
+                },
+              ],
+              generationConfig: { temperature: 0.1, maxOutputTokens: 2048 },
+            }
+          : {
+              systemInstruction: { parts: [{ text: systemInstruction }] },
+              contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+              generationConfig: {
+                responseMimeType: "application/json",
+                temperature: 0.1,
+                maxOutputTokens: 1200,
+              },
+            };
+
+        const response = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(requestBody),
+          signal: controller?.signal,
+        });
+
+        if (!response.ok) {
+          let detail = "";
+          try {
+            const payload = await response.json();
+            detail = payload?.error?.message || payload?.message || "";
+          } catch {
+            detail = await response.text().catch(() => "");
+          }
+          const hint =
+            response.status === 401 || response.status === 403
+              ? "Gemini rejected the API key"
+              : response.status === 429
+                ? "Gemini rate limit reached"
+                : `Gemini responded with HTTP ${response.status}`;
+          lastError = detail ? `${hint}: ${String(detail).slice(0, 200)}` : hint;
+          if (response.status === 429 || response.status >= 500) {
+            sawRetryable = true;
+            continue;
+          }
+          if (response.status === 404 || response.status === 400) {
+            continue;
+          }
+          return {
+            status: "error",
+            notes: null,
+            source: "gemini",
+            error: lastError,
+            checkedAt: new Date().toISOString(),
+          };
+        }
+
+        const data = await response.json();
+        const content = candidateText(data);
+        const parsed = extractJsonObject(content);
+        const notes = normalizePyramid(parsed);
+        const checkedAt = new Date().toISOString();
+
+        if (!notes) {
+          return {
+            status: "not_found",
+            notes: null,
+            source: "gemini",
+            reason: "empty_pyramid",
+            checkedAt,
+          };
+        }
+
+        return {
+          status: "found",
+          notes,
+          source: "gemini",
+          matched: null,
+          model,
+          checkedAt,
+        };
+      } catch (error) {
+        sawRetryable = true;
+        lastError =
+          error?.name === "AbortError"
+            ? "Gemini request timed out"
+            : error?.message || "Gemini request failed";
+      } finally {
+        if (timer) clearTimeout(timer);
       }
-      const hint =
-        response.status === 401
-          ? "DeepSeek rejected the API key"
-          : response.status === 402
-            ? "DeepSeek account has insufficient balance"
-            : response.status === 429
-              ? "DeepSeek rate limit reached"
-              : `DeepSeek responded with HTTP ${response.status}`;
-      return {
-        status: "error",
-        notes: null,
-        source: "deepseek",
-        error: detail ? `${hint}: ${String(detail).slice(0, 200)}` : hint,
-        checkedAt: new Date().toISOString(),
-      };
     }
-
-    const data = await response.json();
-    const content = data?.choices?.[0]?.message?.content;
-    const parsed = extractJsonObject(content);
-    const notes = normalizePyramid(parsed);
-    const checkedAt = new Date().toISOString();
-
-    if (!notes) {
-      return {
-        status: "not_found",
-        notes: null,
-        source: "deepseek",
-        reason: "empty_pyramid",
-        checkedAt,
-      };
-    }
-
-    return {
-      status: "found",
-      notes,
-      source: "deepseek",
-      matched: null,
-      model: DEEPSEEK_MODEL,
-      checkedAt,
-    };
-  } catch (error) {
-    return {
-      status: "error",
-      notes: null,
-      source: "deepseek",
-      error:
-        error?.name === "AbortError"
-          ? "DeepSeek request timed out"
-          : error?.message || "DeepSeek request failed",
-      checkedAt: new Date().toISOString(),
-    };
-  } finally {
-    if (timer) clearTimeout(timer);
+    if (!sawRetryable) break;
+    if (attempt < GEMINI_RETRIES) await delay(GEMINI_RETRY_DELAY_MS * attempt);
   }
+
+  return {
+    status: "error",
+    notes: null,
+    source: "gemini",
+    error: lastError,
+    checkedAt: new Date().toISOString(),
+  };
 }
 
 /**
@@ -334,7 +417,7 @@ export async function generateFragranceNotes({
     return {
       status: "error",
       notes: null,
-      source: "deepseek",
+      source: "gemini",
       error: "Perfume name is required",
       checkedAt: new Date().toISOString(),
     };
@@ -350,7 +433,7 @@ export async function generateFragranceNotes({
     return pendingLookups.get(cacheKey);
   }
 
-  const promise = requestDeepSeek({
+  const promise = requestGemini({
     name: cleanName,
     brand: cleanBrand,
     env,
@@ -395,17 +478,18 @@ export function buildNotesInfo(existingInfo, lookup) {
     const notes = lookup.notes?.en
       ? lookup.notes
       : { en: lookup.notes, ru: lookup.notes };
+    const source = lookup.source || "gemini";
     info.notes = {
       ru: notes.ru || notes.en,
       en: notes.en || notes.ru,
     };
     info.notesVerified = true;
-    info.notesSource = "deepseek";
+    info.notesSource = source;
     info.notesLookup = {
       status: "found",
-      source: "deepseek",
+      source,
       checkedAt: lookup.checkedAt || new Date().toISOString(),
-      model: lookup.model || DEEPSEEK_MODEL,
+      model: lookup.model || DEFAULT_NOTES_MODEL,
       generated: true,
     };
     info.notesSummary = notesSummary(info.notes.ru);
@@ -414,19 +498,19 @@ export function buildNotesInfo(existingInfo, lookup) {
   }
 
   if (lookup?.status === "error") {
-    // A transient DeepSeek failure must not destroy notes that are already shown.
+    // A transient AI failure must not destroy notes that are already shown.
     info.notesLookup = {
       status: "error",
-      source: "deepseek",
+      source: lookup?.source || "gemini",
       checkedAt: lookup.checkedAt || new Date().toISOString(),
-      error: lookup.error || "DeepSeek request failed",
+      error: lookup.error || "Gemini request failed",
     };
     return info;
   }
 
   info.notesLookup = {
     status: "not_found",
-    source: "deepseek",
+    source: lookup?.source || "gemini",
     checkedAt: lookup?.checkedAt || new Date().toISOString(),
     reason: lookup?.reason || "empty_pyramid",
   };
@@ -434,11 +518,11 @@ export function buildNotesInfo(existingInfo, lookup) {
   if (!manualVerified) {
     info.notesVerified = false;
     delete info.notes;
-    if (info.notesSource === "deepseek" || !info.notesSource) {
+    if (info.notesSource === "deepseek" || info.notesSource === "gemini" || !info.notesSource) {
       delete info.notesSummary;
       delete info.notesSummaryEn;
     }
-    info.notesSource = info.notesSource || "deepseek";
+    info.notesSource = info.notesSource || "gemini";
   }
   return info;
 }

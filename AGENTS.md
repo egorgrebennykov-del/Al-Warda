@@ -10,7 +10,7 @@
   - Al-Warda sells only original full-size bottles, official discovery/gift sets, and official manufacturer samples from Qogita.
   - `isDecantablePerfume` must always return `false`. Wholesale multipacks/bundles (`pack of 6`, `carton`, etc.) are filtered out via `isWholesaleBundle`.
 - **Verified Olfactory Notes Only**:
-  - Never display unverified or hallucinated fragrance notes. Notes are shown only when `info.notesVerified === true` (verified via DeepSeek / official pyramid lookup).
+  - Never display unverified or hallucinated fragrance notes. Notes are shown only when `info.notesVerified === true` (verified via Gemini / official pyramid lookup with strict flanker disambiguation).
 - **Google Trends Regional Filter & Brand Whitelist (`google_trends_filter.py` & `qogita_weekly_sync_upscayl.py`)**:
   - Catalog additions from Qogita follow the 5-step pipeline: `1. Qogita fetch` -> `2. Google Trends + Whitelist filter` -> `3. Image generation` -> `4. Fragrance notes` -> `5. AI description`.
   - **Qogita photo is optional (`qogita_weekly_sync_upscayl.py`)**: Qogita products without `imageUrl` (`rawImage = ""`) are still synced into `stocks` and queued for image generation (`generate_product_images.py` sources official brand storefronts and verified online retailers).
@@ -59,7 +59,7 @@ Al-Warda/
     │   └── stage/bottom_glow_stage.webp           # Golden horizon & floor glow stage for BookDetails
     ├── scripts/
     │   ├── generate_product_images.py             # Official photo discovery, RMBG-1.4 cutout & photometry pipeline
-    │   ├── fragrance_notes.py                     # DeepSeek olfactory pyramid lookup & verification
+    │   ├── fragrance_notes.py                     # Gemini olfactory pyramid lookup & verification
     │   ├── qogita_weekly_sync_upscayl.py          # Qogita API sync (NEVER run with --all)
     │   └── sync_currency_rate.js                  # Currency rate updater (EUR -> RON, HUF)
     ├── server/

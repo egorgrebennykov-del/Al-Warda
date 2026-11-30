@@ -14,8 +14,18 @@ import re
 import unicodedata
 from datetime import datetime, timezone
 
-DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions"
-DEEPSEEK_MODEL = "deepseek-chat"
+GEMINI_MODELS = (
+    "gemini-2.5-flash",
+    "gemini-3.1-flash-lite",
+    "gemini-3.1-flash-lite-preview",
+    "gemini-3.5-flash-lite",
+    "gemini-3-flash-preview",
+    "gemini-3.5-flash",
+    "gemini-3.7-flash",
+    "gemma-4-26b-a4b-it",
+    "gemma-4-31b-it",
+)
+DEFAULT_NOTES_MODEL = GEMINI_MODELS[0]
 MAX_NOTES_PER_LAYER = 8
 
 _SMALL_WORDS = {"of", "and", "the", "de"}
@@ -26,7 +36,12 @@ def _now_iso():
 
 
 def _resolve_api_key(explicit=None):
-    return str(explicit or os.environ.get("DEEPSEEK_API_KEY") or "").strip()
+    return str(
+        explicit
+        or os.environ.get("GEMINI_API_KEY")
+        or os.environ.get("VITE_GEMINI_API_KEY")
+        or ""
+    ).strip()
 
 
 def _format_note_name(note):
@@ -147,10 +162,12 @@ def _build_messages(name, brand):
                 '{"top":["..."],"heart":["..."],"base":["..."],'
                 '"topRu":["..."],"heartRu":["..."],"baseRu":["..."]}\n'
                 "Rules:\n"
-                "- 3 to 8 notes per layer.\n"
+                "- 1 to 8 verified notes per layer (only notes present in this exact edition's official pyramid).\n"
+                "- CRITICAL: Pay strict attention to flankers and edition suffixes (e.g., 'Asad Zanzibar' is completely different from 'Asad', 'Khamrah Qahwa' or 'Khamrah Dukhan' differs from 'Khamrah', 'Yara Tous'/'Yara Moi'/'Yara Candy' differ from 'Yara', '9pm Rebel' differs from '9pm'). NEVER copy or mix notes from the original flagship or another flanker in the same line.\n"
+                "- Every array element must be ONE single note. Never combine two notes into one element using 'and', 'и', '&', '/' or a comma.\n"
                 "- top/heart/base must contain English note names.\n"
-                "- topRu/heartRu/baseRu must contain the same notes translated to Russian.\n"
-                "- Use the real notes of this fragrance when known; otherwise give the most plausible notes for its fragrance family.\n"
+                "- topRu/heartRu/baseRu must contain the same notes translated to Russian, also one note per element.\n"
+                "- NEVER invent, guess, or fall back to generic family notes. If you are not certain of the official pyramid for this exact fragrance and flanker, return empty arrays for all keys.\n"
                 "- Return every key even if a layer is short."
             ),
         },
@@ -190,104 +207,130 @@ def lookup_fragrance_notes(requests_module, name, brand, api_key=None, timeout=6
         return {
             "status": "error",
             "notes": None,
-            "source": "deepseek",
-            "error": "DEEPSEEK_API_KEY is not configured",
+            "source": "gemini",
+            "error": "GEMINI_API_KEY is not configured",
             "query": query,
             "checkedAt": checked_at,
         }
 
-    payload = {
-        "model": DEEPSEEK_MODEL,
-        "messages": _build_messages(clean_name, clean_brand),
-        "temperature": 0.3,
-        "max_tokens": 900,
-        "response_format": {"type": "json_object"},
-    }
+    messages = _build_messages(clean_name, clean_brand)
+    system_instruction = messages[0]["content"]
+    user_prompt = messages[1]["content"]
+    last_error = "Gemini request failed"
 
-    try:
-        response = requests_module.post(
-            DEEPSEEK_API_URL,
-            headers={
-                "Content-Type": "application/json",
-                "Authorization": f"Bearer {key}",
-            },
-            json=payload,
-            timeout=timeout,
-        )
-    except Exception as exc:  # noqa: BLE001 - network failures must not crash the pipeline
-        return {
-            "status": "error",
-            "notes": None,
-            "source": "deepseek",
-            "error": str(exc),
-            "query": query,
-            "checkedAt": checked_at,
-        }
+    for model in GEMINI_MODELS:
+        is_gemma = model.lower().startswith("gemma")
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+        if is_gemma:
+            payload = {
+                "contents": [
+                    {
+                        "role": "user",
+                        "parts": [
+                            {
+                                "text": (
+                                    f"{system_instruction}\n\n{user_prompt}\n\n"
+                                    "Output ONLY the JSON object and nothing else."
+                                )
+                            }
+                        ],
+                    }
+                ],
+                "generationConfig": {"temperature": 0.1, "maxOutputTokens": 2048},
+            }
+        else:
+            payload = {
+                "systemInstruction": {"parts": [{"text": system_instruction}]},
+                "contents": [{"role": "user", "parts": [{"text": user_prompt}]}],
+                "generationConfig": {
+                    "responseMimeType": "application/json",
+                    "temperature": 0.1,
+                    "maxOutputTokens": 1200,
+                },
+            }
 
-    if not response.ok:
-        detail = ""
         try:
-            error_payload = response.json()
-            detail = (error_payload.get("error") or {}).get("message") or error_payload.get("message") or ""
+            response = requests_module.post(
+                url,
+                headers={"Content-Type": "application/json"},
+                json=payload,
+                timeout=timeout,
+            )
+        except Exception as exc:  # noqa: BLE001 - network failures must not crash the pipeline
+            last_error = str(exc)
+            continue
+
+        if not response.ok:
+            detail = ""
+            try:
+                error_payload = response.json()
+                detail = (error_payload.get("error") or {}).get("message") or error_payload.get("message") or ""
+            except (ValueError, json.JSONDecodeError):
+                detail = response.text[:200] if hasattr(response, "text") else ""
+            last_error = f"Gemini responded with HTTP {response.status_code}" + (f": {detail}" if detail else "")
+            if response.status_code in (400, 404, 429) or response.status_code >= 500:
+                continue
+            return {
+                "status": "error",
+                "notes": None,
+                "source": "gemini",
+                "error": last_error,
+                "query": query,
+                "checkedAt": checked_at,
+            }
+
+        try:
+            data = response.json()
         except (ValueError, json.JSONDecodeError):
-            detail = response.text[:200] if hasattr(response, "text") else ""
-        return {
-            "status": "error",
-            "notes": None,
-            "source": "deepseek",
-            "error": f"DeepSeek responded with HTTP {response.status_code}" + (f": {detail}" if detail else ""),
-            "query": query,
-            "checkedAt": checked_at,
-        }
+            last_error = "Gemini returned invalid JSON"
+            continue
 
-    try:
-        data = response.json()
-    except (ValueError, json.JSONDecodeError):
-        return {
-            "status": "error",
-            "notes": None,
-            "source": "deepseek",
-            "error": "DeepSeek returned invalid JSON",
-            "query": query,
-            "checkedAt": checked_at,
-        }
+        parts = ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+        answer_parts = [p.get("text", "") for p in parts if isinstance(p, dict) and p.get("thought") is not True and isinstance(p.get("text"), str)]
+        if not answer_parts:
+            answer_parts = [p.get("text", "") for p in parts if isinstance(p, dict) and isinstance(p.get("text"), str)]
+        content = "".join(answer_parts)
 
-    try:
-        content = data["choices"][0]["message"]["content"]
-    except (KeyError, IndexError, TypeError):
-        content = ""
+        notes = _normalize_pyramid(_extract_json_object(content))
+        if not notes:
+            return {
+                "status": "not_found",
+                "notes": None,
+                "source": "gemini",
+                "reason": "empty_pyramid",
+                "query": query,
+                "checkedAt": checked_at,
+            }
 
-    notes = _normalize_pyramid(_extract_json_object(content))
-    if not notes:
         return {
-            "status": "not_found",
-            "notes": None,
-            "source": "deepseek",
-            "reason": "empty_pyramid",
+            "status": "found",
+            "notes": notes,
+            "source": "gemini",
+            "model": model,
             "query": query,
             "checkedAt": checked_at,
         }
 
     return {
-        "status": "found",
-        "notes": notes,
-        "source": "deepseek",
-        "model": DEEPSEEK_MODEL,
+        "status": "error",
+        "notes": None,
+        "source": "gemini",
+        "error": last_error,
         "query": query,
         "checkedAt": checked_at,
     }
 
 
 def fetch_verified_notes(requests_module, name, brand, api_key=None, timeout=60, **_ignored):
-    """Return `{"top","heart","base","topRu","heartRu","baseRu","source"}` or None.
+    """Return `{"top","heart","base","topRu","heartRu","baseRu","source","model"}` or None.
 
     Kept compatible with `generate_product_images.py`: notes are generated by
-    DeepSeek from the product name and brand.
+    Gemini from the product name and brand.
     """
     lookup = lookup_fragrance_notes(requests_module, name, brand, api_key=api_key, timeout=timeout)
     if lookup.get("status") == "error":
-        # A transient DeepSeek failure must not wipe notes that are already shown.
-        return {"error": lookup.get("error") or "DeepSeek request failed", "source": "deepseek"}
+        # A transient Gemini failure must not wipe notes that are already shown.
+        return {"error": lookup.get("error") or "Gemini request failed", "source": "gemini"}
     if lookup.get("status") != "found":
         return None
 
@@ -304,7 +347,8 @@ def fetch_verified_notes(requests_module, name, brand, api_key=None, timeout=60,
         "topRu": list(ru_notes.get("top") or en_notes.get("top") or []),
         "heartRu": list(ru_notes.get("heart") or en_notes.get("heart") or []),
         "baseRu": list(ru_notes.get("base") or en_notes.get("base") or []),
-        "source": "deepseek",
+        "source": lookup.get("source") or "gemini",
+        "model": lookup.get("model") or DEFAULT_NOTES_MODEL,
         "query": lookup.get("query"),
     }
 
@@ -314,7 +358,7 @@ def apply_verified_notes(info, notes):
     if isinstance(notes, dict) and notes.get("error"):
         info["notesLookup"] = {
             "status": "error",
-            "source": "deepseek",
+            "source": notes.get("source") or "gemini",
             "checkedAt": _now_iso(),
             "error": notes["error"],
         }
@@ -333,7 +377,7 @@ def apply_verified_notes(info, notes):
     if not notes:
         info["notesLookup"] = {
             "status": "not_found",
-            "source": "deepseek",
+            "source": "gemini",
             "checkedAt": _now_iso(),
             "reason": "empty_pyramid",
         }
@@ -342,11 +386,11 @@ def apply_verified_notes(info, notes):
             info.pop("notes", None)
             info.pop("notesSummary", None)
             info.pop("notesSummaryEn", None)
-            info.setdefault("notesSource", "deepseek")
+            info.setdefault("notesSource", "gemini")
         return info
 
     info["notesVerified"] = True
-    info["notesSource"] = notes.get("source") or "deepseek"
+    info["notesSource"] = notes.get("source") or "gemini"
     info["notes"] = {
         "ru": {"top": notes["topRu"], "heart": notes["heartRu"], "base": notes["baseRu"]},
         "en": {"top": notes["top"], "heart": notes["heart"], "base": notes["base"]},
@@ -358,7 +402,7 @@ def apply_verified_notes(info, notes):
         "source": info["notesSource"],
         "checkedAt": _now_iso(),
         "query": notes.get("query"),
-        "model": DEEPSEEK_MODEL,
+        "model": notes.get("model") or DEFAULT_NOTES_MODEL,
         "generated": True,
     }
     return info
