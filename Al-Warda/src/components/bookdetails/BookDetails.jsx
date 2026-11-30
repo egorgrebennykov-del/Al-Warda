@@ -654,20 +654,26 @@ export default function BookDetails() {
   }
 
   const indexNotesBucket = indexNotes
-    ? indexNotes[language] || indexNotes.en || indexNotes.ru || null
+    ? indexNotes[language] ||
+      indexNotes.en ||
+      indexNotes.ru ||
+      (indexNotes.top || indexNotes.heart || indexNotes.base ? indexNotes : null)
     : null;
 
   const resolveNotes = (notesRu, notesEn, databaseNotes) => {
-    let raw =
-      (language === "ru"
+    const primary =
+      language === "ru"
         ? notesRu?.length
           ? notesRu
           : notesEn
         : notesEn?.length
           ? notesEn
-          : notesRu) ||
-      databaseNotes ||
-      [];
+          : notesRu;
+    let raw = primary?.length
+      ? primary
+      : databaseNotes?.length || typeof databaseNotes === "string"
+        ? databaseNotes
+        : [];
     if (typeof raw === "string") {
       raw = raw
         .split(",")
