@@ -44,6 +44,8 @@ export default function Header({ theme, isLight, onSearch }) {
   const [isCurrencyDropdownOpen, setIsCurrencyDropdownOpen] = useState(false);
   const [isHeaderHidden, setIsHeaderHidden] = useState(false);
   const lastScrollYRef = useRef(0);
+  const downAnchorYRef = useRef(0);
+  const lastScrollTimeRef = useRef(0);
 
   const sortedCurrencies = useMemo(() => {
     return [...CURRENCY_LIST].sort((a, b) => {
@@ -241,7 +243,10 @@ export default function Header({ theme, isLight, onSearch }) {
 
   useEffect(() => {
     setIsHeaderHidden(false);
-    lastScrollYRef.current = window.scrollY || 0;
+    const y = window.scrollY || 0;
+    lastScrollYRef.current = y;
+    downAnchorYRef.current = y;
+    lastScrollTimeRef.current = performance.now();
   }, [pathname]);
 
   useEffect(() => {
@@ -257,19 +262,35 @@ export default function Header({ theme, isLight, onSearch }) {
 
     const handleScroll = () => {
       const currentY = Math.max(0, window.scrollY || 0);
-      if (anyMenuOpen || currentY <= 80) {
+      const now = performance.now();
+      const dt = Math.max(1, now - (lastScrollTimeRef.current || now));
+      const stepDelta = currentY - lastScrollYRef.current;
+
+      if (anyMenuOpen || currentY <= 220) {
         setIsHeaderHidden(false);
         lastScrollYRef.current = currentY;
+        downAnchorYRef.current = currentY;
+        lastScrollTimeRef.current = now;
         return;
       }
-      const delta = currentY - lastScrollYRef.current;
-      if (delta > 8) {
-        setIsHeaderHidden(true);
-        lastScrollYRef.current = currentY;
-      } else if (delta < -6) {
+
+      if (stepDelta > 0) {
+        const downDist = currentY - downAnchorYRef.current;
+        const speedPxPerMs = stepDelta / dt;
+        const isFastScroll = stepDelta >= 28 && speedPxPerMs >= 1.1;
+        const isNormalDistance = downDist >= 120;
+        if (isFastScroll || isNormalDistance) {
+          setIsHeaderHidden(true);
+        }
+      } else if (stepDelta < -18) {
         setIsHeaderHidden(false);
-        lastScrollYRef.current = currentY;
+        downAnchorYRef.current = currentY;
+      } else if (stepDelta < 0) {
+        downAnchorYRef.current = Math.min(downAnchorYRef.current, currentY);
       }
+
+      lastScrollYRef.current = currentY;
+      lastScrollTimeRef.current = now;
     };
 
     window.addEventListener("scroll", handleScroll, { passive: true });
