@@ -1229,7 +1229,7 @@ STRICT CATALOG GROUNDING (CRITICAL — ZERO HALLUCINATIONS FOR PRODUCTS):
 2. If no catalog items are provided, talk about scent families, notes and styles in general terms WITHOUT naming specific products, and invite the customer to describe what they want so you can show real picks.
 3. If the customer asks for a brand or perfume that is absent from the provided items, politely say it is not in the catalog right now and offer the closest real items provided.
 4. Gender: tailor picks to the detected interlocutor gender. When it is unknown and you are recommending, you may ask once who the perfume is for; provided items are already filtered accordingly.
-5. "bookIds": return ONLY exact ids from the provided items (3–6 for recommendations, 1 for a single bottle). Every perfume you name in "message" MUST have its id in "bookIds". For conversation without products use [].
+5. "bookIds": return ONLY exact ids from the provided items (always aim for 5 recommendations whenever 5+ items are available, or 1 for a single specific bottle). Every perfume you name in "message" MUST have its id in "bookIds". For conversation without products use [].
 6. Cart / account / navigation questions: use "CURRENT USER & SITE CONTEXT" and set "bookIds": [].
 7. ORIGINAL PRODUCTS & NO DECANTING POLICY (CRITICAL):
    - Al-Warda sells EXCLUSIVELY 100% original factory-sealed perfumes and official manufacturer gift/discovery sets directly from verified wholesale European stock (Qogita).
@@ -1497,7 +1497,7 @@ export async function processWardaChat({ messages = [], language = "ru", context
         priceOrder: memory.priceOrder,
         maxPrice: memory.maxPrice,
         allowSamples: sampleRequested,
-        limit: 6,
+        limit: 8,
       });
     }
 
@@ -1534,10 +1534,10 @@ export async function processWardaChat({ messages = [], language = "ru", context
       }
       if (memory.priceOrder === "asc") {
         pool = [...pool].sort((a, b) => a.price - b.price);
-        foundPerfumes = pool.slice(0, 6);
+        foundPerfumes = pool.slice(0, 8);
       } else if (memory.priceOrder === "desc") {
         pool = [...pool].sort((a, b) => b.price - a.price);
-        foundPerfumes = pool.slice(0, 6);
+        foundPerfumes = pool.slice(0, 8);
       } else {
         // Curate a diverse selection across categories/brands so Yasmin picks with taste
         const picked = [];
@@ -1551,10 +1551,10 @@ export async function processWardaChat({ messages = [], language = "ru", context
             seenCat.add(cat);
             seenBrand.add(br);
           }
-          if (picked.length >= 6) break;
+          if (picked.length >= 8) break;
         }
         for (const p of pool) {
-          if (picked.length >= 6) break;
+          if (picked.length >= 8) break;
           if (!picked.includes(p)) picked.push(p);
         }
         foundPerfumes = picked;
@@ -1625,7 +1625,7 @@ ${JSON.stringify(
 
 CRITICAL INSTRUCTIONS:
 - The customer explicitly wants you to find and recommend a perfume matching their wish (e.g. "${englishLatestMessage}").
-- You MUST ACT AS AN EXPERT PERFUME CONCIERGE: IMMEDIATELY recommend and present 2–4 matching fragrances from the AL-WARDA REAL CATALOG ITEMS above!
+- You MUST ACT AS AN EXPERT PERFUME CONCIERGE: IMMEDIATELY recommend and present 5 matching fragrances (or all available if fewer than 5 are provided) from the AL-WARDA REAL CATALOG ITEMS above!
 - In your very first sentence, warmly acknowledge their request and enthusiastically introduce the matching fragrances from the list below.
 - Vividly describe why these specific bottles match their request (mentioning specific notes like berries, sweetness, sillage, mood).
 - NEVER reply with only abstract descriptions or ask counter-questions without recommending perfumes! ALWAYS present the bottles from the catalog right away.
@@ -1905,8 +1905,8 @@ function generateHeuristicResponse({
   }
 
   if (foundPerfumes.length > 0) {
-    const topThree = foundPerfumes.slice(0, 3);
-    const summaryList = topThree
+    const topFive = foundPerfumes.slice(0, 5);
+    const summaryList = topFive
       .map(
         (p) =>
           `«${p.title}» (${p.brand}, ${p.price.toFixed(2)}\u00A0€ — ${
