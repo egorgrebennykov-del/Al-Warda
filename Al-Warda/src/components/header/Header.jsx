@@ -337,7 +337,7 @@ export default function Header({ theme, isLight, onSearch }) {
                   className={navClass}
                   onClick={() => {
                     setIsMenuOpen(false);
-                    if (typeof window !== "undefined") {
+                    if (pathname === "/featured" && typeof window !== "undefined") {
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }
                   }}
