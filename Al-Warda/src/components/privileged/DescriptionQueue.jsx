@@ -117,9 +117,9 @@ export default function DescriptionQueue({ language = "ru" }) {
     () => ({
       title: isRussian ? "Описание товаров" : "Product descriptions",
       subtitle: isRussian
-        ? "Пайплайн: данные Qogita -> генерация фото -> палитра ароматов -> описание (Gemini). " +
+        ? "Пайплайн: данные Aromadeal -> генерация фото -> палитра ароматов (Gemini) -> описание (Gemini). " +
           "Описание генерируется только для товаров с готовым фото и без реального описания."
-        : "Pipeline: Qogita data -> photo generation -> aroma palette -> description (Gemini). " +
+        : "Pipeline: Aromadeal data -> photo generation -> aroma palette (Gemini) -> description (Gemini). " +
           "Descriptions are generated only for products with a completed photo and no real description yet.",
       refreshList: isRussian ? "Обновить список" : "Refresh list",
       generateSelected: isRussian

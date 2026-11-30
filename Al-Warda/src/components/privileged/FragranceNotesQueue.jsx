@@ -62,10 +62,10 @@ export default function FragranceNotesQueue({ language = "ru" }) {
   const labels = useMemo(() => ({
     title: isRussian ? "Палитры ароматов" : "Aroma palettes",
     subtitle: isRussian
-      ? "Пайплайн: данные Qogita → генерация фото → палитра ароматов (DeepSeek) → описание (Gemini). "
+      ? "Пайплайн: данные Aromadeal → генерация фото → палитра ароматов (Gemini) → описание (Gemini). "
         + "Палитра генерируется только для товаров с готовым фото и без сетов. "
         + "Товары без палитры или с ошибкой попадают в раздел «Ошибки», где можно настроить их вручную."
-      : "Pipeline: Qogita data → photo generation → aroma palette (DeepSeek) → description (Gemini). "
+      : "Pipeline: Aromadeal data → photo generation → aroma palette (Gemini) → description (Gemini). "
         + "Palettes are generated only for products with a completed photo and never for sets. "
         + "Products without a palette or with an error land in the Errors section, where you can set them up manually.",
     refreshList: isRussian ? "Обновить список" : "Refresh list",

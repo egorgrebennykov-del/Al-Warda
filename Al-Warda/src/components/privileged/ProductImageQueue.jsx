@@ -515,8 +515,8 @@ function GalleryImageItem({
             onClick={() => onCompare?.(image)}
             title={
               isRussian
-                ? "Сравнить с оригинальным фото Qogita"
-                : "Compare with original Qogita photo"
+                ? "Сравнить с оригинальным фото поставщика"
+                : "Compare with original supplier photo"
             }
           >
             <i className="ri-split-cells-horizontal" />

@@ -189,9 +189,9 @@ export default function ProductImageCompareModal({
                   <i className={qogitaMissingPhoto ? "ri-search-eye-line" : "ri-camera-line"} />
                   {qogitaMissingPhoto
                     ? (isRussian
-                        ? `Нет фото на Qogita • Источник: ${studioSourceName}`
-                        : `Missing on Qogita • Source: ${studioSourceName}`)
-                    : (isRussian ? "Исходное фото Qogita (Оригинал)" : "Original Qogita Photo")}
+                        ? `Нет фото у поставщика • Источник: ${studioSourceName}`
+                        : `Missing at supplier • Source: ${studioSourceName}`)
+                    : (isRussian ? "Исходное фото поставщика (Оригинал)" : "Original Supplier Photo")}
                 </span>
                 {(originalSrc || (qogitaMissingPhoto && studioSourceUrl)) && (
                   <a
@@ -209,7 +209,7 @@ export default function ProductImageCompareModal({
                     <span>
                       {qogitaMissingPhoto
                         ? studioSourceName
-                        : (isRussian ? "Источник Qogita" : "Qogita Source")}
+                        : (isRussian ? "Источник поставщика" : "Supplier Source")}
                     </span>
                   </a>
                 )}
@@ -232,8 +232,8 @@ export default function ProductImageCompareModal({
                     <span>
                       {qogitaMissingPhoto
                         ? (isRussian
-                            ? `Фото в каталоге Qogita отсутствовало (источник: ${studioSourceName})`
-                            : `Missing in Qogita catalog (source: ${studioSourceName})`)
+                            ? `Фото в каталоге поставщика отсутствовало (источник: ${studioSourceName})`
+                            : `Missing in supplier catalog (source: ${studioSourceName})`)
                         : (isRussian ? "Исходное фото недоступно" : "Original photo unavailable")}
                     </span>
                   </div>
@@ -243,11 +243,11 @@ export default function ProductImageCompareModal({
                 <p>
                   {qogitaMissingPhoto
                     ? (isRussian
-                        ? `Фото в каталоге Qogita отсутствовало. Исходное изображение загружено из подтверждённого источника: ${studioSourceName}.`
-                        : `No photo was available in Qogita catalog. Source image fetched from verified source: ${studioSourceName}.`)
+                        ? `Фото в каталоге поставщика отсутствовало. Исходное изображение загружено из подтверждённого источника: ${studioSourceName}.`
+                        : `No photo was available in supplier catalog. Source image fetched from verified source: ${studioSourceName}.`)
                     : (isRussian
-                        ? "Оригинальное изображение из оптового каталога Qogita с непрозрачным фоном и заводским освещением."
-                        : "Raw catalog photograph from Qogita with opaque background and warehouse lighting.")}
+                        ? "Оригинальное изображение из каталога поставщика с непрозрачным фоном и заводским освещением."
+                        : "Raw catalog photograph from supplier with opaque background and warehouse lighting.")}
                 </p>
                 {(originalSrc || (qogitaMissingPhoto && studioSourceUrl)) && (
                   <div className="product-compare-card__footer-source">
