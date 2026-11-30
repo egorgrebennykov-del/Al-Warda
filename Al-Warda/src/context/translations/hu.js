@@ -546,6 +546,8 @@ export default {
     "home.explore": "KOLLEKCIÓ FELFEDEZÉSE",
     "home.shopByCategory": "KATEGÓRIÁK SZERINT",
     "home.bestSellers": "BESTSELLEREK",
+    "home.sets": "AJÁNDÉKSZETTEK",
+    "home.viewAllSets": "ÖSSZES SZETT MEGTEKINTÉSE",
     "search.allPerfumes": "Minden arab parfüm",
     "search.foundCount": "találat",
     "search.allBrands": "Minden márka",

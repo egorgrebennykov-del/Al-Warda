@@ -546,6 +546,8 @@ export default {
     "home.explore": "EXPLOREAZĂ COLECȚIA",
     "home.shopByCategory": "CUMPĂRĂ DUPĂ CATEGORIE",
     "home.bestSellers": "CELE MAI VÂNDUTE",
+    "home.sets": "SETURI CADOU",
+    "home.viewAllSets": "VEZI TOATE SETURILE",
     "search.allPerfumes": "Toate parfumurile arăbești",
     "search.foundCount": "parfumuri găsite",
     "search.allBrands": "Toate brandurile",

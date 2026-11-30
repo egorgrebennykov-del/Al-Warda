@@ -546,6 +546,8 @@ export default {
     "home.explore": "ИССЛЕДОВАТЬ КОЛЛЕКЦИЮ",
     "home.shopByCategory": "ВЫБОР ПО КАТЕГОРИЯМ",
     "home.bestSellers": "БЕСТСЕЛЛЕРЫ",
+    "home.sets": "НАБОРЫ",
+    "home.viewAllSets": "СМОТРЕТЬ ВСЕ НАБОРЫ",
     "search.allPerfumes": "Все арабские духи",
     "search.foundCount": "ароматов найдено",
     "search.allBrands": "Все бренды",

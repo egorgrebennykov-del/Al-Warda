@@ -13,7 +13,7 @@ import { useCartState } from "../../hooks/useCartState";
 import { useLanguage } from "../../context/languageContext";
 import { useCurrency } from "../../context/currencyContext";
 import { getLocalizedCategory, formatVolume } from "../../utils/localization";
-import { OrnateCard, SectionDivider, SensesMotif } from "../common/OrnateCard";
+import { OrnateCard, SectionDivider } from "../common/OrnateCard";
 import LargeAnnouncementRoulette from "../announcements/LargeAnnouncementRoulette";
 import { fetchActiveAnnouncements } from "../../../utils/announcements";
 import CategoryCinematicMotion from "./CategoryCinematicMotion";
@@ -28,6 +28,7 @@ export default function Home() {
   const { formatPrice } = useCurrency();
   const { isInCart, toggleCart } = useCartState();
   const [bestSellers, setBestSellers] = useState(INITIAL_BEST_SELLERS);
+  const [homeSets, setHomeSets] = useState([]);
   const [categories] = useState(() => getCategories());
   const [largeAnnouncements, setLargeAnnouncements] = useState([]);
   const [addedIds, setAddedIds] = useState({});
@@ -53,7 +54,7 @@ export default function Home() {
       })
       .catch((err) => console.warn("Could not load large announcements:", err));
 
-    return () => {
+  return () => {
       cancelled = true;
     };
   }, []);
@@ -67,13 +68,28 @@ export default function Home() {
       if (cancelled) return;
       try {
         const mod = await import("../../../utils/perfumes");
-        if (cancelled || !mod?.getBestSellerPerfumes) return;
-        const items = await mod.getBestSellerPerfumes();
+        if (cancelled) return;
+        const [items, allItems] = await Promise.all([
+          mod?.getBestSellerPerfumes ? mod.getBestSellerPerfumes() : Promise.resolve([]),
+          mod?.getPerfumes ? mod.getPerfumes() : Promise.resolve([]),
+        ]);
         if (!cancelled && Array.isArray(items) && items.length > 0) {
           setBestSellers(items.slice(0, 5));
         }
+        if (!cancelled && Array.isArray(allItems) && allItems.length > 0 && mod?.isPerfumeSet) {
+          const filteredSets = allItems.filter(
+            (item) =>
+              item &&
+              item.inStock !== false &&
+              mod.isPerfumeSet(item) &&
+              (!mod.hasCompletedGeneratedImage || mod.hasCompletedGeneratedImage(item))
+          );
+          if (filteredSets.length > 0) {
+            setHomeSets(filteredSets.slice(0, 5));
+          }
+        }
       } catch (err) {
-        console.warn("Could not load bestsellers:", err);
+        console.warn("Could not load bestsellers and sets:", err);
       }
     };
 
@@ -85,7 +101,7 @@ export default function Home() {
       timeoutId = setTimeout(fetchBestSellers, 800);
     }
 
-    return () => {
+  return () => {
       cancelled = true;
       if (idleId !== null && typeof window !== "undefined" && typeof window.cancelIdleCallback === "function") {
         window.cancelIdleCallback(idleId);
@@ -121,7 +137,7 @@ export default function Home() {
     };
     window.addEventListener("scroll", handleWindowScroll, { passive: true });
 
-    return () => {
+  return () => {
       el.removeEventListener("scroll", scheduleCheck);
       window.removeEventListener("resize", scheduleCheck);
       window.removeEventListener("scroll", handleWindowScroll);
@@ -197,6 +213,67 @@ export default function Home() {
     navigate(productUrl);
   };
 
+  const renderPerfumeCard = (perfume) => {
+    const isAdded = Boolean(addedIds[perfume.id]);
+    const defaultOpt = getDefaultPerfumeVolumeOption(perfume);
+    const isSample = defaultOpt.isSecondLargest && defaultOpt.isSample;
+    const displayPrice = getDefaultCatalogPrice(perfume, language);
+    const displayVolume = defaultOpt.isSecondLargest
+      ? formatVolume(defaultOpt.ml || defaultOpt.labelEn, language)
+      : formatVolume(perfume.volume ? perfume.volume.split("/")[0].trim() : "", language);
+    const inCart = isInCart(perfume, isSample ? defaultOpt.key : "full");
+
+    return (
+      <OrnateCard
+        key={perfume.id}
+        className="warda-perfume-card"
+        onClick={() => handleProductClick(perfume)}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => e.key === "Enter" && handleProductClick(perfume)}
+      >
+        <PerfumeCardMedia src={perfume.image} alt={perfume.name} />
+
+        <div className="warda-perfume-card__info">
+          <h3 className="warda-perfume-card__title">{perfume.name}</h3>
+          <p className="warda-perfume-card__notes">
+            {perfume.brand}
+            {displayVolume && (
+              <span style={{ marginLeft: "0.4rem", opacity: 0.75, fontSize: "0.8rem" }}>
+                · {displayVolume}
+              </span>
+            )}
+          </p>
+          <div className="warda-perfume-card__price">
+            <span>{formatPrice(displayPrice)}</span>
+            <QogitaPriceBadge perfume={perfume} variant="card" />
+          </div>
+        </div>
+
+        <div className="warda-perfume-card__action">
+          <button
+            type="button"
+            className={`warda-btn warda-btn--card ${inCart ? "warda-btn--in-cart" : isAdded ? "warda-btn--added" : ""}`}
+            onClick={(e) => handleAddToCart(perfume, e)}
+            aria-label={inCart ? t("featured.remove") : `Add ${perfume.name} to cart`}
+            title={inCart ? t("featured.remove") : undefined}
+          >
+            {inCart ? (
+              <>
+                <span className="warda-btn__text-normal">{t("featured.inBag")}</span>
+                <span className="warda-btn__text-hover">{t("featured.remove")}</span>
+              </>
+            ) : isAdded ? (
+              t("featured.added")
+            ) : (
+              t("featured.addToCart")
+            )}
+          </button>
+        </div>
+      </OrnateCard>
+    );
+  };
+
   return (
     <div className="warda-home">
       {/* 1. HERO SECTION */}
@@ -264,7 +341,7 @@ export default function Home() {
           <div className="warda-categories-carousel" ref={carouselRef}>
             {categories.map((cat) => {
               const catName = getLocalizedCategory(cat, language);
-              return (
+  return (
                 <article
                   key={cat.id}
                   className="warda-cat-slide"
@@ -317,76 +394,33 @@ export default function Home() {
       {/* 5. BEST SELLERS GRID */}
       <section className="warda-bestsellers container">
         <div className="warda-bestsellers__grid">
-          {bestSellers.map((perfume) => {
-            const isAdded = Boolean(addedIds[perfume.id]);
-            const defaultOpt = getDefaultPerfumeVolumeOption(perfume);
-            const isSample = defaultOpt.isSecondLargest && defaultOpt.isSample;
-            const displayPrice = getDefaultCatalogPrice(perfume, language);
-            const displayVolume = defaultOpt.isSecondLargest
-              ? formatVolume(defaultOpt.ml || defaultOpt.labelEn, language)
-              : formatVolume(perfume.volume ? perfume.volume.split("/")[0].trim() : "", language);
-            return (
-              <OrnateCard
-                key={perfume.id}
-                className="warda-perfume-card"
-                onClick={() => handleProductClick(perfume)}
-                role="button"
-                tabIndex={0}
-                onKeyDown={(e) => e.key === "Enter" && handleProductClick(perfume)}
-              >
-                <PerfumeCardMedia src={perfume.image} alt={perfume.name} />
-
-                <div className="warda-perfume-card__info">
-                  <h3 className="warda-perfume-card__title">{perfume.name}</h3>
-                  <p className="warda-perfume-card__notes">
-                    {perfume.brand}
-                    {displayVolume && (
-                      <span style={{ marginLeft: "0.4rem", opacity: 0.75, fontSize: "0.8rem" }}>
-                        · {displayVolume}
-                      </span>
-                    )}
-                  </p>
-                  <div className="warda-perfume-card__price">
-                    <span>{formatPrice(displayPrice)}</span>
-                    <QogitaPriceBadge perfume={perfume} variant="card" />
-                  </div>
-                </div>
-
-                <div className="warda-perfume-card__action">
-                  {(() => {
-                    const inCart = isInCart(perfume, isSample ? defaultOpt.key : "full");
-                    return (
-                      <button
-                        type="button"
-                        className={`warda-btn warda-btn--card ${inCart ? "warda-btn--in-cart" : isAdded ? "warda-btn--added" : ""}`}
-                        onClick={(e) => handleAddToCart(perfume, e)}
-                        aria-label={inCart ? t("featured.remove") : `Add ${perfume.name} to cart`}
-                        title={inCart ? t("featured.remove") : undefined}
-                      >
-                        {inCart ? (
-                          <>
-                            <span className="warda-btn__text-normal">{t("featured.inBag")}</span>
-                            <span className="warda-btn__text-hover">{t("featured.remove")}</span>
-                          </>
-                        ) : isAdded ? (
-                          t("featured.added")
-                        ) : (
-                          t("featured.addToCart")
-                        )}
-                      </button>
-                    );
-                  })()}
-                </div>
-              </OrnateCard>
-            );
-          })}
+          {bestSellers.map(renderPerfumeCard)}
         </div>
       </section>
 
-      {/* 6. BOTTOM SENSES MOTIF */}
-      <div className="container">
-        <SensesMotif />
-      </div>
+      {/* 6. GIFT & DISCOVERY SETS */}
+      {homeSets.length > 0 && (
+        <>
+          <div className="container">
+            <SectionDivider
+              title={t("home.sets")}
+              showMotif={true}
+            />
+          </div>
+
+          <section className="warda-bestsellers container">
+            <div className="warda-bestsellers__grid">
+              {homeSets.map(renderPerfumeCard)}
+            </div>
+            <div style={{ display: "flex", justifyContent: "center", marginTop: "2rem" }}>
+              <Link to="/sets" className="warda-btn">
+                <span>{t("home.viewAllSets")}</span>
+                <span className="warda-btn__arrow">→</span>
+              </Link>
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }

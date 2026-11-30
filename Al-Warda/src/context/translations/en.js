@@ -546,6 +546,8 @@ export default {
     "home.explore": "EXPLORE COLLECTION",
     "home.shopByCategory": "SHOP BY CATEGORY",
     "home.bestSellers": "BEST SELLERS",
+    "home.sets": "GIFT SETS",
+    "home.viewAllSets": "VIEW ALL SETS",
     "search.allPerfumes": "All Arabian Perfumes",
     "search.foundCount": "fragrances found",
     "search.allBrands": "All Brands",

@@ -546,6 +546,8 @@ export default {
     "home.explore": "ΑΝΑΚΑΛΥΨΤΕ ΤΗ ΣΥΛΛΟΓΗ",
     "home.shopByCategory": "ΑΓΟΡΑ ΑΝΑ ΚΑΤΗΓΟΡΙΑ",
     "home.bestSellers": "ΔΗΜΟΦΙΛΕΣΤΕΡΑ",
+    "home.sets": "ΣΕΤ ΔΩΡΟΥ",
+    "home.viewAllSets": "ΠΡΟΒΟΛΗ ΟΛΩΝ ΤΩΝ ΣΕΤ",
     "search.allPerfumes": "Όλα τα αραβικά αρώματα",
     "search.foundCount": "αρώματα βρέθηκαν",
     "search.allBrands": "Όλες οι μάρκες",
