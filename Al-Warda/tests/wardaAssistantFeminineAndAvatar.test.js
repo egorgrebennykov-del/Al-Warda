@@ -1056,4 +1056,12 @@ test("processWardaChat curates diverse perfumes at Yasmin's discretion on open-e
   });
 
   assert.ok(result.books.length >= 2, `Expected curated picks, got ${result.books.length}`);
+
+  const result2 = await processWardaChat({
+    messages: [{ role: "user", content: "дай мне хорошие духи" }],
+    language: "ru",
+    context: { catalog },
+  });
+
+  assert.ok(result2.books.length >= 2, `Expected curated picks for 'дай мне хорошие духи', got ${result2.books.length}`);
 });
