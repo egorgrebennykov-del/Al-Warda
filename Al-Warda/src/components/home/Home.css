@@ -603,6 +603,25 @@
   .warda-hero__subtitle {
     margin-bottom: 1.35rem;
   }
+  .warda-bestsellers__grid {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 0.9rem;
+    padding: 0.25rem 0.25rem 0.75rem;
+    scroll-snap-type: x mandatory;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+  .warda-bestsellers__grid::-webkit-scrollbar {
+    display: none;
+  }
+  .warda-bestsellers__grid > * {
+    flex: 0 0 64%;
+    min-width: 205px;
+    scroll-snap-align: start;
+  }
 }
 
 @media screen and (max-width: 700px) {
@@ -619,10 +638,9 @@
   .warda-cat-slide {
     flex: 0 0 78%;
   }
-  .warda-bestsellers__grid {
-    grid-template-columns: 1fr;
-    max-width: 380px;
-    margin: 0 auto;
+  .warda-bestsellers__grid > * {
+    flex: 0 0 68%;
+    min-width: 195px;
   }
   .warda-hero__title {
     font-size: 2.2rem;
