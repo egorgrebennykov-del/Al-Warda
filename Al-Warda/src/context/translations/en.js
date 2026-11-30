@@ -449,7 +449,7 @@ export default {
     "assistant.clearHistory": "Clear chat",
     "assistant.clearHistoryConfirm": "Start a fresh conversation with Yasmin?",
     "assistant.welcome": "Welcome! ✨ I am Yasmin, your personal fragrance concierge at Al-Warda. Tell me which notes you adore — precious oud, glowing amber, blooming rose, exotic spices, or luscious vanilla caramel? I will gladly help you find your signature fragrance!",
-    "assistant.placeholder": "Ask Yasmin about perfume notes, longevity, or recommendations...",
+    "assistant.placeholder": "Ask about fragrances...",
     "assistant.send": "Send",
     "assistant.q1": "✨ Yasmin, recommend a scent for me",
     "assistant.q2": "🪵 Tell me about oud perfumes",

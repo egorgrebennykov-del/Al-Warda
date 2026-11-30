@@ -449,7 +449,7 @@ export default {
     "assistant.clearHistory": "Șterge conversația",
     "assistant.clearHistoryConfirm": "Sigur doriți să ștergeți istoricul conversației?",
     "assistant.welcome": "Bună ziua! Sunt Yasmin, ghidul dumneavoastră personal în lumea parfumurilor la Al-Warda. Cu multă plăcere vă voi ajuta să descoperiți parfumul oriental ideal, notele preferate sau cadoul perfect. Ce stare de spirit doriți să transmită parfumul dumneavoastră astăzi?",
-    "assistant.placeholder": "Întrebați despre note, branduri sau recomandări...",
+    "assistant.placeholder": "Întrebați despre parfumuri...",
     "assistant.send": "Trimite",
     "assistant.q1": "✨ Yasmin, alege un parfum potrivit pentru mine",
     "assistant.q2": "🪵 Povestește-mi despre parfumurile cu oud",

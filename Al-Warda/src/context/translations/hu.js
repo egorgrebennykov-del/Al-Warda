@@ -449,7 +449,7 @@ export default {
     "assistant.clearHistory": "Előzmények törlése",
     "assistant.clearHistoryConfirm": "Start a fresh conversation with Yasmin?",
     "assistant.welcome": "Üdvözlöm az Al-Warda keleti illatvilágában! Jázmin vagyok, az Ön személyes illattanácsadója. Milyen illatot keres ma? Segíthetek ritka oud, meleg ámbra, édes vanília vagy friss fás jegyek megtalálásában.",
-    "assistant.placeholder": "Ask Yasmin about perfume notes, longevity, or recommendations...",
+    "assistant.placeholder": "Kérdezzen az illatokról...",
     "assistant.send": "Küldés",
     "assistant.q1": "Melyek a legnépszerűbb arab parfümök?",
     "assistant.q2": "Ajánlj egy tartós esti illatot",
