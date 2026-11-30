@@ -695,8 +695,8 @@
 /* Specs Row */
 .warda-specs-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 1rem;
+  grid-template-columns: minmax(76px, auto) minmax(90px, auto) minmax(0, 1fr);
+  gap: 1.35rem;
   margin-bottom: 2rem;
 }
 
@@ -718,6 +718,8 @@
   font-size: 0.85rem;
   color: #f7ede2;
   font-weight: 500;
+  line-height: 1.35;
+  text-wrap: balance;
 }
 
 /* Actions */

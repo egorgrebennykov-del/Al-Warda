@@ -513,10 +513,11 @@ export function getLocalizedLongevity(longevity, language = "ru") {
     key = "moderate";
   }
 
-  if (key && LONGEVITY_LOCALIZATION[key]?.[lang]) {
-    return LONGEVITY_LOCALIZATION[key][lang];
-  }
-  return longevity;
+  const raw =
+    key && LONGEVITY_LOCALIZATION[key]?.[lang]
+      ? LONGEVITY_LOCALIZATION[key][lang]
+      : String(longevity);
+  return raw.replace(/(\d[\d–+-]*)\s+(ч|hrs?|hours?|óra|ώρες|ore)\b/giu, "$1\u00A0$2");
 }
 
 const NOTE_PATTERNS = [
