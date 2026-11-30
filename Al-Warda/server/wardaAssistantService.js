@@ -101,6 +101,9 @@ export function resolveRequestLanguage(detectedLang, uiLanguage, text = "") {
 
   // If text contains Cyrillic characters
   if (/[а-яА-ЯёЁ]/.test(text)) {
+    if (normUi === "bg" && !/[ыэёЫЭЁ]/.test(text)) {
+      return "bg";
+    }
     return normDetected === "bg" ? "bg" : "ru";
   }
 
@@ -1526,7 +1529,7 @@ export async function processWardaChat({ messages = [], language = "ru", context
 
   let siteContextText = `
 CURRENT USER & SITE CONTEXT:
-- Total real products in Al-Warda catalog: ${ALL_PERFUMES.length}
+- NEVER state or mention the total number or count of fragrances in the catalog or on the website.
 - Brands currently in Al-Warda catalog: ${catalogBrandsSummary || "Afnan, Al Haramain, Risala, Lattafa, Armaf"}
 - User is logged in: ${userInfo?.isLoggedIn ? `Yes (${userInfo.name || "Guest"})` : "No (Guest)"}
 - Detected interlocutor/target gender: ${memory.preferredGender || "unknown (recommend ONLY Unisex)"}
@@ -1634,14 +1637,17 @@ No catalog items are attached to this turn. Respond to what the customer actuall
       .filter((p) => p && (sampleRequested || !isSamplePerfume(p)) && (memory.isSpecificInquiry || matchesTargetGender(p, memory.preferredGender)));
   }
 
+  let usedNativeRu = false;
   if (!aiResult || !aiResult.message || (isPerfumeSearch && foundPerfumes.length > 0 && resolvedAI.length === 0)) {
+    const heuristicLang = requestLanguage === "ru" ? "ru" : "en";
+    usedNativeRu = heuristicLang === "ru";
     aiResult = generateHeuristicResponse({
       isConversational: !isPerfumeSearch,
       latestMessage: englishLatestMessage,
       rawMessage: latestMessage,
       foundPerfumes: sampleRequested ? foundPerfumes : foundPerfumes.filter((p) => !isSamplePerfume(p)),
       memory,
-      language: "en", // AI produces in English
+      language: heuristicLang,
       cartInfo,
       isPureGreeting,
       sampleRequested,
@@ -1660,7 +1666,7 @@ No catalog items are attached to this turn. Respond to what the customer actuall
   // MULTILINGUAL PIPELINE STEP 3:
   // Translate the AI's English response into the customer's request language
   let localizedAiMessage = aiResult.message || "";
-  if (requestLanguage && requestLanguage !== "en" && localizedAiMessage) {
+  if (requestLanguage && requestLanguage !== "en" && localizedAiMessage && !usedNativeRu) {
     try {
       const backTr = await translateText(localizedAiMessage, requestLanguage, "en");
       if (backTr?.text) {
@@ -1806,8 +1812,8 @@ function generateHeuristicResponse({
     const brands = Array.from(new Set(ALL_PERFUMES.map((p) => p.brand).filter(Boolean))).slice(0, 5).join(", ");
     return {
       message: isRu
-        ? `Здравствуйте! Меня зовут Ясмин, я консультант бутика Al-Warda. В нашем актуальном каталоге представлено ${ALL_PERFUMES.length} оригинальных ароматов (${brands}). Какие ноты или направление вы ищете? ✨`
-        : `Welcome! I am Yasmin, your fragrance concierge at Al-Warda. Our live catalog features ${ALL_PERFUMES.length} authentic fragrances (${brands}). Which notes or style are you looking for today? ✨`,
+        ? `Здравствуйте! Меня зовут Ясмин, я консультант бутика Al-Warda. В нашем актуальном каталоге представлены оригинальные восточные и нишевые ароматы (${brands}). Какие ноты или направление вы ищете? ✨`
+        : `Welcome! I am Yasmin, your fragrance concierge at Al-Warda. Our live catalog features authentic Middle Eastern and niche fragrances (${brands}). Which notes or style are you looking for today? ✨`,
       emotion: "greeting",
       bookIds: [],
     };
