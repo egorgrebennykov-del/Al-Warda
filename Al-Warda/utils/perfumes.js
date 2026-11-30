@@ -1749,17 +1749,30 @@ export function resolvePerfumeVolume(p) {
   const stored = info.volume || p.volume;
   if (isManual && stored) return String(stored).trim();
 
+  const handleCandidate = String(
+    info.aromadealHandle ||
+      p.aromadealHandle ||
+      info.aromadealUrl ||
+      p.aromadealUrl ||
+      info.qogitaUrl ||
+      "",
+  )
+    .replace(/(\d)-(\d(?=\s*-\s*(?:ml|fl|oz)))/gi, "$1.$2")
+    .replace(/-/g, " ");
+
   const candidates = [
     p.rawName,
     p.name,
     p.title,
     info.originalName,
     info.qogitaName,
+    info.aromadealTitle,
     info.title,
     originalTitleFromDescription(p.rawDescription),
     originalTitleFromDescription(info.descriptionEn),
     originalTitleFromDescription(info.description),
     originalTitleFromDescription(info.descriptionRu),
+    handleCandidate,
   ];
   for (const text of candidates) {
     const parsed = parseVolumeFromText(text);
@@ -2161,6 +2174,7 @@ function mapStockRowLight(r) {
     // Minimal stub so hasCompletedGeneratedImage() keeps passing — the catalog
     // query already filtered info->imageGeneration->>status = completed.
     imageGeneration: { status: "completed", imageUrl: r.image || "" },
+    ...(r.aromadealHandle ? { aromadealHandle: r.aromadealHandle } : {}),
     ...(notesVerified && rawNotesObj
       ? {
           notesVerified: true,

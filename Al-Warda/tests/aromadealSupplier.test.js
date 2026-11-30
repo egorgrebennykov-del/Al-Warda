@@ -42,3 +42,16 @@ test("buildAromadealCartPermalink builds Shopify cart permalink with aggregated 
 
   assert.equal(buildAromadealCartPermalink([{ id: "99", quantity: 1 }]), "");
 });
+
+
+test("resolvePerfumeVolume falls back to aromadealHandle when name and description omit size", async () => {
+  const { resolvePerfumeVolume } = await import("../utils/perfumes.js");
+  const vol = resolvePerfumeVolume({
+    rawName: "Lattafa His Confession Eau De Parfum Men Fragrance",
+    rawDescription: "",
+    info: {
+      aromadealHandle: "lattafa-his-confession-eau-de-parfum-for-men-100-ml-2051036",
+    },
+  });
+  assert.equal(vol, "100 мл / 3.4 FL.OZ.");
+});
