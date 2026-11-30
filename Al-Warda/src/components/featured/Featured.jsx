@@ -689,6 +689,20 @@ export default function Featured() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const { isInCart, toggleCart } = useCartState();
+  const [showScrollTop, setShowScrollTop] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () => {
+      setShowScrollTop((window.scrollY || 0) > 420);
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const scrollToCatalogTop = () => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
 
   // Multi-select state synced with URL searchParams
   const [selectedCategories, setSelectedCategories] = useState(() => {
@@ -2247,6 +2261,28 @@ export default function Featured() {
           </div>
         </>
       )}
+      <button
+        type="button"
+        className={`warda-catalog-scroll-top${showScrollTop ? " is-visible" : ""}`}
+        onClick={scrollToCatalogTop}
+        aria-label={t("nav.catalog")}
+        title="↑"
+      >
+        <svg
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M12 19V5" />
+          <path d="M5 12l7-7 7 7" />
+        </svg>
+      </button>
     </div>
   );
 }

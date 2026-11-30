@@ -311,7 +311,16 @@ export default function Header({ theme, isLight, onSearch }) {
                 </NavLink>
               </li>
               <li className="warda-nav__item">
-                <NavLink to="/featured" className={navClass}>
+                <NavLink
+                  to="/featured"
+                  className={navClass}
+                  onClick={() => {
+                    setIsMenuOpen(false);
+                    if (typeof window !== "undefined") {
+                      window.scrollTo({ top: 0, behavior: "smooth" });
+                    }
+                  }}
+                >
                   <span>{t("nav.catalog").toUpperCase()}</span>
                 </NavLink>
               </li>
