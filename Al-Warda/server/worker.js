@@ -330,7 +330,47 @@ export default {
         pathname.startsWith("/rest/v1/") ||
         pathname.startsWith("/api/rest/v1/")
       ) {
-        return handleRestProxy(request, env);
+        const hasAuth = Boolean(request.headers.get("authorization"));
+        const edgeCache =
+          method === "GET" &&
+          !hasAuth &&
+          typeof caches !== "undefined" &&
+          caches.default
+            ? caches.default
+            : null;
+        const edgeCacheKey = edgeCache
+          ? new Request(request.url, { method: "GET" })
+          : null;
+
+        if (edgeCache && edgeCacheKey) {
+          try {
+            const cached = await edgeCache.match(edgeCacheKey);
+            if (cached) {
+              const hitHeaders = new Headers(cached.headers);
+              hitHeaders.set("X-Worker-Edge-Cache", "HIT");
+              return new Response(cached.body, {
+                status: cached.status,
+                headers: hitHeaders,
+              });
+            }
+          } catch {
+            // ignore edge cache match error
+          }
+        }
+
+        const restResponse = await handleRestProxy(request, env);
+        if (
+          edgeCache &&
+          edgeCacheKey &&
+          restResponse &&
+          restResponse.status === 200 &&
+          (restResponse.headers.get("cache-control") || "").includes("public")
+        ) {
+          if (ctx?.waitUntil) {
+            ctx.waitUntil(edgeCache.put(edgeCacheKey, restResponse.clone()));
+          }
+        }
+        return restResponse;
       }
 
       if (method === "GET" && pathname === "/health") {

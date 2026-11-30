@@ -16,22 +16,27 @@ import { useAuth } from "./context/AuthContext";
 import { getCookie, setCookie } from "../utils/cookies";
 import { fetchActiveAnnouncements } from "../utils/announcements";
 
-// Warm perfumes catalog when idle so initial React mount and paint are instantaneous.
-// getPerfumes is imported dynamically here so utils/perfumes.js (heavy scent
-// pyramids + Supabase/Qogita fetch logic) stays OUT of the initial bundle.
+// Warm perfumes catalog and Featured route chunk right after first paint so
+// initial mount is instantaneous and navigating to Catalog has zero wait.
 if (typeof window !== "undefined") {
   const warmCatalog = async () => {
     try {
+      loadFeatured().catch(() => {});
       const mod = await import("../utils/perfumes");
       await mod.getPerfumes().catch(() => {});
     } catch {}
   };
-  if ("requestIdleCallback" in window) {
-    window.requestIdleCallback(warmCatalog, { timeout: 4500 });
-  } else if (document.readyState === "complete") {
-    warmCatalog();
+  const scheduleWarm = () => {
+    if ("requestAnimationFrame" in window) {
+      window.requestAnimationFrame(() => setTimeout(warmCatalog, 80));
+    } else {
+      setTimeout(warmCatalog, 80);
+    }
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", scheduleWarm, { once: true });
   } else {
-    window.addEventListener("load", warmCatalog, { once: true });
+    scheduleWarm();
   }
 }
 
@@ -80,10 +85,10 @@ function DeferredWardaAssistant() {
   useEffect(() => {
     let timer = null;
     if ("requestIdleCallback" in window) {
-      const id = window.requestIdleCallback(() => setReady(true), { timeout: 2500 });
+      const id = window.requestIdleCallback(() => setReady(true), { timeout: 900 });
       return () => window.cancelIdleCallback(id);
     } else {
-      timer = setTimeout(() => setReady(true), 1200);
+      timer = setTimeout(() => setReady(true), 450);
       return () => clearTimeout(timer);
     }
   }, []);

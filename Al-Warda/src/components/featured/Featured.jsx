@@ -2112,7 +2112,7 @@ export default function Featured() {
         <>
           {/* PERFUME GRID - ALWAYS 4 ITEMS PER ROW ON DESKTOP */}
           <div className="warda-shop-grid">
-            {visiblePerfumes.map((perfume) => {
+            {visiblePerfumes.map((perfume, idx) => {
               const isAdded = Boolean(addedIds[perfume.id]);
               const defaultOpt = getDefaultPerfumeVolumeOption(perfume);
               const isSample =
@@ -2157,6 +2157,7 @@ export default function Featured() {
                   <PerfumeCardMedia
                     src={perfume.image}
                     alt={perfume.name}
+                    loading={idx < 8 ? "eager" : "lazy"}
                     onMissingImage={() =>
                       setPerfumes((prev) =>
                         prev.filter(
