@@ -1437,10 +1437,6 @@ export default function Featured() {
           const activeCatLabels = selectedCategories
             .map((c) => getLocalizedCategory(c, language))
             .filter(Boolean);
-          const headingText =
-            activeCatLabels.length > 0
-              ? `${t("featured.heading")} · ${activeCatLabels.join(", ")}`
-              : t("featured.heading");
           const subheadingText =
             activeCatLabels.length > 0
               ? `${activeCatLabels.join(", ")} — ${filteredPerfumes.length} ${t("featured.fragrancesCount")}`
@@ -1449,7 +1445,21 @@ export default function Featured() {
                 : t("featured.subheading");
           return (
             <>
-              <h1 className="warda-shop-title">{headingText}</h1>
+              <h1 className="warda-shop-title">
+                {t("featured.heading")}
+                {activeCatLabels.length > 0 && (
+                  <span
+                    style={{
+                      display: "block",
+                      marginTop: "0.35rem",
+                      color: "var(--first-color, #d4af37)",
+                      fontSize: "0.8em",
+                    }}
+                  >
+                    {activeCatLabels.join(", ")}
+                  </span>
+                )}
+              </h1>
               <p className="warda-shop-subtitle">{subheadingText}</p>
             </>
           );
