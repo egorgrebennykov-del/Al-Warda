@@ -22,6 +22,7 @@ export default function PerfumeCardMedia({
   const [padPct, setPadPct] = useState(DEFAULT_PAD_PCT);
   const [flaconScale, setFlaconScale] = useState(DEFAULT_FLACON_SCALE);
   const [loaded, setLoaded] = useState(false);
+  const [nearViewport, setNearViewport] = useState(() => loading === "eager");
 
   if (src !== prevSrc) {
     setPrevSrc(src);
@@ -30,6 +31,29 @@ export default function PerfumeCardMedia({
     setFlaconScale(DEFAULT_FLACON_SCALE);
     setLoaded(false);
   }
+
+  useEffect(() => {
+    if (nearViewport || loading === "eager") return undefined;
+    const el = mediaRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") {
+      setNearViewport(true);
+      return undefined;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setNearViewport(true);
+          observer.disconnect();
+        }
+      },
+      // Preload cards at least 2 rows (~1100px) ahead of the visible viewport
+      { rootMargin: "1100px 0px" },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [nearViewport, loading]);
+
+  const effectiveLoading = nearViewport ? "eager" : loading;
 
   const activeSrc = overrideSrc || bustProductImageCache(src);
 
@@ -130,7 +154,7 @@ export default function PerfumeCardMedia({
           src="/assets/img/stage/bottom_glow_stage.webp"
           alt=""
           className="warda-perfume-card__bottom-glow-img"
-          loading={loading}
+          loading={effectiveLoading}
           decoding="async"
         />
       </div>
@@ -146,7 +170,7 @@ export default function PerfumeCardMedia({
             alt={alt}
             crossOrigin={overrideSrc ? "anonymous" : undefined}
             className="warda-perfume-card__img"
-            loading={loading}
+            loading={effectiveLoading}
             decoding="async"
             onLoad={handleLoad}
             onError={handleError}
@@ -161,7 +185,7 @@ export default function PerfumeCardMedia({
             src={activeSrc}
             alt=""
             className="warda-perfume-card__reflection-img"
-            loading={loading}
+            loading={effectiveLoading}
             decoding="async"
           />
         )}

@@ -1422,13 +1422,9 @@ export default function Featured() {
 
   const loadMoreItems = useCallback(() => {
     if (isLoadingMore || visibleLimit >= filteredPerfumes.length) return;
-    setIsLoadingMore(true);
-    setTimeout(() => {
-      setVisibleLimit((prev) =>
-        Math.min(prev + PAGE_SIZE, filteredPerfumes.length),
-      );
-      setIsLoadingMore(false);
-    }, 200);
+    setVisibleLimit((prev) =>
+      Math.min(prev + PAGE_SIZE, filteredPerfumes.length),
+    );
   }, [isLoadingMore, visibleLimit, filteredPerfumes.length]);
 
   useEffect(() => {
@@ -1443,7 +1439,7 @@ export default function Featured() {
           loadMoreItems();
         }
       },
-      { rootMargin: "400px" },
+      { rootMargin: "1200px 0px" },
     );
     observer.observe(sentinelRef.current);
     return () => observer.disconnect();
