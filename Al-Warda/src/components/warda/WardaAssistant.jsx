@@ -521,6 +521,12 @@ export default function WardaAssistant() {
 
       // Handle navigation action if requested
       if (data?.action?.type === "navigate" && data.action.url) {
+        if (
+          typeof window !== "undefined" &&
+          window.matchMedia?.("(max-width: 819px), (orientation: landscape) and (max-height: 550px)")?.matches
+        ) {
+          setIsOpen(false);
+        }
         navigate(data.action.url);
       }
 
@@ -622,6 +628,12 @@ export default function WardaAssistant() {
           ? (isSample ? `${getPerfumeUrl(book)}?sample=${defOpt.key}` : `${getPerfumeUrl(book)}?size=${defOpt.key}`)
           : getPerfumeUrl(book)))
       : "/featured";
+    if (
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(max-width: 819px), (orientation: landscape) and (max-height: 550px)")?.matches
+    ) {
+      setIsOpen(false);
+    }
     navigate(targetUrl, {
       state: { book },
     });
