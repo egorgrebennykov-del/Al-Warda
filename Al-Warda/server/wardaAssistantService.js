@@ -1504,32 +1504,59 @@ export async function processWardaChat({ messages = [], language = "ru", context
     const GENERIC_INTENT_TOKENS = new Set([
       "cheap", "cheapest", "budget", "inexpensive", "affordable", "expensive", "price", "money", "little", "less",
       "recommend", "suggest", "find", "show", "want", "need", "looking", "please", "any", "something", "good", "best",
+      "pick", "choose", "select", "surprise", "discretion", "taste", "favorite", "signature", "own", "me", "my", "your",
+      "yasmin", "warda", "al-warda", "yourself",
       "perfume", "perfumes", "fragrance", "fragrances", "scent", "scents", "smell", "smells", "smelling", "aroma", "like", "with",
       "for", "men", "man", "women", "woman", "unisex", "him", "her", "sample", "samples", "decant", "decants", "gift", "set",
       "дешево", "дешевые", "дешевый", "недорого", "недорогие", "цена", "цены", "денег", "немного", "бюджет", "нужно", "надо",
-      "посоветуй", "посоветуйте", "подбери", "подберите", "найди", "найдите", "покажи", "покажите", "хочу", "ищу",
+      "посоветуй", "посоветуйте", "подбери", "подберите", "выбери", "выберите", "порекомендуй", "порекомендуйте", "предложи", "предложите",
+      "найди", "найдите", "покажи", "покажите", "хочу", "ищу", "ясмин", "варда", "вкус", "усмотрение", "свой", "твой", "сюрприз",
       "духи", "парфюм", "парфюмерия", "аромат", "ароматы", "запах", "запахом", "ароматом", "для", "мужчин", "женщин", "унисекс",
-      "чтото", "что", "нибудь", "какие", "какой", "есть", "вас", "меня", "мне",
+      "чтото", "что", "нибудь", "какие", "какой", "есть", "вас", "меня", "мне", "себе", "себя",
     ]);
     const specificTokens = `${englishLatestMessage || ""} ${latestMessage || ""}`
       .toLowerCase()
+      .replace(/[\p{Extended_Pictographic}\u2600-\u27bf]/gu, " ")
       .split(/[\s,·+!?.;:()«»"'-]+/)
       .filter((t) => t.length > 1 && !STOP_WORDS.has(t) && !GENERIC_INTENT_TOKENS.has(t));
 
     if (foundPerfumes.length === 0 && ALL_PERFUMES.length > 0 && specificTokens.length === 0) {
-      // Fallback ONLY for generic/budget requests without a specific scent/note/brand query
+      // Fallback for open-ended ("pick a fragrance for me") or budget requests without a specific scent/note/brand
+      const excludeSet = new Set(memory.isRejection ? memory.previouslyRecommendedIds : []);
       let pool = ALL_PERFUMES.filter((p) => {
         if (!sampleRequested && isSamplePerfume(p)) return false;
         if (!matchesTargetGender(p, memory.preferredGender)) return false;
         if (memory.maxPrice !== null && p.price > memory.maxPrice) return false;
+        if (excludeSet.has(String(p.id))) return false;
         return true;
       });
       if (memory.priceOrder === "asc") {
         pool = [...pool].sort((a, b) => a.price - b.price);
+        foundPerfumes = pool.slice(0, 4);
       } else if (memory.priceOrder === "desc") {
         pool = [...pool].sort((a, b) => b.price - a.price);
+        foundPerfumes = pool.slice(0, 4);
+      } else {
+        // Curate a diverse selection across categories/brands so Yasmin picks with taste
+        const picked = [];
+        const seenCat = new Set();
+        const seenBrand = new Set();
+        for (const p of pool) {
+          const cat = String(p.category || "").toLowerCase();
+          const br = String(p.brand || "").toLowerCase();
+          if (!seenCat.has(cat) && !seenBrand.has(br)) {
+            picked.push(p);
+            seenCat.add(cat);
+            seenBrand.add(br);
+          }
+          if (picked.length >= 4) break;
+        }
+        for (const p of pool) {
+          if (picked.length >= 4) break;
+          if (!picked.includes(p)) picked.push(p);
+        }
+        foundPerfumes = picked;
       }
-      foundPerfumes = pool.slice(0, 4);
     }
 
     foundPerfumes = foundPerfumes.map((p) => ({

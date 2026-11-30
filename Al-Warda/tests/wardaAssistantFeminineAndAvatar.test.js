@@ -1001,3 +1001,59 @@ test("processWardaChat returns multiple fruity perfumes across mango, passionfru
   const directSearch = searchPerfumesInDatabase("fruity perfume");
   assert.equal(directSearch.length, 3, "searchPerfumesInDatabase should return all 3 fruity matches across genders");
 });
+
+test("processWardaChat curates diverse perfumes at Yasmin's discretion on open-ended request", async () => {
+  const catalog = [
+    {
+      id: "pick-oud-1",
+      name: "Lattafa Oud Prestige",
+      brand: "Lattafa",
+      category: "Уд и дым",
+      gender: "Унисекс",
+      price: 38.0,
+      image: "/assets/img/generated-products/oud1.png",
+      notesVerified: true,
+      topNotesRu: ["Шафран"],
+      heartNotesRu: ["Уд"],
+      baseNotesRu: ["Амбра"],
+      notesSummaryRu: "Шафран · Уд · Амбра",
+    },
+    {
+      id: "pick-citrus-2",
+      name: "Armaf Citrus Breeze",
+      brand: "Armaf",
+      category: "Цитрусовые",
+      gender: "Унисекс",
+      price: 32.0,
+      image: "/assets/img/generated-products/citrus2.png",
+      notesVerified: true,
+      topNotesRu: ["Бергамот"],
+      heartNotesRu: ["Нероли"],
+      baseNotesRu: ["Кедр"],
+      notesSummaryRu: "Бергамот · Нероли · Кедр",
+    },
+    {
+      id: "pick-gourmand-3",
+      name: "Afnan Vanilla Silk",
+      brand: "Afnan",
+      category: "Ваниль и гурманика",
+      gender: "Унисекс",
+      price: 41.0,
+      image: "/assets/img/generated-products/van3.png",
+      notesVerified: true,
+      topNotesRu: ["Карамель"],
+      heartNotesRu: ["Ваниль"],
+      baseNotesRu: ["Бобы тонка"],
+      notesSummaryRu: "Карамель · Ваниль · Бобы тонка",
+    },
+  ];
+
+  const { processWardaChat } = await import("../server/wardaAssistantService.js");
+  const result = await processWardaChat({
+    messages: [{ role: "user", content: "✨ Ясмин, подбери аромат для меня" }],
+    language: "ru",
+    context: { catalog },
+  });
+
+  assert.ok(result.books.length >= 2, `Expected curated picks, got ${result.books.length}`);
+});
