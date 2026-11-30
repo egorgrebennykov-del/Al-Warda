@@ -275,18 +275,18 @@
   mix-blend-mode: screen;
   filter: brightness(1.32) saturate(1.22);
   -webkit-mask-image: radial-gradient(
-    ellipse 48% 46% at 50% 56%,
-    #000 42%,
-    rgba(0, 0, 0, 0.72) 64%,
-    rgba(0, 0, 0, 0.28) 82%,
-    transparent 99%
+    ellipse 45% 44% at 50% 58%,
+    #000 15%,
+    rgba(0, 0, 0, 0.55) 54%,
+    rgba(0, 0, 0, 0.14) 76%,
+    transparent 92%
   );
   mask-image: radial-gradient(
-    ellipse 48% 46% at 50% 56%,
-    #000 42%,
-    rgba(0, 0, 0, 0.72) 64%,
-    rgba(0, 0, 0, 0.28) 82%,
-    transparent 99%
+    ellipse 45% 44% at 50% 58%,
+    #000 15%,
+    rgba(0, 0, 0, 0.55) 54%,
+    rgba(0, 0, 0, 0.14) 76%,
+    transparent 92%
   );
 }
 
@@ -811,18 +811,18 @@
 
   .warda-details-bottom-glow-img {
     -webkit-mask-image: radial-gradient(
-      ellipse 47% 45% at 50% 56%,
-      #000 40%,
-      rgba(0, 0, 0, 0.7) 62%,
-      rgba(0, 0, 0, 0.26) 80%,
-      transparent 98%
+      ellipse 45% 44% at 50% 58%,
+      #000 15%,
+      rgba(0, 0, 0, 0.55) 54%,
+      rgba(0, 0, 0, 0.14) 76%,
+      transparent 92%
     );
     mask-image: radial-gradient(
-      ellipse 47% 45% at 50% 56%,
-      #000 40%,
-      rgba(0, 0, 0, 0.7) 62%,
-      rgba(0, 0, 0, 0.26) 80%,
-      transparent 98%
+      ellipse 45% 44% at 50% 58%,
+      #000 15%,
+      rgba(0, 0, 0, 0.55) 54%,
+      rgba(0, 0, 0, 0.14) 76%,
+      transparent 92%
     );
   }
 
