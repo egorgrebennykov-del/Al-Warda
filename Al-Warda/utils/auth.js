@@ -5,11 +5,6 @@ async function getBcrypt() {
   return mod.default || mod;
 }
 
-async function getEmailJs() {
-  const mod = await import("@emailjs/browser");
-  return mod.default || mod;
-}
-
 const SUPABASE_URL =
   (typeof import.meta !== "undefined" && import.meta.env?.VITE_SUPABASE_URL) ||
   "https://mfvenfrmlkxqgvdtedet.supabase.co";
@@ -23,19 +18,6 @@ const headers = {
   Authorization: `Bearer ${KEY}`,
   "Content-Type": "application/json",
 };
-
-const EMAILJS_SERVICE_ID =
-  (typeof import.meta !== "undefined" &&
-    import.meta.env?.VITE_EMAILJS_SERVICE_ID) ||
-  "default_service";
-const EMAILJS_TEMPLATE_ID =
-  (typeof import.meta !== "undefined" &&
-    import.meta.env?.VITE_EMAILJS_TEMPLATE_ID) ||
-  "template_tco32u6";
-const EMAILJS_PUBLIC_KEY =
-  (typeof import.meta !== "undefined" &&
-    import.meta.env?.VITE_EMAILJS_PUBLIC_KEY) ||
-  "mq7sRq7QGzp9XQUTh";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
@@ -236,104 +218,19 @@ export async function sendVerificationCodeEmail({
   const isRu = language !== "en";
   const cleanName = (firstName || "").trim() || (isRu ? "Читатель" : "Reader");
 
-  const subject =
-    purpose === "reset"
-      ? isRu
-        ? `Код для смены пароля Al-Warda: ${cleanCode}`
-        : `Al-Warda Password Reset Code: ${cleanCode}`
-      : isRu
-        ? `Код подтверждения регистрации Al-Warda: ${cleanCode}`
-        : `Al-Warda Registration Verification Code: ${cleanCode}`;
-
-  const text =
-    purpose === "reset"
-      ? isRu
-        ? `Здравствуйте, ${cleanName}!\n\nВаш 6-значный код для восстановления и смены пароля в бутике парфюмерии Al-Warda:\n\n${cleanCode}\n\nВведите этот код в окне смены пароля на сайте и укажите новый пароль.\nЕсли вы не запрашивали смену пароля, просто проигнорируйте это письмо.`
-        : `Hello, ${cleanName}!\n\nYour 6-digit verification code to reset your password at Al-Warda Parfumes is:\n\n${cleanCode}\n\nEnter this code in the password reset window on the website.\nIf you did not request a password reset, please ignore this email.`
-      : isRu
-        ? `Здравствуйте, ${cleanName}!\n\nВаш 6-значный код для подтверждения электронной почты при регистрации в бутике парфюмерии Al-Warda:\n\n${cleanCode}\n\nВведите этот код в окне подтверждения на сайте, чтобы завершить создание аккаунта.`
-        : `Hello, ${cleanName}!\n\nYour 6-digit verification code to confirm your email at Al-Warda Parfumes is:\n\n${cleanCode}\n\nEnter this code in the verification window on the website to complete your registration.`;
-
-  const timeStr = new Date().toLocaleString(isRu ? "ru-RU" : "en-US");
-  const templateParams = {
-    to_email: cleanEmail,
-    email: cleanEmail,
-    user_email: cleanEmail,
-    recipient: cleanEmail,
-    to: cleanEmail,
-    to_name: cleanName,
-    user_name: cleanName,
-    name: "Al-Warda Parfumes",
-    from_name: "Al-Warda Parfumes",
-    admin_name: "Al-Warda Parfumes",
-    sender_name: "Al-Warda Parfumes",
-    subject,
-    title: subject,
-    message: text,
-    text,
-    reply: text,
-    content: text,
-    code: cleanCode,
-    verification_code: cleanCode,
-    otp: cleanCode,
-    time: timeStr,
-    reply_to: "alwardaparfumes@gmail.com",
-  };
-
-  // Primary: server-side Resend API via Cloudflare Worker / Express backend
-  try {
-    const resendRes = await fetch("/api/email/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        to: cleanEmail,
-        template:
-          purpose === "reset"
-            ? "password_recovery"
-            : "registration_verification",
-        data: {
-          code: cleanCode,
-          firstName: cleanName,
-        },
-      }),
-    });
-    if (resendRes.ok) {
-      return { success: true, provider: "resend" };
-    }
-  } catch (err) {
-    console.warn("[Resend Verification] Primary server send failed:", err?.message || err);
-  }
-
-  // Fallback (preserved until Resend custom domain is verified in production): EmailJS
-  if (typeof window !== "undefined") {
-    const emailjs = await getEmailJs();
-    const candidateServices = Array.from(
-      new Set([EMAILJS_SERVICE_ID, "default_service", "service_zzl5x89"]),
-    );
-    for (const serviceId of candidateServices) {
-      try {
-        await emailjs.send(serviceId, EMAILJS_TEMPLATE_ID, templateParams, {
-          publicKey: EMAILJS_PUBLIC_KEY,
-        });
-        return { success: true };
-      } catch (err) {
-        console.warn(
-          `[EmailJS Verification] Service ${serviceId} attempt failed:`,
-          err?.text || err?.message || err,
-        );
-      }
-    }
-  }
-
-  const res = await fetch("/api/send-inquiry-email", {
+  const res = await fetch("/api/email/send", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       to: cleanEmail,
-      userName: cleanName,
-      adminName: "Al-Warda Parfumes",
-      subject,
-      text,
+      template:
+        purpose === "reset"
+          ? "password_recovery"
+          : "registration_verification",
+      data: {
+        code: cleanCode,
+        firstName: cleanName,
+      },
     }),
   });
   const data = await res.json().catch(() => ({}));
@@ -346,7 +243,7 @@ export async function sendVerificationCodeEmail({
           : "Could not send verification code to email"),
     );
   }
-  return { success: true };
+  return { success: true, provider: "resend" };
 }
 
 export async function resetPasswordByEmail(email, newPassword) {

@@ -1293,6 +1293,7 @@ const server = createServer(async (req, res) => {
         subject,
         text,
         adminName,
+        env: process.env,
       });
       respond(res, 200, { success: true, result });
     } catch (err) {

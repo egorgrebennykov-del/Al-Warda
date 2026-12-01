@@ -1,124 +1,37 @@
 import { getAllUsers, resolveUserRoles, isPrivileged } from "./auth.js";
 import { restUrl } from "./restBase.js";
 
-async function getEmailJs() {
-  const mod = await import("@emailjs/browser");
-  return mod.default || mod;
-}
-
-const EMAILJS_SERVICE_ID =
-  import.meta.env.VITE_EMAILJS_SERVICE_ID || "default_service";
-const EMAILJS_TEMPLATE_ID =
-  import.meta.env.VITE_EMAILJS_TEMPLATE_ID || "template_tco32u6";
-const EMAILJS_PUBLIC_KEY =
-  import.meta.env.VITE_EMAILJS_PUBLIC_KEY || "mq7sRq7QGzp9XQUTh";
-
-function buildEmailJsParams({
+async function dispatchGuestEmail({
   to,
-  userName = "Читатель",
-  adminName = "Администратор Al-Warda",
-  subject = "Ответ от службы поддержки Al-Warda",
+  userName = "Valued Guest",
+  adminName = "Al-Warda Concierge",
+  subject = "Al-Warda Parfumes — Concierge Reply",
   text = "",
 }) {
   const cleanTo = String(to || "")
     .trim()
     .toLowerCase();
-  const cleanUser = String(userName || "Читатель").trim();
-  const cleanAdmin = String(adminName || "Администратор Al-Warda").trim();
-  const cleanSubject = String(
-    subject || "Ответ от службы поддержки Al-Warda",
-  ).trim();
-  const cleanText = String(text || "").trim();
-  const timeStr = new Date().toLocaleString("ru-RU");
-
-  return {
-    to_email: cleanTo,
-    email: cleanTo,
-    user_email: cleanTo,
-    recipient: cleanTo,
-    to: cleanTo,
-    to_name: cleanUser,
-    user_name: cleanUser,
-    name: cleanAdmin,
-    from_name: cleanAdmin,
-    admin_name: cleanAdmin,
-    sender_name: cleanAdmin,
-    subject: cleanSubject,
-    title: cleanSubject,
-    message: cleanText,
-    text: cleanText,
-    reply: cleanText,
-    content: cleanText,
-    time: timeStr,
-    reply_to: "alwardaparfumes@gmail.com",
-  };
-}
-
-async function dispatchGuestEmailViaEmailJs({
-  to,
-  userName,
-  adminName,
-  subject,
-  text,
-}) {
-  const templateParams = buildEmailJsParams({
-    to,
-    userName,
-    adminName,
-    subject,
-    text,
-  });
-
-  // 1. Primary: send directly from browser via @emailjs/browser
-  if (typeof window !== "undefined") {
-    const emailjs = await getEmailJs();
-    const candidateServices = Array.from(
-      new Set([EMAILJS_SERVICE_ID, "default_service", "service_zzl5x89"]),
-    );
-    for (const serviceId of candidateServices) {
-      try {
-        const response = await emailjs.send(
-          serviceId,
-          EMAILJS_TEMPLATE_ID,
-          templateParams,
-          { publicKey: EMAILJS_PUBLIC_KEY },
-        );
-        return {
-          success: true,
-          result: {
-            success: true,
-            provider: "emailjs",
-            status: response?.status || 200,
-            recipient: templateParams.to_email,
-          },
-        };
-      } catch (browserErr) {
-        console.warn(
-          `[EmailJS Browser] Service ${serviceId} attempt failed:`,
-          browserErr?.text || browserErr?.message || browserErr,
-        );
-      }
-    }
-  }
-
-  // 2. Fallback: send via server endpoint (/api/send-inquiry-email)
-  const mailRes = await fetch("/api/send-inquiry-email", {
+  const mailRes = await fetch("/api/email/send", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
     body: JSON.stringify({
-      to,
-      userName,
-      subject,
-      text,
-      adminName,
+      to: cleanTo,
+      template: "inquiry_reply",
+      data: {
+        userName: String(userName || "Valued Guest").trim(),
+        adminName: String(adminName || "Al-Warda Concierge").trim(),
+        subject: String(subject || "Al-Warda Parfumes — Concierge Reply").trim(),
+        text: String(text || "").trim(),
+      },
     }),
   });
+  const json = await mailRes.json().catch(() => ({}));
   if (mailRes.ok) {
-    return await mailRes.json();
+    return json;
   }
-  const errJson = await mailRes.json().catch(() => ({}));
   return {
-    error: errJson.message || errJson.error || "Email delivery failed",
+    error: json.message || json.error || "Email delivery failed",
   };
 }
 
@@ -501,11 +414,11 @@ export async function sendInquiryMessage({
     );
   }
 
-  // If sender is admin and user is guest, automatically send an email via EmailJS
+  // If sender is admin and user is guest, automatically send an email via Resend
   let emailDeliveryResult = null;
   if (sender === "admin" && isGuest && info.userEmail) {
     try {
-      emailDeliveryResult = await dispatchGuestEmailViaEmailJs({
+      emailDeliveryResult = await dispatchGuestEmail({
         to: info.userEmail,
         userName: info.userName || "Уважаемый гость",
         adminName: senderName,
@@ -623,7 +536,7 @@ export async function transferInquiryAdmin({
   // Notify guest user via email if guest has provided email address
   if (info.isGuest && info.userEmail) {
     try {
-      dispatchGuestEmailViaEmailJs({
+      dispatchGuestEmail({
         to: info.userEmail,
         userName: info.userName || "Уважаемый гость",
         adminName: toAdminName || "Администратор",

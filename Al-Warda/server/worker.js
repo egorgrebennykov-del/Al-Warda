@@ -861,6 +861,7 @@ export default {
             subject,
             text,
             adminName,
+            env,
           });
           return jsonResponse({ success: true, result });
         } catch (err) {
