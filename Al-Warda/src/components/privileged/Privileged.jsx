@@ -4555,6 +4555,22 @@ export default function Privileged() {
                               <div className="privileged__msg-text">
                                 {msg.text}
                               </div>
+                              {isAdmin && msg.translatedText && (
+                                <div
+                                  style={{
+                                    fontSize: "11px",
+                                    opacity: 0.72,
+                                    fontStyle: "italic",
+                                    marginTop: "6px",
+                                    paddingTop: "5px",
+                                    borderTop: "1px solid rgba(255,255,255,0.12)",
+                                  }}
+                                >
+                                  {language === "ru"
+                                    ? `Переведено (${(msg.translatedTo || "").toUpperCase()}): ${msg.translatedText}`
+                                    : `Translated (${(msg.translatedTo || "").toUpperCase()}): ${msg.translatedText}`}
+                                </div>
+                              )}
 
                               {isLongMsg && (
                                 <button

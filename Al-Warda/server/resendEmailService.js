@@ -77,9 +77,75 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
-function wrapLuxuryLayout({ title, preheader, bodyHtml }) {
+const SITE_BASE_URL = "https://al-warda.egor-grebennykov.workers.dev";
+const EMAIL_LOGO_URL = `${SITE_BASE_URL}/assets/img/al-warda-header-logo.png`;
+
+const INQUIRY_EMAIL_COPY = {
+  ru: {
+    subject: "Al-Warda Parfumes — Ответ консультанта",
+    preheader: "Новый ответ от бутика Al-Warda Parfumes",
+    greeting: (name) => `Здравствуйте, ${name}`,
+    intro: (admin) =>
+      `Вы получили ответ от консультанта <strong style="color:#f3d78a;">${admin}</strong>:`,
+    translatedNote: "Переведено автоматически",
+    cta: "Перейти в Al-Warda Parfumes",
+  },
+  ro: {
+    subject: "Al-Warda Parfumes — Răspuns de la consultant",
+    preheader: "Aveți un răspuns nou de la Al-Warda Parfumes",
+    greeting: (name) => `Bună ziua, ${name}`,
+    intro: (admin) =>
+      `Ați primit un răspuns de la <strong style="color:#f3d78a;">${admin}</strong>:`,
+    translatedNote: "Tradus automat",
+    cta: "Vizitați Al-Warda Parfumes",
+  },
+  bg: {
+    subject: "Al-Warda Parfumes — Отговор от консултант",
+    preheader: "Нов отговор от бутика Al-Warda Parfumes",
+    greeting: (name) => `Здравейте, ${name}`,
+    intro: (admin) =>
+      `Получихте отговор от <strong style="color:#f3d78a;">${admin}</strong>:`,
+    translatedNote: "Преведено автоматично",
+    cta: "Посетете Al-Warda Parfumes",
+  },
+  hu: {
+    subject: "Al-Warda Parfumes — Tanácsadói válasz",
+    preheader: "Új válasz érkezett az Al-Warda Parfumes csapatától",
+    greeting: (name) => `Üdvözöljük, ${name}`,
+    intro: (admin) =>
+      `Választ kapott <strong style="color:#f3d78a;">${admin}</strong> részéről:`,
+    translatedNote: "Automatikusan lefordítva",
+    cta: "Ugrás az Al-Warda Parfumes oldalra",
+  },
+  el: {
+    subject: "Al-Warda Parfumes — Απάντηση συμβούλου",
+    preheader: "Νέα απάντηση από την Al-Warda Parfumes",
+    greeting: (name) => `Γεια σας, ${name}`,
+    intro: (admin) =>
+      `Λάβατε μια απάντηση από <strong style="color:#f3d78a;">${admin}</strong>:`,
+    translatedNote: "Μεταφράστηκε αυτόματα",
+    cta: "Επισκεφθείτε το Al-Warda Parfumes",
+  },
+  en: {
+    subject: "Al-Warda Parfumes — Concierge Reply",
+    preheader: "Reply from Al-Warda Parfumes Concierge",
+    greeting: (name) => `Hello, ${name}`,
+    intro: (admin) =>
+      `You have received a reply from <strong style="color:#f3d78a;">${admin}</strong>:`,
+    translatedNote: "Translated automatically",
+    cta: "Visit Al-Warda Parfumes",
+  },
+};
+
+function getInquiryEmailCopy(lang) {
+  const norm = String(lang || "en").toLowerCase().trim().slice(0, 2);
+  return INQUIRY_EMAIL_COPY[norm] || INQUIRY_EMAIL_COPY.en;
+}
+
+function wrapLuxuryLayout({ title, preheader, bodyHtml, lang = "en" }) {
+  const safeLang = escapeHtml(String(lang || "en").slice(0, 5));
   return `<!DOCTYPE html>
-<html lang="en">
+<html lang="${safeLang}">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -87,25 +153,31 @@ function wrapLuxuryLayout({ title, preheader, bodyHtml }) {
 </head>
 <body style="margin:0;padding:0;background-color:#080605;color:#f5efe6;font-family:Georgia,'Times New Roman',serif;">
   <span style="display:none!important;opacity:0;color:transparent;height:0;width:0;overflow:hidden;">${escapeHtml(preheader || title)}</span>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#080605;padding:32px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#080605;padding:36px 16px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#120e0b;border:1px solid #3c2f1c;border-radius:12px;overflow:hidden;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#120e0b;border:1px solid #4a3a22;border-radius:14px;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,0.65);">
           <tr>
-            <td align="center" style="padding:28px 24px 20px;background:linear-gradient(180deg,#1a140f 0%,#120e0b 100%);border-bottom:1px solid #2e2416;">
-              <div style="font-size:26px;font-weight:700;letter-spacing:0.14em;color:#d4af37;text-transform:uppercase;">AL-WARDA</div>
-              <div style="margin-top:4px;font-size:11px;letter-spacing:0.24em;color:#b5a68e;text-transform:uppercase;font-family:Arial,sans-serif;">PARFUMES · ARABIAN LUXURY</div>
+            <td style="height:3px;background:linear-gradient(90deg,#7a5c1d 0%,#d4af37 35%,#f5dc8c 50%,#d4af37 65%,#7a5c1d 100%);font-size:0;line-height:0;">&nbsp;</td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:28px 24px 22px;background:linear-gradient(180deg,#1c150f 0%,#120e0b 100%);border-bottom:1px solid #2e2416;">
+              <a href="${SITE_BASE_URL}" style="text-decoration:none;display:inline-block;">
+                <img src="${EMAIL_LOGO_URL}" alt="Al-Warda Parfumes" width="148" style="display:block;margin:0 auto 12px;max-width:148px;height:auto;border:0;" />
+              </a>
+              <div style="font-size:22px;font-weight:700;letter-spacing:0.18em;color:#d4af37;text-transform:uppercase;">AL-WARDA</div>
+              <div style="margin-top:5px;font-size:10px;letter-spacing:0.28em;color:#b5a68e;text-transform:uppercase;font-family:Arial,sans-serif;">PARFUMES · ARABIAN LUXURY</div>
             </td>
           </tr>
           <tr>
-            <td style="padding:28px 28px 24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.65;color:#e9dfd2;">
+            <td style="padding:30px 30px 26px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.68;color:#e9dfd2;">
               ${bodyHtml}
             </td>
           </tr>
           <tr>
-            <td align="center" style="padding:18px 24px;background-color:#0d0a08;border-top:1px solid #2a2115;font-family:Arial,sans-serif;font-size:12px;color:#8e806f;">
-              <div>© ${new Date().getFullYear()} Al-Warda Parfumes. All rights reserved.</div>
-              <div style="margin-top:4px;color:#b5995b;">Authentic Arabian &amp; Niche Fragrances</div>
+            <td align="center" style="padding:20px 24px;background-color:#0d0a08;border-top:1px solid #2a2115;font-family:Arial,sans-serif;font-size:12px;color:#8e806f;">
+              <div>© ${new Date().getFullYear()} <a href="${SITE_BASE_URL}" style="color:#d4af37;text-decoration:none;">Al-Warda Parfumes</a>. All rights reserved.</div>
+              <div style="margin-top:5px;color:#b5995b;letter-spacing:0.06em;">Authentic Arabian &amp; Niche Fragrances</div>
             </td>
           </tr>
         </table>
@@ -234,20 +306,40 @@ export function renderEmailTemplate(template, data = {}) {
       const adminName = escapeHtml(data.adminName || "Al-Warda Concierge");
       const message = escapeHtml(data.text || "");
       if (!message) throw new Error("Missing inquiry reply text");
-      const subject = data.subject
-        ? String(data.subject).slice(0, 180)
-        : "Al-Warda Parfumes — Concierge Reply";
+      const lang = String(data.language || "en").toLowerCase().trim();
+      const copy = getInquiryEmailCopy(lang);
+      const isTranslated = Boolean(data.translated);
+      const subject = copy.subject;
+      const translatedFooterHtml = isTranslated
+        ? `<div style="margin-top:10px;padding-top:8px;border-top:1px solid #2c2317;font-size:11px;line-height:1.4;color:#9e8f7a;font-style:italic;">${escapeHtml(copy.translatedNote)}</div>`
+        : "";
       const html = wrapLuxuryLayout({
         title: subject,
-        preheader: "Reply from Al-Warda Parfumes Concierge",
+        preheader: copy.preheader,
+        lang,
         bodyHtml: `
-          <h2 style="margin:0 0 12px;font-family:Georgia,serif;font-size:20px;color:#f3d78a;font-weight:600;">Hello, ${userName}</h2>
-          <p style="margin:0 0 14px;">You have received a reply from <strong style="color:#f3d78a;">${adminName}</strong>:</p>
-          <div style="padding:16px;background-color:#1a140f;border-left:3px solid #d4af37;border-radius:4px;white-space:pre-line;color:#f5efe6;">${message}</div>
+          <h2 style="margin:0 0 12px;font-family:Georgia,serif;font-size:21px;color:#f3d78a;font-weight:600;">${copy.greeting(userName)}</h2>
+          <p style="margin:0 0 16px;color:#dfd4c5;">${copy.intro(adminName)}</p>
+          <div style="padding:18px 20px;background-color:#1a140f;border:1px solid #352919;border-left:3px solid #d4af37;border-radius:6px;color:#f5efe6;">
+            <div style="white-space:pre-line;">${message}</div>
+            ${translatedFooterHtml}
+          </div>
+          <div style="margin-top:24px;text-align:center;">
+            <a href="${SITE_BASE_URL}" style="display:inline-block;padding:11px 22px;background:linear-gradient(135deg,#c9a227 0%,#e5c158 100%);color:#120e0b;font-size:13px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;text-decoration:none;border-radius:6px;">${escapeHtml(copy.cta)}</a>
+          </div>
         `,
       });
-      const text = `Hello ${data.userName || "Valued Guest"},\n\nReply from ${data.adminName || "Al-Warda Concierge"}:\n\n${data.text}`;
-      return { subject, html, text };
+      const textParts = [
+        `${copy.greeting(data.userName || "Valued Guest")},`,
+        "",
+        `${data.adminName || "Al-Warda Concierge"}:`,
+        "",
+        data.text,
+      ];
+      if (isTranslated) {
+        textParts.push("", `(${copy.translatedNote})`);
+      }
+      return { subject, html, text: textParts.join("\n") };
     }
   }
 }

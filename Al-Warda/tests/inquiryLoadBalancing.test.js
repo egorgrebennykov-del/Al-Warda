@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { selectBalancedAdmin } from "../utils/inquiries.js";
 import { resolveUserRoles } from "../utils/auth.js";
+import { renderEmailTemplate } from "../server/resendEmailService.js";
+import { translateInquiryMessage } from "../server/wardaAssistantService.js";
 
 test("selectBalancedAdmin distributes inquiries evenly across admins", () => {
   const admins = [
@@ -101,4 +103,39 @@ test("resolveUserRoles grants admin only to privileged users with admin role", (
   assert.equal(resolveUserRoles(adminUser).includes("admin"), true);
   assert.equal(resolveUserRoles(vipOnlyUser).includes("admin"), false);
   assert.equal(resolveUserRoles(regularUser).includes("admin"), false);
+});
+
+test("renderEmailTemplate inquiry_reply includes brand logo and localized translated note", () => {
+  const rendered = renderEmailTemplate("inquiry_reply", {
+    userName: "Ion",
+    adminName: "Yegor",
+    text: "Bună ziua, parfumul este în stoc.",
+    language: "ro",
+    translated: true,
+  });
+
+  assert.match(rendered.html, /al-warda-header-logo\.png/);
+  assert.match(rendered.html, /Bună ziua, Ion/);
+  assert.match(rendered.html, /Tradus automat/);
+  assert.match(rendered.text, /Tradus automat/);
+});
+
+test("translateInquiryMessage detects Romanian and translates Russian admin reply to Romanian", async () => {
+  const detected = await translateInquiryMessage({
+    text: "Bună ziua, aveți acest parfum în stoc?",
+    targetLang: "auto",
+    uiLanguage: "ru",
+  });
+  assert.equal(detected.sourceLang, "ro");
+  assert.equal(detected.translated, false);
+
+  const translated = await translateInquiryMessage({
+    text: "Здравствуйте, да, аромат есть в наличии.",
+    targetLang: "ro",
+    uiLanguage: "ro",
+  });
+  assert.equal(translated.sourceLang, "ru");
+  assert.equal(translated.targetLang, "ro");
+  assert.equal(translated.translated, true);
+  assert.ok(translated.text.length > 0);
 });

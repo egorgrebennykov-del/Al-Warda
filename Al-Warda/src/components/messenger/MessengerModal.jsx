@@ -367,6 +367,7 @@ export default function MessengerModal({ isOpen, onClose, onUnreadChange }) {
         text,
         sender: "user",
         senderUser: activeUser,
+        clientLanguage: language,
       });
 
       if (updatedInq) {
@@ -554,11 +555,25 @@ export default function MessengerModal({ isOpen, onClose, onUnreadChange }) {
                   }
 
                   const isUser = msg.sender === "user";
+                  const displayText =
+                    !isUser && msg.translatedText ? msg.translatedText : msg.text;
+                  const translatedNoteLabel =
+                    msg.translatedTo === "ro"
+                      ? "Tradus automat"
+                      : msg.translatedTo === "bg"
+                        ? "Преведено автоматично"
+                        : msg.translatedTo === "hu"
+                          ? "Automatikusan lefordítva"
+                          : msg.translatedTo === "el"
+                            ? "Μεταφράστηκε αυτόματα"
+                            : msg.translatedTo === "en"
+                              ? "Translated automatically"
+                              : "Переведено автоматически";
                   const isLongMsg =
-                    Boolean(msg.text) &&
-                    (msg.text.length > 55 ||
-                      (msg.text.match(/\n/g) || []).length >= 2 ||
-                      (!msg.text.includes(" ") && msg.text.length > 32));
+                    Boolean(displayText) &&
+                    (displayText.length > 55 ||
+                      (displayText.match(/\n/g) || []).length >= 2 ||
+                      (!displayText.includes(" ") && displayText.length > 32));
                   const isMsgExpanded = expandedMsgIds.has(msgKey);
 
                   return (
@@ -590,7 +605,21 @@ export default function MessengerModal({ isOpen, onClose, onUnreadChange }) {
                             {t("messenger.administrator")}
                           </div>
                         )}
-                        <div className="inquiry-msg-text">{msg.text}</div>
+                        <div className="inquiry-msg-text">{displayText}</div>
+                        {!isUser && msg.translatedText && (
+                          <div
+                            className="inquiry-msg-translated-note"
+                            style={{
+                              fontSize: "11px",
+                              opacity: 0.68,
+                              fontStyle: "italic",
+                              marginTop: "6px",
+                              color: "#b5a68e",
+                            }}
+                          >
+                            {translatedNoteLabel}
+                          </div>
+                        )}
 
                         {isLongMsg && (
                           <button

@@ -7,6 +7,8 @@ async function dispatchGuestEmail({
   adminName = "Al-Warda Concierge",
   subject = "Al-Warda Parfumes — Concierge Reply",
   text = "",
+  language = "en",
+  translated = false,
 }) {
   const cleanTo = String(to || "")
     .trim()
@@ -23,6 +25,8 @@ async function dispatchGuestEmail({
         adminName: String(adminName || "Al-Warda Concierge").trim(),
         subject: String(subject || "Al-Warda Parfumes — Concierge Reply").trim(),
         text: String(text || "").trim(),
+        language: String(language || "en").trim(),
+        translated: Boolean(translated),
       },
     }),
   });
@@ -33,6 +37,26 @@ async function dispatchGuestEmail({
   return {
     error: json.message || json.error || "Email delivery failed",
   };
+}
+
+async function translateInquiryViaApi({
+  text,
+  targetLang = "auto",
+  uiLanguage = "ru",
+}) {
+  try {
+    const res = await fetch("/api/translate-inquiry", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text, targetLang, uiLanguage }),
+    });
+    if (res.ok) {
+      return await res.json();
+    }
+  } catch (err) {
+    console.warn("Inquiry translation skipped:", err);
+  }
+  return null;
 }
 
 const TABLE_URL = restUrl("inquiries");
@@ -431,6 +455,7 @@ export async function sendInquiryMessage({
   text,
   sender = "user", // "user" | "admin"
   senderUser = null,
+  clientLanguage = null,
 }) {
   if (!inquiryId || !text?.trim()) {
     throw new Error("Не указан ID диалога или текст сообщения");
@@ -485,12 +510,50 @@ export async function sendInquiryMessage({
           senderUser.email
         : info.userName || "Пользователь";
 
+  let detectedUserLang = null;
+  let translatedPayload = null;
+  let targetClientLang = info.clientLanguage || null;
+
+  if (sender === "user") {
+    const langRes = await translateInquiryViaApi({
+      text: cleanText,
+      targetLang: "auto",
+      uiLanguage: clientLanguage || info.clientLanguage || "ru",
+    });
+    detectedUserLang =
+      langRes?.sourceLang || clientLanguage || info.clientLanguage || "ru";
+    targetClientLang = detectedUserLang;
+  } else {
+    if (!targetClientLang) {
+      const lastUserMsg = [...currentChat]
+        .reverse()
+        .find((m) => m?.sender === "user" && m?.language);
+      targetClientLang = lastUserMsg?.language || null;
+    }
+    if (targetClientLang) {
+      const trRes = await translateInquiryViaApi({
+        text: cleanText,
+        targetLang: targetClientLang,
+        uiLanguage: targetClientLang,
+      });
+      if (trRes?.translated && trRes?.text) {
+        translatedPayload = {
+          translatedText: trRes.text,
+          translatedTo: targetClientLang,
+          sourceLanguage: trRes.sourceLang || "auto",
+        };
+      }
+    }
+  }
+
   const newMsg = {
     id: messageId,
     sender,
     senderId: senderUser?.id || null,
     senderName,
     text: cleanText,
+    ...(detectedUserLang ? { language: detectedUserLang } : {}),
+    ...(translatedPayload || {}),
     timestamp: new Date().toISOString(),
     deliveredViaEmail: sender === "admin" && isGuest,
   };
@@ -499,6 +562,13 @@ export async function sendInquiryMessage({
   const updatePayload = {
     chat: updatedChat,
   };
+
+  if (sender === "user" && detectedUserLang && detectedUserLang !== info.clientLanguage) {
+    updatePayload.interlocutors_info = {
+      ...info,
+      clientLanguage: detectedUserLang,
+    };
+  }
 
   if (sender === "user") {
     updatePayload.notifications_admin = (inquiry.notifications_admin || 0) + 1;
@@ -530,8 +600,10 @@ export async function sendInquiryMessage({
         to: info.userEmail,
         userName: info.userName || "Уважаемый гость",
         adminName: senderName,
-        subject: "Ответ от службы поддержки Al-Warda",
-        text: cleanText,
+        subject: "Al-Warda Parfumes — Concierge Reply",
+        text: translatedPayload?.translatedText || cleanText,
+        language: targetClientLang || "en",
+        translated: Boolean(translatedPayload?.translatedText),
       });
     } catch (mailErr) {
       console.warn("Failed to dispatch email to guest:", mailErr);

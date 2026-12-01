@@ -2107,6 +2107,62 @@ export async function translateAnnouncementText({ text = "" } = {}) {
   }
 }
 
+export async function translateInquiryMessage({
+  text = "",
+  targetLang = "auto",
+  uiLanguage = "ru",
+} = {}) {
+  const clean = String(text || "").trim();
+  if (!clean) {
+    return {
+      text: "",
+      originalText: "",
+      sourceLang: uiLanguage || "ru",
+      targetLang: targetLang === "auto" ? uiLanguage || "ru" : targetLang,
+      translated: false,
+    };
+  }
+
+  const normTarget = String(targetLang || "auto").toLowerCase().trim();
+  try {
+    const probeTarget = normTarget === "auto" || !normTarget ? "en" : normTarget;
+    const result = await translateText(clean, probeTarget, "auto");
+    const sourceLang = resolveRequestLanguage(
+      result?.detectedLang,
+      uiLanguage || "ru",
+      clean,
+    );
+
+    if (normTarget === "auto" || !normTarget || normTarget === sourceLang) {
+      return {
+        text: clean,
+        originalText: clean,
+        sourceLang,
+        targetLang: sourceLang,
+        translated: false,
+      };
+    }
+
+    const translatedText = String(result?.text || "").trim() || clean;
+    return {
+      text: translatedText,
+      originalText: clean,
+      sourceLang,
+      targetLang: normTarget,
+      translated: translatedText.toLowerCase() !== clean.toLowerCase(),
+    };
+  } catch {
+    const fallbackLang = resolveRequestLanguage("", uiLanguage || "ru", clean);
+    return {
+      text: clean,
+      originalText: clean,
+      sourceLang: fallbackLang,
+      targetLang: normTarget === "auto" ? fallbackLang : normTarget,
+      translated: false,
+    };
+  }
+}
+
 export async function enrichPerfumeWithAI({ name = "", brand = "Al-Warda", notes = "" } = {}) {
   const cleanName = String(name || "").trim();
   const cleanBrand = String(brand || "Al-Warda").trim();

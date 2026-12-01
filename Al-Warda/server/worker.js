@@ -12,6 +12,7 @@ import {
   filterInquiryMessageWithAI,
   translateWardaDialog,
   translateAnnouncementText,
+  translateInquiryMessage,
   enrichPerfumeWithAI,
 } from "./wardaAssistantService.js";
 import { sendGuestInquiryEmail } from "./emailService.js";
@@ -810,6 +811,20 @@ export default {
         try {
           const body = await request.json().catch(() => ({}));
           const result = await translateAnnouncementText({ text: body?.text });
+          return jsonResponse(result);
+        } catch (err) {
+          return jsonResponse({ error: err.message }, 500);
+        }
+      }
+
+      if (method === "POST" && pathname === "/api/translate-inquiry") {
+        try {
+          const body = await request.json().catch(() => ({}));
+          const result = await translateInquiryMessage({
+            text: body?.text,
+            targetLang: body?.targetLang || "auto",
+            uiLanguage: body?.uiLanguage || "ru",
+          });
           return jsonResponse(result);
         } catch (err) {
           return jsonResponse({ error: err.message }, 500);

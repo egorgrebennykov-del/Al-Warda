@@ -23,6 +23,7 @@ import {
   filterInquiryMessageWithAI,
   translateWardaDialog,
   translateAnnouncementText,
+  translateInquiryMessage,
   enrichPerfumeWithAI,
 } from "./wardaAssistantService.js";
 import { sendGuestInquiryEmail } from "./emailService.js";
@@ -1253,6 +1254,24 @@ const server = createServer(async (req, res) => {
   }
 
   // Resend Email API routes (centralized templates + protected test endpoint)
+  if (req.method === "POST" && pathname === "/api/translate-inquiry") {
+    try {
+      const body = await readJson(req);
+      const result = await translateInquiryMessage({
+        text: body?.text,
+        targetLang: body?.targetLang || "auto",
+        uiLanguage: body?.uiLanguage || "ru",
+      });
+      respond(res, 200, result);
+    } catch (err) {
+      respond(res, 500, {
+        error: "Failed to translate inquiry message",
+        message: err.message,
+      });
+    }
+    return;
+  }
+
   if (req.method === "POST" && (pathname === "/api/email/send" || pathname === "/api/email/test")) {
     try {
       const body = await readJson(req);
