@@ -71,67 +71,119 @@ export async function getCandidateAdmins() {
   ];
 }
 
+const DEFAULT_ADMIN_FALLBACK = {
+  id: "warda_admin_default",
+  firstName: "Администратор",
+  lastName: "Al-Warda",
+  email: "alwardaparfumes@gmail.com",
+};
+
+const inFlightInquiryCreations = new Map();
+
+function formatAdminDisplayName(admin) {
+  if (!admin) return "Администратор";
+  return (
+    `${admin.firstName || ""} ${admin.lastName || ""}`.trim() ||
+    admin.email ||
+    "Администратор"
+  );
+}
+
 /**
- * Assigns an admin to an inquiry using load-balancing (least inquiries assigned).
+ * Pure load-balancer: picks the admin with the fewest assigned inquiries.
+ * Ties are broken by least-recently-assigned timestamp (round-robin fairness),
+ * then deterministically by admin id.
  */
-export async function assignAdminForNewInquiry() {
+export function selectBalancedAdmin(
+  admins,
+  inquiries = [],
+  { excludeUserId = null } = {},
+) {
+  if (!Array.isArray(admins) || admins.length === 0) {
+    return { ...DEFAULT_ADMIN_FALLBACK };
+  }
+
+  let pool = admins.filter((a) => a && a.id);
+  if (pool.length === 0) {
+    return { ...DEFAULT_ADMIN_FALLBACK };
+  }
+
+  if (excludeUserId && pool.length > 1) {
+    const filtered = pool.filter((a) => a.id !== excludeUserId);
+    if (filtered.length > 0) {
+      pool = filtered;
+    }
+  }
+
+  if (pool.length === 1) {
+    return pool[0];
+  }
+
+  const stats = new Map();
+  for (const admin of pool) {
+    stats.set(admin.id, { count: 0, lastAssignedAt: "" });
+  }
+
+  if (Array.isArray(inquiries)) {
+    for (const inq of inquiries) {
+      const info = inq?.interlocutors_info;
+      const aid = info?.adminId;
+      if (!aid || !stats.has(aid)) continue;
+
+      const entry = stats.get(aid);
+      entry.count += 1;
+      const ts = String(info?.assignedAt || inq?.created_at || "");
+      if (ts && (!entry.lastAssignedAt || ts > entry.lastAssignedAt)) {
+        entry.lastAssignedAt = ts;
+      }
+    }
+  }
+
+  const sorted = [...pool].sort((a, b) => {
+    const sa = stats.get(a.id);
+    const sb = stats.get(b.id);
+    if (sa.count !== sb.count) {
+      return sa.count - sb.count;
+    }
+    if (sa.lastAssignedAt !== sb.lastAssignedAt) {
+      if (!sa.lastAssignedAt) return -1;
+      if (!sb.lastAssignedAt) return 1;
+      return sa.lastAssignedAt.localeCompare(sb.lastAssignedAt);
+    }
+    return String(a.id).localeCompare(String(b.id));
+  });
+
+  return sorted[0];
+}
+
+/**
+ * Assigns an admin to an inquiry using load-balancing (least inquiries assigned,
+ * with round-robin tie-breaking by least-recently-assigned).
+ */
+export async function assignAdminForNewInquiry({ excludeUserId = null } = {}) {
   try {
     const admins = await getCandidateAdmins();
     if (!admins || admins.length === 0) {
-      return {
-        id: "warda_admin_default",
-        firstName: "Администратор",
-        lastName: "Al-Warda",
-        email: "alwardaparfumes@gmail.com",
-      };
+      return { ...DEFAULT_ADMIN_FALLBACK };
     }
     if (admins.length === 1) {
       return admins[0];
     }
 
-    // Query all inquiries to count distribution
-    const res = await fetch(`${TABLE_URL}?select=interlocutors_info`, {
+    // Query all inquiries to count distribution and last assignment time
+    const res = await fetch(`${TABLE_URL}?select=interlocutors_info,created_at`, {
       headers,
     });
     if (res.ok) {
       const list = await res.json();
-      const counts = {};
-      admins.forEach((a) => {
-        counts[a.id] = 0;
+      return selectBalancedAdmin(admins, Array.isArray(list) ? list : [], {
+        excludeUserId,
       });
-
-      if (Array.isArray(list)) {
-        list.forEach((inq) => {
-          const aid = inq.interlocutors_info?.adminId;
-          if (aid && counts[aid] !== undefined) {
-            counts[aid] += 1;
-          }
-        });
-      }
-
-      // Pick admin with lowest count
-      let selectedAdmin = admins[0];
-      let minCount = counts[selectedAdmin.id] ?? 0;
-
-      for (const admin of admins) {
-        const count = counts[admin.id] ?? 0;
-        if (count < minCount) {
-          minCount = count;
-          selectedAdmin = admin;
-        }
-      }
-
-      return selectedAdmin;
     }
-    return admins[0];
+    return selectBalancedAdmin(admins, [], { excludeUserId });
   } catch (err) {
     console.warn("Error calculating admin load balance:", err);
-    return {
-      id: "warda_admin_default",
-      firstName: "Администратор",
-      lastName: "Al-Warda",
-      email: "alwardaparfumes@gmail.com",
-    };
+    return { ...DEFAULT_ADMIN_FALLBACK };
   }
 }
 
@@ -155,7 +207,7 @@ export async function fetchInquiryById(inquiryId) {
 export async function fetchUserInquiry({ userId = null, userEmail = null }) {
   try {
     if (userId) {
-      const url = `${TABLE_URL}?select=id,notifications_user&interlocutors_info->>userId=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=1`;
+      const url = `${TABLE_URL}?select=*&interlocutors_info->>userId=eq.${encodeURIComponent(userId)}&order=created_at.desc&limit=1`;
       const res = await fetch(url, { headers });
       if (res.ok) {
         const list = await res.json();
@@ -167,7 +219,7 @@ export async function fetchUserInquiry({ userId = null, userEmail = null }) {
 
     if (userEmail) {
       const cleanEmail = userEmail.trim().toLowerCase();
-      const url = `${TABLE_URL}?select=id,notifications_user&interlocutors_info->>userEmail=eq.${encodeURIComponent(cleanEmail)}&order=created_at.desc&limit=1`;
+      const url = `${TABLE_URL}?select=*&interlocutors_info->>userEmail=eq.${encodeURIComponent(cleanEmail)}&order=created_at.desc&limit=1`;
       const res = await fetch(url, { headers });
       if (res.ok) {
         const list = await res.json();
@@ -240,47 +292,103 @@ export async function getOrCreateInquiry({
     );
   }
 
-  // Check if inquiry already exists
-  const existing = await fetchUserInquiry({ userId, userEmail });
-  if (existing) {
-    return existing;
+  const dedupeKey = userId ? `uid:${userId}` : `email:${userEmail}`;
+  if (inFlightInquiryCreations.has(dedupeKey)) {
+    return inFlightInquiryCreations.get(dedupeKey);
   }
 
-  // Load-balance and pick an admin
-  const assignedAdmin = await assignAdminForNewInquiry();
-  const adminName =
-    `${assignedAdmin.firstName || ""} ${assignedAdmin.lastName || ""}`.trim() ||
-    assignedAdmin.email ||
-    "Администратор";
+  const work = (async () => {
+    // Check if inquiry already exists
+    const existing = await fetchUserInquiry({ userId, userEmail });
+    if (existing) {
+      const currentAdminId = existing.interlocutors_info?.adminId;
+      const candidates = await getCandidateAdmins().catch(() => []);
+      const hasValidAssignedAdmin =
+        currentAdminId &&
+        currentAdminId !== DEFAULT_ADMIN_FALLBACK.id &&
+        candidates.some((a) => a.id === currentAdminId);
 
-  const newInquiryPayload = {
-    interlocutors_info: {
-      userId,
-      userEmail,
-      userName: userName || "Пользователь",
-      isGuest,
-      adminId: assignedAdmin.id,
-      adminName,
-      adminEmail: assignedAdmin.email || "",
-    },
-    chat: [],
-    notifications_admin: 0,
-    notifications_user: 0,
-  };
+      // If the inquiry was orphaned (default placeholder or demoted admin), reassign evenly
+      if (
+        !hasValidAssignedAdmin &&
+        candidates.length > 0 &&
+        candidates[0].id !== DEFAULT_ADMIN_FALLBACK.id
+      ) {
+        try {
+          const reassignedAdmin = await assignAdminForNewInquiry({
+            excludeUserId: userId,
+          });
+          if (reassignedAdmin?.id && reassignedAdmin.id !== currentAdminId) {
+            const updatedInfo = {
+              ...(existing.interlocutors_info || {}),
+              adminId: reassignedAdmin.id,
+              adminName: formatAdminDisplayName(reassignedAdmin),
+              adminEmail: reassignedAdmin.email || "",
+              assignedAt: new Date().toISOString(),
+            };
+            const patchRes = await fetch(
+              `${TABLE_URL}?id=eq.${encodeURIComponent(existing.id)}`,
+              {
+                method: "PATCH",
+                headers: { ...headers, Prefer: "return=representation" },
+                body: JSON.stringify({ interlocutors_info: updatedInfo }),
+              },
+            );
+            if (patchRes.ok) {
+              const patched = await patchRes.json().catch(() => null);
+              if (patched?.[0]) return patched[0];
+            }
+          }
+        } catch (reassignErr) {
+          console.warn("Could not reassign orphaned inquiry:", reassignErr);
+        }
+      }
+      return existing;
+    }
 
-  const createRes = await fetch(TABLE_URL, {
-    method: "POST",
-    headers: { ...headers, Prefer: "return=representation" },
-    body: JSON.stringify(newInquiryPayload),
-  });
+    // Load-balance and pick an admin
+    const assignedAdmin = await assignAdminForNewInquiry({
+      excludeUserId: userId,
+    });
+    const adminName = formatAdminDisplayName(assignedAdmin);
 
-  if (!createRes.ok) {
-    const err = await createRes.json().catch(() => null);
-    throw new Error(err?.message || "Failed to create inquiry");
+    const newInquiryPayload = {
+      interlocutors_info: {
+        userId,
+        userEmail,
+        userName: userName || "Пользователь",
+        isGuest,
+        adminId: assignedAdmin.id,
+        adminName,
+        adminEmail: assignedAdmin.email || "",
+        assignedAt: new Date().toISOString(),
+      },
+      chat: [],
+      notifications_admin: 0,
+      notifications_user: 0,
+    };
+
+    const createRes = await fetch(TABLE_URL, {
+      method: "POST",
+      headers: { ...headers, Prefer: "return=representation" },
+      body: JSON.stringify(newInquiryPayload),
+    });
+
+    if (!createRes.ok) {
+      const err = await createRes.json().catch(() => null);
+      throw new Error(err?.message || "Failed to create inquiry");
+    }
+
+    const created = await createRes.json();
+    return created?.[0] || null;
+  })();
+
+  inFlightInquiryCreations.set(dedupeKey, work);
+  try {
+    return await work;
+  } finally {
+    inFlightInquiryCreations.delete(dedupeKey);
   }
-
-  const created = await createRes.json();
-  return created?.[0] || null;
 }
 
 /**
@@ -336,7 +444,7 @@ export async function sendInquiryMessage({
     if (!check.allowed) {
       throw new Error(
         check.reason ||
-          "Сообщение отклонено: администратор принимает сообщения только по вопросам книг, работы магазина или сотрудничества.",
+          "Сообщение отклонено: администратор принимает сообщения только по вопросам парфюмерии, заказов, работы магазина или сотрудничества.",
       );
     }
   }

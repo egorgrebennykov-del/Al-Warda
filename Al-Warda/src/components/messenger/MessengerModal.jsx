@@ -68,6 +68,7 @@ export default function MessengerModal({ isOpen, onClose, onUnreadChange }) {
 
   const [inquiry, setInquiry] = useState(null);
   const inquiryRef = useRef(null);
+  const pendingInquiryPromiseRef = useRef(null);
   const [messages, setMessages] = useState([]);
   const [inputText, setInputText] = useState("");
   const [isInputExpanded, setIsInputExpanded] = useState(false);
@@ -141,68 +142,80 @@ export default function MessengerModal({ isOpen, onClose, onUnreadChange }) {
   // Ensure inquiry exists and load it (synchronously stores in inquiryRef)
   const ensureInquiry = async (emailOverride = null, nameOverride = null) => {
     if (inquiryRef.current?.id) return inquiryRef.current;
+    if (pendingInquiryPromiseRef.current) {
+      return pendingInquiryPromiseRef.current;
+    }
 
     setSendError("");
-    try {
-      let activeUser = loggedIn ? currentUser || getCookieUser() : null;
-      if (loggedIn && (!activeUser || !activeUser.email)) {
-        try {
-          const profile = await getProfile();
-          if (profile) {
-            activeUser = profile;
-            setCurrentUser(profile);
+    const work = (async () => {
+      try {
+        let activeUser = loggedIn ? currentUser || getCookieUser() : null;
+        if (loggedIn && (!activeUser || !activeUser.email)) {
+          try {
+            const profile = await getProfile();
+            if (profile) {
+              activeUser = profile;
+              setCurrentUser(profile);
+            }
+          } catch (pErr) {
+            console.warn("Could not load user profile:", pErr);
           }
-        } catch (pErr) {
-          console.warn("Could not load user profile:", pErr);
         }
-      }
 
-      const targetEmail = loggedIn
-        ? activeUser?.email || ""
-        : (
-            emailOverride ||
-            guestEmail ||
-            localStorage.getItem(GUEST_EMAIL_KEY) ||
-            ""
-          )
-            .trim()
-            .toLowerCase();
-      const targetName = loggedIn
-        ? `${activeUser?.firstName || ""} ${activeUser?.lastName || ""}`.trim() ||
-          activeUser?.email ||
-          "Пользователь"
-        : (
-            nameOverride ||
-            guestName ||
-            localStorage.getItem(GUEST_NAME_KEY) ||
-            "Гость"
-          ).trim();
+        const targetEmail = loggedIn
+          ? activeUser?.email || ""
+          : (
+              emailOverride ||
+              guestEmail ||
+              localStorage.getItem(GUEST_EMAIL_KEY) ||
+              ""
+            )
+              .trim()
+              .toLowerCase();
+        const targetName = loggedIn
+          ? `${activeUser?.firstName || ""} ${activeUser?.lastName || ""}`.trim() ||
+            activeUser?.email ||
+            "Пользователь"
+          : (
+              nameOverride ||
+              guestName ||
+              localStorage.getItem(GUEST_NAME_KEY) ||
+              "Гость"
+            ).trim();
 
-      if (!loggedIn && !targetEmail) return null;
+        if (!loggedIn && !targetEmail) return null;
 
-      const inq = await getOrCreateInquiry({
-        user: loggedIn ? activeUser : null,
-        guestEmail: loggedIn ? null : targetEmail,
-        guestName: loggedIn ? null : targetName,
-      });
+        const inq = await getOrCreateInquiry({
+          user: loggedIn ? activeUser : null,
+          guestEmail: loggedIn ? null : targetEmail,
+          guestName: loggedIn ? null : targetName,
+        });
 
-      if (inq) {
-        setInquiry(inq);
-        inquiryRef.current = inq;
-        const chatList = Array.isArray(inq.chat) ? inq.chat : [];
-        setMessages(chatList);
+        if (inq) {
+          setInquiry(inq);
+          inquiryRef.current = inq;
+          const chatList = Array.isArray(inq.chat) ? inq.chat : [];
+          setMessages(chatList);
 
-        if (inq.notifications_user > 0) {
-          await markInquiryReadByUser(inq.id);
-          if (onUnreadChange) onUnreadChange(0);
+          if (inq.notifications_user > 0) {
+            await markInquiryReadByUser(inq.id);
+            if (onUnreadChange) onUnreadChange(0);
+          }
+          return inq;
         }
-        return inq;
+      } catch (err) {
+        console.warn("Failed to ensure inquiry:", err);
+        setSendError(err?.message || t("messenger.connectError"));
       }
-    } catch (err) {
-      console.warn("Failed to ensure inquiry:", err);
-      setSendError(err?.message || t("messenger.connectError"));
+      return null;
+    })();
+
+    pendingInquiryPromiseRef.current = work;
+    try {
+      return await work;
+    } finally {
+      pendingInquiryPromiseRef.current = null;
     }
-    return null;
   };
 
   // Load inquiry when modal opens or user/guest changes
