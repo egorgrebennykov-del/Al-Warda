@@ -108,8 +108,11 @@ export async function handleEmailSendRoute(request, env, jsonResponse) {
 
   if (PRIVILEGED_TEMPLATES.has(template)) {
     const auth = await requirePrivilegedUser(request, env);
-    if (!auth.ok) {
+    if (auth?.response) {
       return auth.response;
+    }
+    if (!auth?.user) {
+      return jsonResponse({ error: "Admin access required" }, 403);
     }
   }
 
@@ -186,8 +189,11 @@ export async function handleEmailSendRoute(request, env, jsonResponse) {
 
 export async function handleEmailTestRoute(request, env, jsonResponse) {
   const auth = await requirePrivilegedUser(request, env);
-  if (!auth.ok) {
+  if (auth?.response) {
     return auth.response;
+  }
+  if (!auth?.user) {
+    return jsonResponse({ error: "Admin access required" }, 403);
   }
 
   const ip = getClientIp(request);
