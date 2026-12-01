@@ -338,7 +338,7 @@ export async function register({
       password_hash: await bcrypt.hash(password, 10),
       phone: phoneArray,
       status: "user",
-      role: ["user"],
+      role: JSON.stringify(["user"]),
     }),
   });
   if (
@@ -545,9 +545,9 @@ export async function getAllUsers() {
 export async function updateUserStatus(userId, newStatus) {
   const payload = { status: newStatus };
   if (newStatus === "user") {
-    payload.role = ["user"];
+    payload.role = JSON.stringify(["user"]);
   } else if (newStatus === "privileged") {
-    payload.role = ["vip"];
+    payload.role = JSON.stringify(["vip"]);
   }
   const response = await fetch(
     `${TABLE_URL}?id=eq.${encodeURIComponent(userId)}`,
@@ -572,7 +572,7 @@ export async function updateUserRoles(userId, newRoles) {
   if (rolesArray.length === 0) {
     rolesArray = ["vip"];
   }
-  const payload = { role: rolesArray, status: "privileged" };
+  const payload = { role: JSON.stringify(rolesArray), status: "privileged" };
   const response = await fetch(
     `${TABLE_URL}?id=eq.${encodeURIComponent(userId)}`,
     {
@@ -646,7 +646,7 @@ export async function createUserByAdmin({
     password_hash: hashedPassword,
     phone: phoneArray,
     status: isPriv ? "privileged" : "user",
-    role: finalRoles,
+    role: JSON.stringify(finalRoles),
   };
 
   const response = await fetch(TABLE_URL, {
