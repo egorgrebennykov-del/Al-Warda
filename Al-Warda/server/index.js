@@ -26,6 +26,7 @@ import {
   enrichPerfumeWithAI,
 } from "./wardaAssistantService.js";
 import { sendGuestInquiryEmail } from "./emailService.js";
+import { handleEmailSendRoute, handleEmailTestRoute } from "./emailRoutes.js";
 import {
   syncPerfumeCatalog,
   executeCatalogActionById,
@@ -1247,6 +1248,32 @@ const server = createServer(async (req, res) => {
         error: "Fragrance assistant failed to respond",
         message: err.message,
       });
+    }
+    return;
+  }
+
+  // Resend Email API routes (centralized templates + protected test endpoint)
+  if (req.method === "POST" && (pathname === "/api/email/send" || pathname === "/api/email/test")) {
+    try {
+      const body = await readJson(req);
+      const fakeReq = new Request(`http://127.0.0.1${pathname}`, {
+        method: "POST",
+        headers: req.headers,
+        body: JSON.stringify(body || {}),
+      });
+      const jsonFn = (payload, status = 200) =>
+        new Response(JSON.stringify(payload), {
+          status,
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+        });
+      const response =
+        pathname === "/api/email/test"
+          ? await handleEmailTestRoute(fakeReq, process.env, jsonFn)
+          : await handleEmailSendRoute(fakeReq, process.env, jsonFn);
+      const data = await response.json().catch(() => ({}));
+      respond(res, response.status, data);
+    } catch (err) {
+      respond(res, 500, { error: err.message });
     }
     return;
   }

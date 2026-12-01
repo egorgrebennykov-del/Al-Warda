@@ -280,6 +280,31 @@ export async function sendVerificationCodeEmail({
     reply_to: "alwardaparfumes@gmail.com",
   };
 
+  // Primary: server-side Resend API via Cloudflare Worker / Express backend
+  try {
+    const resendRes = await fetch("/api/email/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        to: cleanEmail,
+        template:
+          purpose === "reset"
+            ? "password_recovery"
+            : "registration_verification",
+        data: {
+          code: cleanCode,
+          firstName: cleanName,
+        },
+      }),
+    });
+    if (resendRes.ok) {
+      return { success: true, provider: "resend" };
+    }
+  } catch (err) {
+    console.warn("[Resend Verification] Primary server send failed:", err?.message || err);
+  }
+
+  // Fallback (preserved until Resend custom domain is verified in production): EmailJS
   if (typeof window !== "undefined") {
     const emailjs = await getEmailJs();
     const candidateServices = Array.from(

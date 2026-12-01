@@ -1,0 +1,472 @@
+/**
+ * Centralized Resend Email Service for Al-Warda Parfumes.
+ *
+ * Uses native `fetch` against https://api.resend.com/emails (no Nodemailer),
+ * reads `RESEND_API_KEY` exclusively server-side (Cloudflare Worker `env` or
+ * Node `process.env`), validates recipients & templates, enforces rate limits,
+ * and logs delivery metadata (never secrets or sensitive bodies) to Nhost
+ * `email_logs` when available.
+ */
+
+export const RESEND_API_URL = "https://api.resend.com/emails";
+export const DEFAULT_RESEND_FROM = "Al-Warda Parfumes <onboarding@resend.dev>";
+export const TEST_RESEND_RECIPIENT = "delivered@resend.dev";
+
+export const ALLOWED_TEMPLATES = Object.freeze([
+  "registration_verification",
+  "password_recovery",
+  "order_confirmation",
+  "order_status_update",
+  "admin_notification",
+  "inquiry_reply",
+]);
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+// In-memory sliding-window rate limiter (safe per-isolate protection)
+const rateBuckets = new Map();
+
+export function checkRateLimit(key, { maxRequests = 5, windowMs = 60_000 } = {}) {
+  const now = Date.now();
+  const bucketKey = String(key || "global");
+  const hits = (rateBuckets.get(bucketKey) || []).filter(
+    (ts) => now - ts < windowMs,
+  );
+  if (hits.length >= maxRequests) {
+    const oldest = hits[0];
+    const retryAfterSec = Math.max(1, Math.ceil((windowMs - (now - oldest)) / 1000));
+    return { allowed: false, remaining: 0, retryAfterSec };
+  }
+  hits.push(now);
+  rateBuckets.set(bucketKey, hits);
+  return { allowed: true, remaining: maxRequests - hits.length, retryAfterSec: 0 };
+}
+
+export function resetRateLimitsForTests() {
+  rateBuckets.clear();
+}
+
+export function validateEmailAddress(email) {
+  const normalized = String(email || "").trim().toLowerCase();
+  if (!normalized || normalized.length > 254 || !EMAIL_RE.test(normalized)) {
+    return null;
+  }
+  return normalized;
+}
+
+export function getResendApiKey(env) {
+  return String(
+    env?.RESEND_API_KEY || globalThis.process?.env?.RESEND_API_KEY || "",
+  ).trim();
+}
+
+export function getResendFromAddress(env, { testMode = false } = {}) {
+  if (testMode) return DEFAULT_RESEND_FROM;
+  const configured = String(
+    env?.RESEND_FROM || globalThis.process?.env?.RESEND_FROM || "",
+  ).trim();
+  return configured || DEFAULT_RESEND_FROM;
+}
+
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function wrapLuxuryLayout({ title, preheader, bodyHtml }) {
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(title)}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#080605;color:#f5efe6;font-family:Georgia,'Times New Roman',serif;">
+  <span style="display:none!important;opacity:0;color:transparent;height:0;width:0;overflow:hidden;">${escapeHtml(preheader || title)}</span>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#080605;padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#120e0b;border:1px solid #3c2f1c;border-radius:12px;overflow:hidden;">
+          <tr>
+            <td align="center" style="padding:28px 24px 20px;background:linear-gradient(180deg,#1a140f 0%,#120e0b 100%);border-bottom:1px solid #2e2416;">
+              <div style="font-size:26px;font-weight:700;letter-spacing:0.14em;color:#d4af37;text-transform:uppercase;">AL-WARDA</div>
+              <div style="margin-top:4px;font-size:11px;letter-spacing:0.24em;color:#b5a68e;text-transform:uppercase;font-family:Arial,sans-serif;">PARFUMES · ARABIAN LUXURY</div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:28px 28px 24px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.65;color:#e9dfd2;">
+              ${bodyHtml}
+            </td>
+          </tr>
+          <tr>
+            <td align="center" style="padding:18px 24px;background-color:#0d0a08;border-top:1px solid #2a2115;font-family:Arial,sans-serif;font-size:12px;color:#8e806f;">
+              <div>© ${new Date().getFullYear()} Al-Warda Parfumes. All rights reserved.</div>
+              <div style="margin-top:4px;color:#b5995b;">Authentic Arabian &amp; Niche Fragrances</div>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+export function renderEmailTemplate(template, data = {}) {
+  if (!ALLOWED_TEMPLATES.includes(template)) {
+    throw new Error(`Unsupported email template: ${template}`);
+  }
+
+  switch (template) {
+    case "registration_verification": {
+      const name = escapeHtml(data.firstName || "Valued Guest");
+      const code = escapeHtml(data.code || "");
+      if (!code) throw new Error("Missing verification code");
+      const subject = "Al-Warda Parfumes — Email Verification Code";
+      const html = wrapLuxuryLayout({
+        title: subject,
+        preheader: `Your Al-Warda verification code is ${data.code}`,
+        bodyHtml: `
+          <h2 style="margin:0 0 12px;font-family:Georgia,serif;font-size:22px;color:#f3d78a;font-weight:600;">Welcome to Al-Warda, ${name}</h2>
+          <p style="margin:0 0 18px;">Please enter the verification code below to confirm your email address and activate your boutique account:</p>
+          <div style="margin:22px 0;padding:18px;text-align:center;background-color:#1a140f;border:1px solid #d4af37;border-radius:8px;">
+            <span style="font-family:'Courier New',monospace;font-size:30px;font-weight:700;letter-spacing:0.28em;color:#f7e2a4;">${code}</span>
+          </div>
+          <p style="margin:0;font-size:13px;color:#a89a87;">If you did not create an account at Al-Warda Parfumes, you may safely ignore this message.</p>
+        `,
+      });
+      const text = `Welcome to Al-Warda, ${data.firstName || "Valued Guest"}.\n\nYour email verification code is: ${data.code}\n\nIf you did not request this, please ignore this email.`;
+      return { subject, html, text };
+    }
+
+    case "password_recovery": {
+      const name = escapeHtml(data.firstName || "Valued Guest");
+      const code = escapeHtml(data.code || "");
+      if (!code) throw new Error("Missing password recovery code");
+      const subject = "Al-Warda Parfumes — Password Recovery Code";
+      const html = wrapLuxuryLayout({
+        title: subject,
+        preheader: `Your Al-Warda password reset code is ${data.code}`,
+        bodyHtml: `
+          <h2 style="margin:0 0 12px;font-family:Georgia,serif;font-size:22px;color:#f3d78a;font-weight:600;">Password Recovery</h2>
+          <p style="margin:0 0 18px;">Hello ${name}, we received a request to reset your Al-Warda Parfumes password. Use the code below to complete your reset:</p>
+          <div style="margin:22px 0;padding:18px;text-align:center;background-color:#1a140f;border:1px solid #d4af37;border-radius:8px;">
+            <span style="font-family:'Courier New',monospace;font-size:30px;font-weight:700;letter-spacing:0.28em;color:#f7e2a4;">${code}</span>
+          </div>
+          <p style="margin:0;font-size:13px;color:#a89a87;">If you did not request a password reset, please ignore this email — your password will remain unchanged.</p>
+        `,
+      });
+      const text = `Hello ${data.firstName || "Valued Guest"},\n\nYour Al-Warda password recovery code is: ${data.code}\n\nIf you did not request this, please ignore this email.`;
+      return { subject, html, text };
+    }
+
+    case "order_confirmation": {
+      const orderId = escapeHtml(data.orderId || "N/A");
+      const customerName = escapeHtml(data.customerName || "Valued Customer");
+      const total = escapeHtml(data.total || "");
+      const items = Array.isArray(data.items) ? data.items : [];
+      const itemsRows = items
+        .slice(0, 25)
+        .map(
+          (item) => `
+          <tr>
+            <td style="padding:8px 0;border-bottom:1px solid #2a2115;color:#f5efe6;">${escapeHtml(item.title || item.name || "Fragrance")} × ${Number(item.quantity || 1)}</td>
+            <td align="right" style="padding:8px 0;border-bottom:1px solid #2a2115;color:#d4af37;white-space:nowrap;">${escapeHtml(item.price || "")}</td>
+          </tr>`,
+        )
+        .join("");
+      const subject = `Al-Warda Parfumes — Order Confirmation #${data.orderId || ""}`.trim();
+      const html = wrapLuxuryLayout({
+        title: subject,
+        preheader: `Thank you for your Al-Warda order #${data.orderId || ""}`,
+        bodyHtml: `
+          <h2 style="margin:0 0 12px;font-family:Georgia,serif;font-size:22px;color:#f3d78a;font-weight:600;">Thank You for Your Order</h2>
+          <p style="margin:0 0 16px;">Dear ${customerName}, we have received your order <strong style="color:#f3d78a;">#${orderId}</strong> and our boutique team is preparing your fragrances.</p>
+          ${itemsRows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;font-size:14px;">${itemsRows}</table>` : ""}
+          ${total ? `<p style="margin:14px 0 0;font-size:16px;font-weight:700;color:#f3d78a;">Total: ${total}</p>` : ""}
+        `,
+      });
+      const text = `Thank you for your Al-Warda order #${data.orderId || "N/A"}.${data.total ? ` Total: ${data.total}.` : ""}`;
+      return { subject, html, text };
+    }
+
+    case "order_status_update": {
+      const orderId = escapeHtml(data.orderId || "N/A");
+      const status = escapeHtml(data.status || "Updated");
+      const note = data.note ? `<p style="margin:12px 0 0;color:#d6cbbd;">${escapeHtml(data.note)}</p>` : "";
+      const subject = `Al-Warda Parfumes — Order #${data.orderId || ""} Status: ${data.status || "Updated"}`.trim();
+      const html = wrapLuxuryLayout({
+        title: subject,
+        preheader: `Order #${data.orderId || ""} status updated to ${data.status || "Updated"}`,
+        bodyHtml: `
+          <h2 style="margin:0 0 12px;font-family:Georgia,serif;font-size:22px;color:#f3d78a;font-weight:600;">Order Status Update</h2>
+          <p style="margin:0 0 14px;">Your order <strong style="color:#f3d78a;">#${orderId}</strong> has been updated:</p>
+          <div style="display:inline-block;padding:8px 16px;background-color:#1a140f;border:1px solid #d4af37;border-radius:6px;color:#f7e2a4;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;font-size:13px;">${status}</div>
+          ${note}
+        `,
+      });
+      const text = `Your Al-Warda order #${data.orderId || "N/A"} status is now: ${data.status || "Updated"}.${data.note ? `\n\n${data.note}` : ""}`;
+      return { subject, html, text };
+    }
+
+    case "admin_notification": {
+      const eventTitle = escapeHtml(data.eventTitle || "Boutique Notification");
+      const summary = escapeHtml(data.summary || "");
+      const subject = `Al-Warda Admin — ${data.eventTitle || "Notification"}`;
+      const html = wrapLuxuryLayout({
+        title: subject,
+        preheader: data.eventTitle || "Al-Warda Admin Notification",
+        bodyHtml: `
+          <h2 style="margin:0 0 12px;font-family:Georgia,serif;font-size:20px;color:#f3d78a;font-weight:600;">${eventTitle}</h2>
+          <p style="margin:0;white-space:pre-line;color:#e9dfd2;">${summary || "An administrative event occurred in Al-Warda Parfumes."}</p>
+        `,
+      });
+      const text = `${data.eventTitle || "Al-Warda Admin Notification"}\n\n${data.summary || ""}`.trim();
+      return { subject, html, text };
+    }
+
+    case "inquiry_reply": {
+      const userName = escapeHtml(data.userName || "Valued Guest");
+      const adminName = escapeHtml(data.adminName || "Al-Warda Concierge");
+      const message = escapeHtml(data.text || "");
+      if (!message) throw new Error("Missing inquiry reply text");
+      const subject = data.subject
+        ? String(data.subject).slice(0, 180)
+        : "Al-Warda Parfumes — Concierge Reply";
+      const html = wrapLuxuryLayout({
+        title: subject,
+        preheader: "Reply from Al-Warda Parfumes Concierge",
+        bodyHtml: `
+          <h2 style="margin:0 0 12px;font-family:Georgia,serif;font-size:20px;color:#f3d78a;font-weight:600;">Hello, ${userName}</h2>
+          <p style="margin:0 0 14px;">You have received a reply from <strong style="color:#f3d78a;">${adminName}</strong>:</p>
+          <div style="padding:16px;background-color:#1a140f;border-left:3px solid #d4af37;border-radius:4px;white-space:pre-line;color:#f5efe6;">${message}</div>
+        `,
+      });
+      const text = `Hello ${data.userName || "Valued Guest"},\n\nReply from ${data.adminName || "Al-Warda Concierge"}:\n\n${data.text}`;
+      return { subject, html, text };
+    }
+  }
+}
+
+/**
+ * Best-effort audit log to Nhost `email_logs` table via Hasura GraphQL.
+ * Never logs secrets, tokens, passwords, or email body contents.
+ * Fails silently if the table or Hasura admin secret is not configured.
+ */
+export async function logEmailDelivery(
+  { recipient, template, status, providerMessageId = null, errorMessage = null },
+  env,
+) {
+  const graphqlUrl = String(
+    env?.NHOST_GRAPHQL_URL || globalThis.process?.env?.NHOST_GRAPHQL_URL || "",
+  ).trim();
+  const adminSecret = String(
+    env?.NHOST_ADMIN_SECRET || globalThis.process?.env?.NHOST_ADMIN_SECRET || "",
+  ).trim();
+  if (!graphqlUrl || !adminSecret) return { logged: false, reason: "no_nhost_config" };
+
+  try {
+    const res = await fetch(graphqlUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-hasura-admin-secret": adminSecret,
+      },
+      body: JSON.stringify({
+        query: `mutation LogEmail($obj: email_logs_insert_input!) {
+          insert_email_logs_one(object: $obj) { id }
+        }`,
+        variables: {
+          obj: {
+            recipient: String(recipient || "").slice(0, 254),
+            template: String(template || "").slice(0, 80),
+            status: String(status || "").slice(0, 40),
+            provider_message_id: providerMessageId
+              ? String(providerMessageId).slice(0, 120)
+              : null,
+            error_message: errorMessage
+              ? String(errorMessage).slice(0, 400)
+              : null,
+          },
+        },
+      }),
+    });
+    if (!res.ok) return { logged: false, reason: `http_${res.status}` };
+    const json = await res.json().catch(() => ({}));
+    if (json?.errors) return { logged: false, reason: "graphql_error" };
+    return { logged: true, id: json?.data?.insert_email_logs_one?.id || null };
+  } catch {
+    return { logged: false, reason: "network_error" };
+  }
+}
+
+/**
+ * Send a structured template email via the official Resend REST API.
+ */
+export async function sendResendEmail({
+  to,
+  template,
+  data = {},
+  replyTo,
+  env,
+  testMode = false,
+  skipLogging = false,
+} = {}) {
+  const cleanTo = validateEmailAddress(to);
+  if (!cleanTo) {
+    return {
+      success: false,
+      provider: "resend",
+      template: template || null,
+      recipient: to || null,
+      error: "Invalid recipient email address",
+      statusCode: 400,
+    };
+  }
+
+  if (!ALLOWED_TEMPLATES.includes(template)) {
+    return {
+      success: false,
+      provider: "resend",
+      template: template || null,
+      recipient: cleanTo,
+      error: "Unsupported or disallowed email template",
+      statusCode: 400,
+    };
+  }
+
+  const apiKey = getResendApiKey(env);
+  if (!apiKey) {
+    if (!skipLogging) {
+      await logEmailDelivery(
+        {
+          recipient: cleanTo,
+          template,
+          status: "failed",
+          errorMessage: "RESEND_API_KEY is not configured",
+        },
+        env,
+      );
+    }
+    return {
+      success: false,
+      provider: "resend",
+      template,
+      recipient: cleanTo,
+      error: "RESEND_API_KEY is not configured",
+      statusCode: 500,
+    };
+  }
+
+  let rendered;
+  try {
+    rendered = renderEmailTemplate(template, data);
+  } catch (err) {
+    return {
+      success: false,
+      provider: "resend",
+      template,
+      recipient: cleanTo,
+      error: err.message,
+      statusCode: 400,
+    };
+  }
+
+  const from = getResendFromAddress(env, { testMode });
+  const payload = {
+    from,
+    to: [cleanTo],
+    subject: rendered.subject,
+    html: rendered.html,
+    text: rendered.text,
+  };
+  const cleanReplyTo = validateEmailAddress(
+    replyTo || env?.RESEND_REPLY_TO || globalThis.process?.env?.RESEND_REPLY_TO,
+  );
+  if (cleanReplyTo) {
+    payload.reply_to = cleanReplyTo;
+  }
+
+  try {
+    const res = await fetch(RESEND_API_URL, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const errorMsg =
+        json?.message || json?.error || `Resend API error (HTTP ${res.status})`;
+      if (!skipLogging) {
+        await logEmailDelivery(
+          {
+            recipient: cleanTo,
+            template,
+            status: "failed",
+            errorMessage: errorMsg,
+          },
+          env,
+        );
+      }
+      return {
+        success: false,
+        provider: "resend",
+        template,
+        recipient: cleanTo,
+        error: errorMsg,
+        statusCode: res.status,
+      };
+    }
+
+    const messageId = json?.id || null;
+    if (!skipLogging) {
+      await logEmailDelivery(
+        {
+          recipient: cleanTo,
+          template,
+          status: "sent",
+          providerMessageId: messageId,
+        },
+        env,
+      );
+    }
+    return {
+      success: true,
+      provider: "resend",
+      template,
+      recipient: cleanTo,
+      messageId,
+      from,
+      statusCode: 200,
+    };
+  } catch (err) {
+    const errorMsg = err?.message || "Network error calling Resend API";
+    if (!skipLogging) {
+      await logEmailDelivery(
+        {
+          recipient: cleanTo,
+          template,
+          status: "failed",
+          errorMessage: errorMsg,
+        },
+        env,
+      );
+    }
+    return {
+      success: false,
+      provider: "resend",
+      template,
+      recipient: cleanTo,
+      error: errorMsg,
+      statusCode: 502,
+    };
+  }
+}

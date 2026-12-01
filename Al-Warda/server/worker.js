@@ -15,6 +15,7 @@ import {
   enrichPerfumeWithAI,
 } from "./wardaAssistantService.js";
 import { sendGuestInquiryEmail } from "./emailService.js";
+import { handleEmailSendRoute, handleEmailTestRoute } from "./emailRoutes.js";
 import {
   getProductImageQueueStatus,
   deleteFailedProductItems,
@@ -834,6 +835,14 @@ export default {
         } catch (err) {
           return jsonResponse({ allowed: false, message: err.message }, 500);
         }
+      }
+
+      if (method === "POST" && pathname === "/api/email/send") {
+        return handleEmailSendRoute(request, env, jsonResponse);
+      }
+
+      if (method === "POST" && pathname === "/api/email/test") {
+        return handleEmailTestRoute(request, env, jsonResponse);
       }
 
       if (method === "POST" && pathname === "/api/send-inquiry-email") {
