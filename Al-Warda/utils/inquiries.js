@@ -527,8 +527,25 @@ export async function sendInquiryMessage({
     if (!targetClientLang) {
       const lastUserMsg = [...currentChat]
         .reverse()
-        .find((m) => m?.sender === "user" && m?.language);
-      targetClientLang = lastUserMsg?.language || null;
+        .find((m) => m?.sender === "user" && (m?.language || m?.text));
+      if (lastUserMsg?.language) {
+        targetClientLang = lastUserMsg.language;
+      } else if (lastUserMsg?.text) {
+        const detectedFromHistory = await translateInquiryViaApi({
+          text: lastUserMsg.text,
+          targetLang: "auto",
+          uiLanguage: "ru",
+        });
+        targetClientLang = detectedFromHistory?.sourceLang || null;
+      }
+    }
+    if (!targetClientLang) {
+      const detectedFromAdmin = await translateInquiryViaApi({
+        text: cleanText,
+        targetLang: "auto",
+        uiLanguage: "ru",
+      });
+      targetClientLang = detectedFromAdmin?.sourceLang || "ru";
     }
     if (targetClientLang) {
       const trRes = await translateInquiryViaApi({
@@ -563,10 +580,15 @@ export async function sendInquiryMessage({
     chat: updatedChat,
   };
 
-  if (sender === "user" && detectedUserLang && detectedUserLang !== info.clientLanguage) {
+  const resolvedLangToPersist =
+    sender === "user" ? detectedUserLang : targetClientLang;
+  if (
+    resolvedLangToPersist &&
+    resolvedLangToPersist !== info.clientLanguage
+  ) {
     updatePayload.interlocutors_info = {
       ...info,
-      clientLanguage: detectedUserLang,
+      clientLanguage: resolvedLangToPersist,
     };
   }
 

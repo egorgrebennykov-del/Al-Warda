@@ -153,7 +153,7 @@ function wrapLuxuryLayout({ title, preheader, bodyHtml, lang = "en" }) {
 </head>
 <body style="margin:0;padding:0;background-color:#080605;color:#f5efe6;font-family:Georgia,'Times New Roman',serif;">
   <span style="display:none!important;opacity:0;color:transparent;height:0;width:0;overflow:hidden;">${escapeHtml(preheader || title)}</span>
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#080605;padding:36px 16px;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:#080605;padding:18px 12px;">
     <tr>
       <td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:600px;background-color:#120e0b;border:1px solid #4a3a22;border-radius:14px;overflow:hidden;box-shadow:0 18px 48px rgba(0,0,0,0.65);">
@@ -161,16 +161,24 @@ function wrapLuxuryLayout({ title, preheader, bodyHtml, lang = "en" }) {
             <td style="height:3px;background:linear-gradient(90deg,#7a5c1d 0%,#d4af37 35%,#f5dc8c 50%,#d4af37 65%,#7a5c1d 100%);font-size:0;line-height:0;">&nbsp;</td>
           </tr>
           <tr>
-            <td align="center" style="padding:28px 24px 22px;background:linear-gradient(180deg,#1c150f 0%,#120e0b 100%);border-bottom:1px solid #2e2416;">
+            <td align="center" style="padding:14px 24px 12px;background:linear-gradient(180deg,#1c150f 0%,#120e0b 100%);border-bottom:1px solid #2e2416;">
               <a href="${SITE_BASE_URL}" style="text-decoration:none;display:inline-block;">
-                <img src="${EMAIL_LOGO_URL}" alt="Al-Warda Parfumes" width="148" style="display:block;margin:0 auto 12px;max-width:148px;height:auto;border:0;" />
+                <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 auto;">
+                  <tr>
+                    <td style="vertical-align:middle;padding-right:12px;">
+                      <img src="${EMAIL_LOGO_URL}" alt="AL-WARDA" width="46" style="display:block;width:46px;max-width:46px;height:auto;border:0;" />
+                    </td>
+                    <td style="vertical-align:middle;text-align:left;">
+                      <div style="font-size:18px;font-weight:700;letter-spacing:0.16em;color:#d4af37;text-transform:uppercase;line-height:1.15;">AL-WARDA</div>
+                      <div style="margin-top:3px;font-size:9px;letter-spacing:0.24em;color:#b5a68e;text-transform:uppercase;font-family:Arial,sans-serif;">PARFUMES · ARABIAN LUXURY</div>
+                    </td>
+                  </tr>
+                </table>
               </a>
-              <div style="font-size:22px;font-weight:700;letter-spacing:0.18em;color:#d4af37;text-transform:uppercase;">AL-WARDA</div>
-              <div style="margin-top:5px;font-size:10px;letter-spacing:0.28em;color:#b5a68e;text-transform:uppercase;font-family:Arial,sans-serif;">PARFUMES · ARABIAN LUXURY</div>
             </td>
           </tr>
           <tr>
-            <td style="padding:30px 30px 26px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.68;color:#e9dfd2;">
+            <td style="padding:22px 26px 20px;font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.65;color:#e9dfd2;">
               ${bodyHtml}
             </td>
           </tr>
