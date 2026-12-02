@@ -74,7 +74,11 @@ export default function Home() {
           mod?.getPerfumes ? mod.getPerfumes() : Promise.resolve([]),
         ]);
         if (!cancelled && Array.isArray(items) && items.length > 0) {
-          setBestSellers(items.slice(0, 5));
+          const isThreeCol =
+            typeof window !== "undefined" &&
+            window.innerWidth > 768 &&
+            window.innerWidth <= 1100;
+          setBestSellers(items.slice(0, isThreeCol ? 3 : 5));
         }
         if (!cancelled && Array.isArray(allItems) && allItems.length > 0 && mod?.isPerfumeSet) {
           const filteredSets = allItems.filter(
@@ -93,16 +97,28 @@ export default function Home() {
       }
     };
 
-    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
-      idleId = window.requestIdleCallback(() => {
-        fetchBestSellers();
-      }, { timeout: 2500 });
-    } else {
-      timeoutId = setTimeout(fetchBestSellers, 800);
+    const startIdleFetch = () => {
+      if (cancelled) return;
+      if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+        idleId = window.requestIdleCallback(() => {
+          fetchBestSellers();
+        }, { timeout: 4500 });
+      } else {
+        timeoutId = setTimeout(fetchBestSellers, 3200);
+      }
+    };
+
+    if (typeof document !== "undefined" && document.readyState === "complete") {
+      startIdleFetch();
+    } else if (typeof window !== "undefined") {
+      window.addEventListener("load", startIdleFetch, { once: true });
     }
 
   return () => {
       cancelled = true;
+      if (typeof window !== "undefined") {
+        window.removeEventListener("load", startIdleFetch);
+      }
       if (idleId !== null && typeof window !== "undefined" && typeof window.cancelIdleCallback === "function") {
         window.cancelIdleCallback(idleId);
       }
@@ -186,18 +202,32 @@ export default function Home() {
     navigate(`/featured?category=${encodeURIComponent(categoryId)}`);
   };
 
+  const tiltRafRef = useRef(0);
+
   const handleCardMouseMove = (e) => {
     if (typeof window !== "undefined" && (window.innerWidth <= 768 || window.matchMedia("(hover: none)").matches)) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - rect.left - rect.width / 2;
-    const y = e.clientY - rect.top - rect.height / 2;
-    const rotateX = -(y / (rect.height / 2)) * 6.5;
-    const rotateY = (x / (rect.width / 2)) * 6.5;
-    e.currentTarget.style.setProperty("--tilt-x", `${rotateX.toFixed(2)}deg`);
-    e.currentTarget.style.setProperty("--tilt-y", `${rotateY.toFixed(2)}deg`);
+    const target = e.currentTarget;
+    const clientX = e.clientX;
+    const clientY = e.clientY;
+    if (tiltRafRef.current) cancelAnimationFrame(tiltRafRef.current);
+    tiltRafRef.current = requestAnimationFrame(() => {
+      tiltRafRef.current = 0;
+      if (!target || !target.isConnected) return;
+      const rect = target.getBoundingClientRect();
+      const x = clientX - rect.left - rect.width / 2;
+      const y = clientY - rect.top - rect.height / 2;
+      const rotateX = -(y / (rect.height / 2)) * 6.5;
+      const rotateY = (x / (rect.width / 2)) * 6.5;
+      target.style.setProperty("--tilt-x", `${rotateX.toFixed(2)}deg`);
+      target.style.setProperty("--tilt-y", `${rotateY.toFixed(2)}deg`);
+    });
   };
 
   const handleCardMouseLeave = (e) => {
+    if (tiltRafRef.current) {
+      cancelAnimationFrame(tiltRafRef.current);
+      tiltRafRef.current = 0;
+    }
     e.currentTarget.style.setProperty("--tilt-x", "0deg");
     e.currentTarget.style.setProperty("--tilt-y", "0deg");
   };
@@ -298,8 +328,17 @@ export default function Home() {
             <picture>
               <source
                 media="(max-width: 768px)"
+                srcSet="/assets/img/perfumes/al-warda-hero-mobile-20261129.webp"
+                type="image/webp"
+              />
+              <source
+                media="(max-width: 768px)"
                 srcSet="/assets/img/perfumes/al-warda-hero-mobile-20261129.jpg"
                 type="image/jpeg"
+              />
+              <source
+                srcSet="/assets/img/perfumes/al-warda-hero-20261129.webp"
+                type="image/webp"
               />
               <img
                 src="/assets/img/perfumes/al-warda-hero-20261129.jpg"
@@ -349,31 +388,33 @@ export default function Home() {
             {categories.map((cat) => {
               const catName = getLocalizedCategory(cat, language);
   return (
-                <article
+                <button
+                  type="button"
                   key={cat.id}
                   className="warda-cat-slide"
                   onClick={() => handleCategoryClick(cat.id)}
                   onMouseMove={handleCardMouseMove}
                   onMouseLeave={handleCardMouseLeave}
-                  role="button"
-                  tabIndex={0}
-                  onKeyDown={(e) => e.key === "Enter" && handleCategoryClick(cat.id)}
+                  aria-label={catName}
                 >
                   <div className="warda-cat-slide__media">
                     <CategoryCinematicMotion categoryId={cat.id || cat.slug} layer="back" />
                     <img
                       src={cat.image}
-                      alt={catName}
+                      alt=""
                       className="warda-cat-slide__img"
-                      loading="lazy" decoding="async"
+                      width="340"
+                      height="284"
+                      loading="lazy"
+                      decoding="async"
                     />
                     <CategoryCinematicMotion categoryId={cat.id || cat.slug} layer="front" />
                   </div>
                   <div className="warda-cat-slide__info">
                     <span className="warda-cat-slide__title">{catName}</span>
-                    <span className="warda-cat-slide__arrow">→</span>
+                    <span className="warda-cat-slide__arrow" aria-hidden="true">→</span>
                   </div>
-                </article>
+                </button>
               );
             })}
           </div>

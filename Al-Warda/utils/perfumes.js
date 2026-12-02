@@ -3203,16 +3203,16 @@ export async function getPerfumeSets(options = {}) {
 
 export const INITIAL_BEST_SELLERS = [
   {
-    id: "4991",
-    slug: "stock-4991",
-    name: "Afnan Mirsaal Of Trust Eau De Parfum 90ml",
-    brand: "Afnan",
-    price: 34.5,
-    volume: "90 мл",
+    id: "3846",
+    slug: "dropship-6290362346548",
+    name: "Lattafa Asad Elixir Eau De Parfum",
+    brand: "Lattafa",
+    price: 17.7,
+    volume: "100 мл",
     image:
-      "/assets/img/generated-products/fe9c83a22cea23855fda914b174b89ef616d2403dc69304a09532bbaa9613ded.png",
+      "/assets/img/generated-products/7e026f00054c26774c820dd15e2cce62b5297f1784d8b7095819d651c87d1848.png",
     fullCardImage:
-      "/assets/img/generated-products/fe9c83a22cea23855fda914b174b89ef616d2403dc69304a09532bbaa9613ded.png",
+      "/assets/img/generated-products/7e026f00054c26774c820dd15e2cce62b5297f1784d8b7095819d651c87d1848.png",
     rating: 4.9,
     reviewsCount: 38,
     isBestSeller: true,
@@ -3221,21 +3221,21 @@ export const INITIAL_BEST_SELLERS = [
       imageGeneration: {
         status: "completed",
         imageUrl:
-          "/assets/img/generated-products/fe9c83a22cea23855fda914b174b89ef616d2403dc69304a09532bbaa9613ded.png",
+          "/assets/img/generated-products/7e026f00054c26774c820dd15e2cce62b5297f1784d8b7095819d651c87d1848.png",
       },
     },
   },
   {
-    id: "4998",
-    slug: "stock-4998",
-    name: "Afnan Rare Tiffany Eau De Parfum 100ml Spray",
-    brand: "Afnan",
-    price: 32.0,
-    volume: "100 мл",
+    id: "5371",
+    slug: "dropship-4346c96bd16a",
+    name: "Al Haramain Amber Oud Collection X 4",
+    brand: "Al Haramain",
+    price: 32.1,
+    volume: "4×15 мл",
     image:
-      "/assets/img/generated-products/0bdee47030766f0cf79ea8daf46ee8db0c8651168e61b8a62703a2dbbab56324.png",
+      "/assets/img/generated-products/3765231cfcbdcbe1facc94159b338ce36b42c6b0e58df0a823f45b72fb0574b1.png",
     fullCardImage:
-      "/assets/img/generated-products/0bdee47030766f0cf79ea8daf46ee8db0c8651168e61b8a62703a2dbbab56324.png",
+      "/assets/img/generated-products/3765231cfcbdcbe1facc94159b338ce36b42c6b0e58df0a823f45b72fb0574b1.png",
     rating: 4.9,
     reviewsCount: 42,
     isBestSeller: true,
@@ -3244,21 +3244,21 @@ export const INITIAL_BEST_SELLERS = [
       imageGeneration: {
         status: "completed",
         imageUrl:
-          "/assets/img/generated-products/0bdee47030766f0cf79ea8daf46ee8db0c8651168e61b8a62703a2dbbab56324.png",
+          "/assets/img/generated-products/3765231cfcbdcbe1facc94159b338ce36b42c6b0e58df0a823f45b72fb0574b1.png",
       },
     },
   },
   {
-    id: "5005",
-    slug: "stock-5005",
-    name: "Afnan Supremacy Not Only Intense Eau De Parfum 100ml For Men",
-    brand: "Afnan",
-    price: 36.9,
+    id: "3841",
+    slug: "dropship-6291108737194",
+    name: "Lattafa Khamrah EDP",
+    brand: "Lattafa",
+    price: 22.6,
     volume: "100 мл",
     image:
-      "/assets/img/generated-products/d7d505ab1c19170d00a33322cf477015e6f9a4f61d01b36706becef35a7049f9.png",
+      "/assets/img/generated-products/5c56c53b7b3cf3a2a41e9752a4d5ae82e1cd82541f335dd997f34cf934bc8bae.png",
     fullCardImage:
-      "/assets/img/generated-products/d7d505ab1c19170d00a33322cf477015e6f9a4f61d01b36706becef35a7049f9.png",
+      "/assets/img/generated-products/5c56c53b7b3cf3a2a41e9752a4d5ae82e1cd82541f335dd997f34cf934bc8bae.png",
     rating: 4.9,
     reviewsCount: 36,
     isBestSeller: true,
@@ -3267,7 +3267,7 @@ export const INITIAL_BEST_SELLERS = [
       imageGeneration: {
         status: "completed",
         imageUrl:
-          "/assets/img/generated-products/d7d505ab1c19170d00a33322cf477015e6f9a4f61d01b36706becef35a7049f9.png",
+          "/assets/img/generated-products/5c56c53b7b3cf3a2a41e9752a4d5ae82e1cd82541f335dd997f34cf934bc8bae.png",
       },
     },
   },

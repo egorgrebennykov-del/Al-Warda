@@ -16,8 +16,14 @@ export default function Footer() {
           <Link to="/" className="footer__brand" aria-label="Al-Warda Parfumes home">
             <img
               src="/assets/img/al-warda-header-logo.webp"
+              srcSet="/assets/img/al-warda-header-logo-mobile.webp 150w, /assets/img/al-warda-header-logo.webp 300w"
+              sizes="110px"
               alt="Al-Warda Parfumes"
               className="footer__logo-image"
+              width="110"
+              height="148"
+              loading="lazy"
+              decoding="async"
             />
           </Link>
           <p className="warda-footer__desc">

@@ -170,6 +170,7 @@
   position: relative;
   width: 100%;
   max-width: none;
+  aspect-ratio: 1024 / 429;
   height: auto;
   min-height: 0;
   border-radius: 0;
@@ -266,6 +267,10 @@
   border: none !important;
   outline: none;
   padding: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  appearance: none;
   overflow: visible;
   position: relative;
   perspective: 900px;
@@ -274,6 +279,12 @@
     transform 0.55s cubic-bezier(0.16, 1, 0.3, 1),
     opacity 0.45s ease,
     filter 0.45s ease;
+}
+
+.warda-cat-slide:focus-visible {
+  outline: 2px solid #d4af37;
+  outline-offset: 4px;
+  border-radius: 6px;
 }
 
 @media (max-width: 991px) {
@@ -607,6 +618,9 @@
 }
 
 @media screen and (max-width: 768px) {
+  .warda-hero__img-frame {
+    aspect-ratio: 472 / 1024;
+  }
   .warda-hero {
     padding: 0;
     margin: 0 0 -0.75rem 0;

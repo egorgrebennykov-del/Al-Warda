@@ -1035,11 +1035,18 @@ html, body {
   padding: 6px;
   font-size: 1.25rem;
   color: var(--title-color);
+  border: none;
+  cursor: pointer;
   z-index: var(--z-tooltip);
   transition:
     bottom 0.4s,
     transform 0.4s,
     background-color 0.4s;
+}
+
+.scrollup:focus-visible {
+  outline: 2px solid #d4af37;
+  outline-offset: 3px;
 }
 
 .scrollup:hover {

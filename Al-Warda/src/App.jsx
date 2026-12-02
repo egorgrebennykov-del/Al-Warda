@@ -16,8 +16,8 @@ import { useAuth } from "./context/AuthContext";
 import { getCookie, setCookie } from "../utils/cookies";
 import { fetchActiveAnnouncements } from "../utils/announcements";
 
-// Warm perfumes catalog and Featured route chunk right after first paint so
-// initial mount is instantaneous and navigating to Catalog has zero wait.
+// Warm perfumes catalog and Featured route chunk during browser idle time
+// after initial load/LCP so main thread TBT stays low on first paint.
 if (typeof window !== "undefined") {
   const warmCatalog = async () => {
     try {
@@ -27,17 +27,20 @@ if (typeof window !== "undefined") {
     } catch {}
   };
   const scheduleWarm = () => {
-    if ("requestAnimationFrame" in window) {
-      window.requestAnimationFrame(() => setTimeout(warmCatalog, 80));
+    const runIdle = () => {
+      if ("requestIdleCallback" in window) {
+        window.requestIdleCallback(() => warmCatalog(), { timeout: 4500 });
+      } else {
+        setTimeout(warmCatalog, 3000);
+      }
+    };
+    if (document.readyState === "complete") {
+      runIdle();
     } else {
-      setTimeout(warmCatalog, 80);
+      window.addEventListener("load", runIdle, { once: true });
     }
   };
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", scheduleWarm, { once: true });
-  } else {
-    scheduleWarm();
-  }
+  scheduleWarm();
 }
 
 const loadFeatured = () => import("./components/featured/Featured");
@@ -85,10 +88,10 @@ function DeferredWardaAssistant() {
   useEffect(() => {
     let timer = null;
     if ("requestIdleCallback" in window) {
-      const id = window.requestIdleCallback(() => setReady(true), { timeout: 900 });
+      const id = window.requestIdleCallback(() => setReady(true), { timeout: 2200 });
       return () => window.cancelIdleCallback(id);
     } else {
-      timer = setTimeout(() => setReady(true), 450);
+      timer = setTimeout(() => setReady(true), 1200);
       return () => clearTimeout(timer);
     }
   }, []);
@@ -189,6 +192,87 @@ function App() {
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
+
+  useEffect(() => {
+    const pathname = location.pathname || "/";
+    const ROUTE_SEO = {
+      "/": {
+        title: "Al-Warda Parfumes | Timeless Arabian Fragrances",
+        description:
+          "Discover your signature scent with Al-Warda Parfumes. Timeless Arabian fragrances, rare oud, precious amber, and Taif roses.",
+      },
+      "/featured": {
+        title: "Catalog — Arabian & Niche Perfumes | Al-Warda Parfumes",
+        description:
+          "Explore our curated catalog of authentic Arabian and niche perfumes at Al-Warda Parfumes.",
+      },
+      "/shop": {
+        title: "Catalog — Arabian & Niche Perfumes | Al-Warda Parfumes",
+        description:
+          "Explore our curated catalog of authentic Arabian and niche perfumes at Al-Warda Parfumes.",
+      },
+      "/sets": {
+        title: "Discovery & Gift Sets | Al-Warda Parfumes",
+        description:
+          "Official Arabian fragrance discovery sets and luxury gift sets at Al-Warda Parfumes.",
+      },
+      "/discount": {
+        title: "Special Offers & Deals | Al-Warda Parfumes",
+        description:
+          "Special offers on authentic Arabian and niche fragrances at Al-Warda Parfumes.",
+      },
+      "/new": {
+        title: "New Arrivals | Al-Warda Parfumes",
+        description:
+          "Latest Arabian and niche fragrance arrivals at Al-Warda Parfumes.",
+      },
+      "/about": {
+        title: "About Us | Al-Warda Parfumes",
+        description:
+          "Learn about Al-Warda Parfumes — our passion for authentic Arabian perfumery.",
+      },
+      "/contacts": {
+        title: "Contacts | Al-Warda Parfumes",
+        description:
+          "Contact Al-Warda Parfumes concierge and customer support.",
+      },
+      "/reviews": {
+        title: "Customer Reviews | Al-Warda Parfumes",
+        description:
+          "Verified customer reviews of Al-Warda Parfumes fragrances and service.",
+      },
+    };
+
+    const isNoIndex = /^\/(?:login|signup|join|profile|orders|cart|checkout|privileged|admin|verify-email|404)(?:\/|$)/i.test(
+      pathname,
+    );
+    const meta = ROUTE_SEO[pathname];
+    if (meta) {
+      document.title = meta.title;
+      const descEl = document.querySelector('meta[name="description"]');
+      if (descEl) descEl.setAttribute("content", meta.description);
+    }
+
+    const canonicalUrl = `https://al-warda.egor-grebennykov.workers.dev${pathname === "/shop" ? "/featured" : pathname}`;
+    let canonicalEl = document.querySelector('link[rel="canonical"]');
+    if (!canonicalEl) {
+      canonicalEl = document.createElement("link");
+      canonicalEl.setAttribute("rel", "canonical");
+      document.head.appendChild(canonicalEl);
+    }
+    canonicalEl.setAttribute("href", canonicalUrl);
+
+    let robotsEl = document.querySelector('meta[name="robots"]');
+    if (!robotsEl) {
+      robotsEl = document.createElement("meta");
+      robotsEl.setAttribute("name", "robots");
+      document.head.appendChild(robotsEl);
+    }
+    robotsEl.setAttribute(
+      "content",
+      isNoIndex ? "noindex, nofollow" : "index, follow",
+    );
+  }, [location.pathname]);
 
   useEffect(() => {
     let cancelled = false;
@@ -454,9 +538,15 @@ function App() {
       <main className="main"></main>
       <DeferredWardaAssistant />
       <Footer />
-      <a href="#" className="scrollup" id="scroll-up">
-        <i className="ri-arrow-up-line" />
-      </a>
+      <button
+        type="button"
+        className="scrollup"
+        id="scroll-up"
+        aria-label="Scroll to top"
+        onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+      >
+        <i className="ri-arrow-up-line" aria-hidden="true" />
+      </button>
     </>
   );
 }

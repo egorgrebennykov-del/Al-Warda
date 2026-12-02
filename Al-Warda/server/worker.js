@@ -7,6 +7,264 @@ import {
 } from "../utils/blazoDelivery.js";
 import { isGeneratedProductImage } from "../utils/generatedProductImage.js";
 import { pruneExpiredMessages } from "../utils/messageRetention.js";
+
+const SITE_ORIGIN = "https://al-warda.egor-grebennykov.workers.dev";
+
+const ROBOTS_TXT_BODY = `User-agent: *
+Allow: /
+Disallow: /privileged
+Disallow: /admin
+Disallow: /login
+Disallow: /signup
+Disallow: /join
+Disallow: /profile
+Disallow: /orders
+Disallow: /cart
+Disallow: /checkout
+Disallow: /api/
+
+Sitemap: ${SITE_ORIGIN}/sitemap.xml
+`;
+
+const STATIC_SITEMAP_ROUTES = [
+  { path: "/", changefreq: "daily", priority: "1.0" },
+  { path: "/featured", changefreq: "daily", priority: "0.9" },
+  { path: "/sets", changefreq: "weekly", priority: "0.8" },
+  { path: "/new", changefreq: "weekly", priority: "0.8" },
+  { path: "/discount", changefreq: "weekly", priority: "0.8" },
+  { path: "/about", changefreq: "monthly", priority: "0.6" },
+  { path: "/contacts", changefreq: "monthly", priority: "0.6" },
+  { path: "/reviews", changefreq: "weekly", priority: "0.6" },
+];
+
+const STATIC_ASSET_EXT_RE =
+  /\.(?:png|jpe?g|webp|gif|svg|ico|css|js|mjs|map|woff2?|ttf|eot|json|txt|xml|webmanifest)$/i;
+
+const NOINDEX_ROUTE_RE =
+  /^\/(?:login|signup|join|profile|orders|cart|checkout|privileged|admin|verify-email|404)(?:\/|$)/i;
+
+const KNOWN_SPA_ROUTE_RE =
+  /^\/(?:$|featured|shop|sets|try-and-discover|discovery|discount|new|about|testimonial|reviews|contacts|search(?:\/.*)?|perfume(?:\/[^/]+)?|book(?:\/[^/]+)?|cart|checkout|login|signup|join|profile|orders|privileged|admin(?:\/.*)?|verify-email)\/?$/i;
+
+function escapeXml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function escapeHtmlAttr(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+async function buildDynamicSitemapXml(env) {
+  const urls = [...STATIC_SITEMAP_ROUTES];
+  const graphqlUrl = String(env?.NHOST_GRAPHQL_URL || "").trim();
+  const adminSecret = String(env?.NHOST_ADMIN_SECRET || "").trim();
+
+  if (graphqlUrl && adminSecret) {
+    try {
+      const res = await fetch(graphqlUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-hasura-admin-secret": adminSecret,
+        },
+        body: JSON.stringify({
+          query: `query SitemapProducts {
+            stocks(where: { in_stock: { _eq: true } }, order_by: { id: asc }) {
+              id
+              slug
+              info
+            }
+          }`,
+        }),
+      });
+      if (res.ok) {
+        const json = await res.json().catch(() => null);
+        const rows = json?.data?.stocks || [];
+        const seen = new Set();
+        for (const row of rows) {
+          const info = row?.info || {};
+          if (info?.imageGeneration?.status !== "completed") continue;
+          if (info?.googleTrends?.hiddenFromSite === true) continue;
+          const slugOrId = String(row?.slug || row?.id || "").trim();
+          if (!slugOrId || seen.has(slugOrId)) continue;
+          seen.add(slugOrId);
+          urls.push({
+            path: `/perfume/${encodeURIComponent(slugOrId)}`,
+            changefreq: "weekly",
+            priority: "0.7",
+          });
+        }
+      }
+    } catch {
+      // Fall back to static routes only if Nhost is momentarily unreachable
+    }
+  }
+
+  const items = urls
+    .map(
+      (u) => `  <url>
+    <loc>${escapeXml(`${SITE_ORIGIN}${u.path}`)}</loc>
+    <changefreq>${u.changefreq}</changefreq>
+    <priority>${u.priority}</priority>
+  </url>`,
+    )
+    .join("\n");
+
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${items}
+</urlset>
+`;
+}
+
+async function fetchProductForSeo(slugOrId, env) {
+  const graphqlUrl = String(env?.NHOST_GRAPHQL_URL || "").trim();
+  const adminSecret = String(env?.NHOST_ADMIN_SECRET || "").trim();
+  if (!graphqlUrl || !adminSecret || !slugOrId) return null;
+
+  const clean = decodeURIComponent(String(slugOrId)).trim();
+  if (!clean) return null;
+  const numericId = /^\d+$/.test(clean) ? Number(clean) : null;
+
+  try {
+    const res = await fetch(graphqlUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-hasura-admin-secret": adminSecret,
+      },
+      body: JSON.stringify({
+        query: numericId
+          ? `query SeoProduct($slug: String!, $id: Int!) {
+              stocks(where: { _or: [{ slug: { _eq: $slug } }, { id: { _eq: $id } }] }, limit: 1) {
+                id slug name title brand price currency image description in_stock info
+              }
+            }`
+          : `query SeoProductBySlug($slug: String!) {
+              stocks(where: { slug: { _eq: $slug } }, limit: 1) {
+                id slug name title brand price currency image description in_stock info
+              }
+            }`,
+        variables: numericId ? { slug: clean, id: numericId } : { slug: clean },
+      }),
+    });
+    if (!res.ok) return null;
+    const json = await res.json().catch(() => null);
+    return json?.data?.stocks?.[0] || null;
+  } catch {
+    return null;
+  }
+}
+
+function injectProductSeoIntoHtml(html, product, pathname) {
+  const name = product.title || product.name || "Arabian Fragrance";
+  const brand = product.brand || "Al-Warda";
+  const title = `${name} — ${brand} | Al-Warda Parfumes`;
+  const desc =
+    (product.description || "").trim().slice(0, 155) ||
+    `${name} by ${brand}. Authentic Arabian and niche luxury fragrance at Al-Warda Parfumes.`;
+  const canonicalUrl = `${SITE_ORIGIN}${pathname}`;
+  const imgUrl =
+    product.image && String(product.image).startsWith("/")
+      ? `${SITE_ORIGIN}${product.image}`
+      : `${SITE_ORIGIN}/assets/img/perfumes/al-warda-hero-20261129.webp`;
+  const price = Number(product.price || 0).toFixed(2);
+  const currency = product.currency || "EUR";
+
+  const productSchema = JSON.stringify({
+    "@context": "https://schema.org",
+    "@type": "Product",
+    name,
+    brand: { "@type": "Brand", name: brand },
+    description: desc,
+    image: imgUrl,
+    url: canonicalUrl,
+    offers: {
+      "@type": "Offer",
+      priceCurrency: currency,
+      price,
+      availability:
+        product.in_stock === false
+          ? "https://schema.org/OutOfStock"
+          : "https://schema.org/InStock",
+      url: canonicalUrl,
+    },
+  });
+
+  const seoHeadAdditions = `
+    <meta property="og:type" content="product" />
+    <script type="application/ld+json">${productSchema}</script>`;
+
+  let out = html
+    .replace(/<title>[^<]*<\/title>/i, `<title>${escapeHtmlAttr(title)}</title>`)
+    .replace(
+      /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
+      `<meta name="description" content="${escapeHtmlAttr(desc)}" />`,
+    )
+    .replace(
+      /<link\s+rel="canonical"\s+href="[^"]*"\s*\/?>/i,
+      `<link rel="canonical" href="${escapeHtmlAttr(canonicalUrl)}" />`,
+    )
+    .replace(
+      /<meta\s+property="og:title"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:title" content="${escapeHtmlAttr(title)}" />`,
+    )
+    .replace(
+      /<meta\s+property="og:description"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:description" content="${escapeHtmlAttr(desc)}" />`,
+    )
+    .replace(
+      /<meta\s+property="og:url"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:url" content="${escapeHtmlAttr(canonicalUrl)}" />`,
+    )
+    .replace(
+      /<meta\s+property="og:image"\s+content="[^"]*"\s*\/?>/i,
+      `<meta property="og:image" content="${escapeHtmlAttr(imgUrl)}" />`,
+    )
+    .replace(/<\/head>/i, `${seoHeadAdditions}\n  </head>`);
+
+  // Inject semantic product summary inside <div id="root"> so crawlers see real content before JS hydration
+  const ssrSnippet = `<article class="seo-ssr-product" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;"><h1>${escapeHtmlAttr(name)}</h1><p>${escapeHtmlAttr(brand)} — ${escapeHtmlAttr(price)} ${escapeHtmlAttr(currency)}</p><p>${escapeHtmlAttr(desc)}</p></article>`;
+  out = out.replace(/<div id="root"[^>]*>/i, (m) => `${m}${ssrSnippet}`);
+  return out;
+}
+
+const REPORT_ONLY_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
+  "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:",
+  "img-src 'self' data: blob: https://raw.githubusercontent.com https://*.supabase.co https://cdn.aromadeal.de https://aromadeal.de https://*.qogita.com",
+  "connect-src 'self' https://*.nhost.run https://*.supabase.co https://api.resend.com https://generativelanguage.googleapis.com https://translate.googleapis.com https://raw.githubusercontent.com",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "frame-ancestors 'none'",
+].join("; ");
+
+function applySecurityHeaders(headers, { includeCsp = false } = {}) {
+  headers.set("Strict-Transport-Security", "max-age=300");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Cross-Origin-Opener-Policy", "same-origin");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  if (includeCsp) {
+    headers.set(
+      "Content-Security-Policy",
+      "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
+    );
+    headers.set("Content-Security-Policy-Report-Only", REPORT_ONLY_CSP);
+  }
+}
 import cachedArabianPerfumes from "./data/cachedArabianPerfumes.json" with { type: "json" };
 import {
   processWardaChat,
@@ -910,22 +1168,91 @@ export default {
         if (generatedRes) return generatedRes;
       }
 
-      // Static assets & SPA fallback
+      // SEO: /robots.txt (never SPA fallback)
+      if ((method === "GET" || method === "HEAD") && pathname === "/robots.txt") {
+        const headers = new Headers({
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "public, max-age=3600",
+        });
+        applySecurityHeaders(headers);
+        return new Response(method === "HEAD" ? null : ROBOTS_TXT_BODY, {
+          status: 200,
+          headers,
+        });
+      }
+
+      // SEO: Dynamic /sitemap.xml with all canonical public routes + in-stock products
+      if ((method === "GET" || method === "HEAD") && pathname === "/sitemap.xml") {
+        const xml = await buildDynamicSitemapXml(env);
+        const headers = new Headers({
+          "Content-Type": "application/xml; charset=utf-8",
+          "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400",
+        });
+        applySecurityHeaders(headers);
+        return new Response(method === "HEAD" ? null : xml, {
+          status: 200,
+          headers,
+        });
+      }
+
+      // Static assets & SPA fallback with proper 404 status codes
       if (env?.ASSETS) {
         const response = await env.ASSETS.fetch(request);
+        const rawContentType = response?.headers?.get("Content-Type") || "";
+        const isHtml = rawContentType.includes("text/html");
+
+        // Missing static file (image, css, js, etc.) must return 404, never HTML SPA fallback
+        if (STATIC_ASSET_EXT_RE.test(pathname) && (isHtml || !response?.ok)) {
+          const headers = new Headers({
+            "Content-Type": "text/plain; charset=utf-8",
+            "Cache-Control": "no-store",
+          });
+          applySecurityHeaders(headers);
+          return new Response("Not found", { status: 404, headers });
+        }
+
         if (response && response.ok) {
           const headers = new Headers(response.headers);
           if (pathname.startsWith("/assets/")) {
             headers.set("Cache-Control", "public, max-age=31536000, immutable");
+          } else if (isHtml) {
+            headers.set("Cache-Control", "public, max-age=300, stale-while-revalidate=86400");
           } else {
             headers.set(
               "Cache-Control",
               "public, max-age=604800, stale-while-revalidate=86400",
             );
           }
-          return new Response(response.body, {
-            status: response.status,
-            statusText: response.statusText,
+          applySecurityHeaders(headers, { includeCsp: isHtml });
+
+          if (!isHtml) {
+            return new Response(response.body, {
+              status: response.status,
+              statusText: response.statusText,
+              headers,
+            });
+          }
+
+          // HTML SPA response: determine real HTTP status (200 vs 404), noindex, and product SSR meta
+          const productMatch = /^\/(?:perfume|book)\/([^/]+)\/?$/i.exec(pathname);
+          let finalStatus = KNOWN_SPA_ROUTE_RE.test(pathname) ? 200 : 404;
+          let htmlBody = await response.text();
+
+          if (productMatch) {
+            const product = await fetchProductForSeo(productMatch[1], env);
+            if (product && product.in_stock !== false && !product.info?.googleTrends?.hiddenFromSite) {
+              htmlBody = injectProductSeoIntoHtml(htmlBody, product, pathname);
+            } else if (product === null && env?.NHOST_GRAPHQL_URL && env?.NHOST_ADMIN_SECRET) {
+              finalStatus = 404;
+            }
+          }
+
+          if (finalStatus === 404 || NOINDEX_ROUTE_RE.test(pathname)) {
+            headers.set("X-Robots-Tag", "noindex, nofollow");
+          }
+
+          return new Response(method === "HEAD" ? null : htmlBody, {
+            status: finalStatus,
             headers,
           });
         }

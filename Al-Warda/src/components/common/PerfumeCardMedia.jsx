@@ -115,7 +115,12 @@ export default function PerfumeCardMedia({
   }, [activeSrc, loaded, measureFlacon]);
 
   const handleLoad = (e) => {
-    measureFlacon(e.currentTarget);
+    const imgEl = e.currentTarget;
+    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(() => measureFlacon(imgEl));
+    } else {
+      measureFlacon(imgEl);
+    }
   };
 
   const handleError = (e) => {
@@ -154,6 +159,8 @@ export default function PerfumeCardMedia({
           src="/assets/img/stage/bottom_glow_stage.webp"
           alt=""
           className="warda-perfume-card__bottom-glow-img"
+          width="288"
+          height="288"
           loading={effectiveLoading}
           decoding="async"
         />
@@ -170,6 +177,8 @@ export default function PerfumeCardMedia({
             alt={alt}
             crossOrigin={overrideSrc ? "anonymous" : undefined}
             className="warda-perfume-card__img"
+            width="288"
+            height="288"
             loading={effectiveLoading}
             decoding="async"
             onLoad={handleLoad}
@@ -185,6 +194,8 @@ export default function PerfumeCardMedia({
             src={activeSrc}
             alt=""
             className="warda-perfume-card__reflection-img"
+            width="288"
+            height="288"
             loading={effectiveLoading}
             decoding="async"
           />

@@ -1,0 +1,14 @@
+User-agent: *
+Allow: /
+Disallow: /privileged
+Disallow: /admin
+Disallow: /login
+Disallow: /signup
+Disallow: /join
+Disallow: /profile
+Disallow: /orders
+Disallow: /cart
+Disallow: /checkout
+Disallow: /api/
+
+Sitemap: https://al-warda.egor-grebennykov.workers.dev/sitemap.xml
