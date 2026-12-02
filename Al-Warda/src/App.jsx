@@ -11,15 +11,20 @@ import Footer from "./components/footer/Footer";
 import Header from "./components/header/Header";
 import Home from "./components/home/Home";
 import SmallAnnouncements from "./components/announcements/SmallAnnouncements";
+import CriticalIcon from "./components/common/CriticalIcon";
+import { ensureRemixIcons } from "./utils/loadRemixIcons";
 import { isLoggedIn } from "../utils/auth";
 import { useAuth } from "./context/AuthContext";
 import { getCookie, setCookie } from "../utils/cookies";
 import { fetchActiveAnnouncements } from "../utils/announcements";
 
-// Warm perfumes catalog and Featured route chunk during browser idle time
-// after initial load/LCP so main thread TBT stays low on first paint.
+// Warm perfumes catalog and Featured route chunk only after first user interaction
+// (or long idle fallback) so initial load TBT and main-thread work stay minimal.
 if (typeof window !== "undefined") {
+  let warmed = false;
   const warmCatalog = async () => {
+    if (warmed) return;
+    warmed = true;
     try {
       loadFeatured().catch(() => {});
       const mod = await import("../utils/perfumes");
@@ -27,20 +32,28 @@ if (typeof window !== "undefined") {
     } catch {}
   };
   const scheduleWarm = () => {
-    const runIdle = () => {
+    const triggerOnInteraction = () => {
+      window.removeEventListener("pointerdown", triggerOnInteraction);
+      window.removeEventListener("keydown", triggerOnInteraction);
+      window.removeEventListener("scroll", triggerOnInteraction);
       if ("requestIdleCallback" in window) {
-        window.requestIdleCallback(() => warmCatalog(), { timeout: 4500 });
+        window.requestIdleCallback(() => warmCatalog(), { timeout: 2500 });
       } else {
-        setTimeout(warmCatalog, 3000);
+        setTimeout(warmCatalog, 400);
       }
     };
-    if (document.readyState === "complete") {
-      runIdle();
-    } else {
-      window.addEventListener("load", runIdle, { once: true });
-    }
+    window.addEventListener("pointerdown", triggerOnInteraction, { once: true, passive: true });
+    window.addEventListener("keydown", triggerOnInteraction, { once: true, passive: true });
+    window.addEventListener("scroll", triggerOnInteraction, { once: true, passive: true });
+    setTimeout(() => {
+      if (!warmed) triggerOnInteraction();
+    }, 9000);
   };
-  scheduleWarm();
+  if (document.readyState === "complete") {
+    scheduleWarm();
+  } else {
+    window.addEventListener("load", scheduleWarm, { once: true });
+  }
 }
 
 const loadFeatured = () => import("./components/featured/Featured");
@@ -86,14 +99,26 @@ const WardaAssistant = lazy(loadWardaAssistant);
 function DeferredWardaAssistant() {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    let timer = null;
-    if ("requestIdleCallback" in window) {
-      const id = window.requestIdleCallback(() => setReady(true), { timeout: 2200 });
-      return () => window.cancelIdleCallback(id);
-    } else {
-      timer = setTimeout(() => setReady(true), 1200);
-      return () => clearTimeout(timer);
-    }
+    let triggered = false;
+    const activate = () => {
+      if (triggered) return;
+      triggered = true;
+      window.removeEventListener("pointerdown", activate);
+      window.removeEventListener("keydown", activate);
+      window.removeEventListener("scroll", activate);
+      ensureRemixIcons();
+      setReady(true);
+    };
+    window.addEventListener("pointerdown", activate, { once: true, passive: true });
+    window.addEventListener("keydown", activate, { once: true, passive: true });
+    window.addEventListener("scroll", activate, { once: true, passive: true });
+    const timer = setTimeout(activate, 7000);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointerdown", activate);
+      window.removeEventListener("keydown", activate);
+      window.removeEventListener("scroll", activate);
+    };
   }, []);
 
   if (!ready) return null;
@@ -298,9 +323,21 @@ function App() {
   }, [location.pathname]);
 
   useEffect(() => {
-    // Defer background prefetching until after initial page render is complete
+    if (location.pathname !== "/") {
+      ensureRemixIcons();
+    }
+  }, [location.pathname]);
+
+  useEffect(() => {
+    // Defer background prefetching until user interaction or extended idle
     // so it never competes with homepage critical resources on first load
+    let prefetched = false;
     const runIdlePrefetch = () => {
+      if (prefetched) return;
+      prefetched = true;
+      window.removeEventListener("pointerdown", onInteract);
+      window.removeEventListener("keydown", onInteract);
+      window.removeEventListener("scroll", onInteract);
       fetch("/api/warmup", { method: "POST" }).catch(() => {});
       loadFeatured();
       loadDiscount();
@@ -308,16 +345,24 @@ function App() {
       loadBookDetails();
       loadSearchResults();
     };
-
-    const timer = setTimeout(() => {
+    const onInteract = () => {
       if (typeof window.requestIdleCallback === "function") {
-        window.requestIdleCallback(runIdlePrefetch, { timeout: 4000 });
+        window.requestIdleCallback(runIdlePrefetch, { timeout: 3000 });
       } else {
-        runIdlePrefetch();
+        setTimeout(runIdlePrefetch, 500);
       }
-    }, 2500);
+    };
+    window.addEventListener("pointerdown", onInteract, { once: true, passive: true });
+    window.addEventListener("keydown", onInteract, { once: true, passive: true });
+    window.addEventListener("scroll", onInteract, { once: true, passive: true });
+    const timer = setTimeout(onInteract, 10000);
 
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("pointerdown", onInteract);
+      window.removeEventListener("keydown", onInteract);
+      window.removeEventListener("scroll", onInteract);
+    };
   }, []);
 
   const prevPathnameRef = useRef(location.pathname);
@@ -553,7 +598,7 @@ function App() {
         aria-label="Scroll to top"
         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
       >
-        <i className="ri-arrow-up-line" aria-hidden="true" />
+        <CriticalIcon name="arrow-up-line" />
       </button>
     </>
   );

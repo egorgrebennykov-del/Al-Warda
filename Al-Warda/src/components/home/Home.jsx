@@ -19,6 +19,7 @@ import { fetchActiveAnnouncements } from "../../../utils/announcements";
 import CategoryCinematicMotion from "./CategoryCinematicMotion";
 import PerfumeCardMedia from "../common/PerfumeCardMedia";
 import QogitaPriceBadge from "../common/QogitaPriceBadge";
+import CriticalIcon from "../common/CriticalIcon";
 import "./Home.css";
 import "../common/ProductCardImages.css";
 
@@ -40,7 +41,27 @@ export default function Home() {
   const [, setMarketPricesTick] = useState(0);
 
   useEffect(() => {
-    loadPublicMarketPrices().then(() => setMarketPricesTick((v) => v + 1));
+    let cancelled = false;
+    let idleId = null;
+    let timerId = null;
+    const run = () => {
+      if (cancelled) return;
+      loadPublicMarketPrices().then(() => {
+        if (!cancelled) setMarketPricesTick((v) => v + 1);
+      });
+    };
+    if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
+      idleId = window.requestIdleCallback(run, { timeout: 3000 });
+    } else {
+      timerId = setTimeout(run, 1500);
+    }
+    return () => {
+      cancelled = true;
+      if (idleId !== null && typeof window !== "undefined" && typeof window.cancelIdleCallback === "function") {
+        window.cancelIdleCallback(idleId);
+      }
+      if (timerId !== null) clearTimeout(timerId);
+    };
   }, []);
 
   useEffect(() => {
@@ -97,27 +118,37 @@ export default function Home() {
       }
     };
 
+    let triggered = false;
     const startIdleFetch = () => {
-      if (cancelled) return;
+      if (cancelled || triggered) return;
+      triggered = true;
+      if (typeof window !== "undefined") {
+        window.removeEventListener("pointerdown", startIdleFetch);
+        window.removeEventListener("keydown", startIdleFetch);
+        window.removeEventListener("scroll", startIdleFetch);
+      }
       if (typeof window !== "undefined" && typeof window.requestIdleCallback === "function") {
         idleId = window.requestIdleCallback(() => {
           fetchBestSellers();
-        }, { timeout: 4500 });
+        }, { timeout: 2500 });
       } else {
-        timeoutId = setTimeout(fetchBestSellers, 3200);
+        timeoutId = setTimeout(fetchBestSellers, 400);
       }
     };
 
-    if (typeof document !== "undefined" && document.readyState === "complete") {
-      startIdleFetch();
-    } else if (typeof window !== "undefined") {
-      window.addEventListener("load", startIdleFetch, { once: true });
+    if (typeof window !== "undefined") {
+      window.addEventListener("pointerdown", startIdleFetch, { once: true, passive: true });
+      window.addEventListener("keydown", startIdleFetch, { once: true, passive: true });
+      window.addEventListener("scroll", startIdleFetch, { once: true, passive: true });
     }
+    timeoutId = setTimeout(startIdleFetch, 8000);
 
   return () => {
       cancelled = true;
       if (typeof window !== "undefined") {
-        window.removeEventListener("load", startIdleFetch);
+        window.removeEventListener("pointerdown", startIdleFetch);
+        window.removeEventListener("keydown", startIdleFetch);
+        window.removeEventListener("scroll", startIdleFetch);
       }
       if (idleId !== null && typeof window !== "undefined" && typeof window.cancelIdleCallback === "function") {
         window.cancelIdleCallback(idleId);
@@ -385,7 +416,7 @@ export default function Home() {
             aria-label="Previous categories"
             disabled={!canScrollLeft}
           >
-            <i className="ri-arrow-left-s-line" />
+            <CriticalIcon name="arrow-left-s-line" />
           </button>
 
           <div className="warda-categories-carousel" ref={carouselRef}>
@@ -430,7 +461,7 @@ export default function Home() {
             aria-label="Next categories"
             disabled={!canScrollRight}
           >
-            <i className="ri-arrow-right-s-line" />
+            <CriticalIcon name="arrow-right-s-line" />
           </button>
         </div>
       </section>

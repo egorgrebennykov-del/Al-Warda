@@ -10,6 +10,8 @@ import {
   fetchAdminUnreadCount,
 } from "../../../utils/inquiries";
 import { getCartItemCount } from "../../../utils/cart";
+import CriticalIcon from "../common/CriticalIcon";
+import { ensureRemixIcons } from "../../utils/loadRemixIcons";
 import "./Header.css";
 
 const MessengerModal = lazy(() => import("../messenger/MessengerModal"));
@@ -110,6 +112,7 @@ export default function Header({ theme, isLight, onSearch }) {
   useEffect(() => {
     if (isMessengerOpen) {
       setAdminAttention(false);
+      ensureRemixIcons();
     }
   }, [isMessengerOpen]);
 
@@ -312,10 +315,7 @@ export default function Header({ theme, isLight, onSearch }) {
             aria-controls="warda-main-navigation"
             aria-label={isMenuOpen ? t("nav.closeMenu") : t("nav.openMenu")}
           >
-            <i
-              className={isMenuOpen ? "ri-close-line" : "ri-menu-line"}
-              aria-hidden="true"
-            />
+            <CriticalIcon name={isMenuOpen ? "close-line" : "menu-line"} />
           </button>
           {/* LEFT NAVIGATION LINKS */}
           <div
@@ -373,7 +373,7 @@ export default function Header({ theme, isLight, onSearch }) {
                     }
                     title={t("nav.privileged")}
                   >
-                    <i className="ri-vip-crown-fill" />
+                    <CriticalIcon name="vip-crown-fill" />
                     <span>{t("nav.privileged").toUpperCase()}</span>
                     {adminUnreadCount > 0 && (
                       <span className="warda-nav__badge">
@@ -414,7 +414,7 @@ export default function Header({ theme, isLight, onSearch }) {
               title={t("nav.search") || "Search fragrances"}
               aria-label="Search"
             >
-              <i className="ri-search-line" />
+              <CriticalIcon name="search-line" />
             </button>
 
             <Link
@@ -423,7 +423,7 @@ export default function Header({ theme, isLight, onSearch }) {
               aria-label={t("nav.cart") || "Shopping Bag"}
               title={t("nav.cart") || "Shopping Bag"}
             >
-              <i className="ri-shopping-bag-line" />
+              <CriticalIcon name="shopping-bag-line" />
               {cartCount > 0 && (
                 <span className="warda-nav__badge">{cartCount}</span>
               )}
@@ -448,7 +448,7 @@ export default function Header({ theme, isLight, onSearch }) {
                 title={t("nav.concierge")}
                 aria-label={t("nav.concierge")}
               >
-                <i className="ri-customer-service-2-line" />
+                <CriticalIcon name="customer-service-2-line" />
                 {unreadCount > 0 && (
                   <span className="warda-nav__badge">{unreadCount}</span>
                 )}
@@ -469,7 +469,7 @@ export default function Header({ theme, isLight, onSearch }) {
                   aria-label={t("nav.profile")}
                   title={t("nav.profile")}
                 >
-                  <i className="ri-user-line" />
+                  <CriticalIcon name="user-line" />
                 </button>
 
                 {isDropdownOpen && (
@@ -504,8 +504,8 @@ export default function Header({ theme, isLight, onSearch }) {
                               marginBottom: "6px",
                             }}
                           >
-                            <i
-                              className="ri-vip-crown-fill"
+                            <CriticalIcon
+                              name="vip-crown-fill"
                               style={{ color: "#ffd700" }}
                             />
                             <span style={{ color: "#ffd700", fontWeight: 700 }}>
@@ -520,7 +520,7 @@ export default function Header({ theme, isLight, onSearch }) {
                           role="menuitem"
                           onClick={() => setIsDropdownOpen(false)}
                         >
-                          <i className="ri-user-settings-line" />
+                          <CriticalIcon name="user-settings-line" />
                           <span>{t("nav.profileSettings")}</span>
                         </Link>
                       </li>
@@ -530,7 +530,7 @@ export default function Header({ theme, isLight, onSearch }) {
                           role="menuitem"
                           onClick={() => setIsDropdownOpen(false)}
                         >
-                          <i className="ri-time-line" />
+                          <CriticalIcon name="time-line" />
                           <span>{t("nav.currentOrders")}</span>
                         </Link>
                       </li>
@@ -542,7 +542,7 @@ export default function Header({ theme, isLight, onSearch }) {
                           className="nav__profile-logout-btn"
                           onClick={handleLogout}
                         >
-                          <i className="ri-logout-box-r-line" />
+                          <CriticalIcon name="logout-box-r-line" />
                           <span>{t("nav.logout")}</span>
                         </button>
                       </li>
@@ -557,7 +557,7 @@ export default function Header({ theme, isLight, onSearch }) {
                 aria-label={t("nav.login")}
                 title={t("nav.login")}
               >
-                <i className="ri-user-line" />
+                <CriticalIcon name="user-line" />
               </Link>
             )}
 
@@ -609,7 +609,7 @@ export default function Header({ theme, isLight, onSearch }) {
                               </span>
                             </span>
                             {isSelected && (
-                              <i className="ri-check-line warda-nav__dropdown-check" />
+                              <CriticalIcon name="check-line" className="warda-nav__dropdown-check" />
                             )}
                           </button>
                         </li>
@@ -668,7 +668,7 @@ export default function Header({ theme, isLight, onSearch }) {
                               </span>
                             </span>
                             {isSelected && (
-                              <i className="ri-check-line warda-nav__dropdown-check" />
+                              <CriticalIcon name="check-line" className="warda-nav__dropdown-check" />
                             )}
                           </button>
                         </li>

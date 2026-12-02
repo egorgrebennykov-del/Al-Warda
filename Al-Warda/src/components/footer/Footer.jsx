@@ -1,6 +1,7 @@
 import { Link } from "react-router";
 import { isLoggedIn } from "../../../utils/auth";
 import { useLanguage } from "../../context/languageContext";
+import CriticalIcon from "../common/CriticalIcon";
 import "./Footer.css";
 
 export default function Footer() {
@@ -15,13 +16,13 @@ export default function Footer() {
         <div className="warda-footer__col warda-footer__col--brand">
           <Link to="/" className="footer__brand" aria-label="Al-Warda Parfumes home">
             <img
-              src="/assets/img/al-warda-header-logo.webp"
-              srcSet="/assets/img/al-warda-header-logo-mobile.webp 150w, /assets/img/al-warda-header-logo.webp 300w"
-              sizes="110px"
+              src="/assets/img/al-warda-header-logo-mobile.webp"
+              srcSet="/assets/img/al-warda-header-logo-mobile.webp 108w, /assets/img/al-warda-header-logo.webp 188w"
+              sizes="(max-width: 767px) 42px, 94px"
               alt="Al-Warda Parfumes"
               className="footer__logo-image"
-              width="110"
-              height="148"
+              width="94"
+              height="94"
               loading="lazy"
               decoding="async"
             />
@@ -32,11 +33,11 @@ export default function Footer() {
 
           <div className="warda-footer__badges">
             <span className="warda-footer__badge">
-              <i className="ri-shield-check-line" />
+              <CriticalIcon name="shield-check-line" />
               <span>{t("footer.authentic")}</span>
             </span>
             <span className="warda-footer__badge">
-              <i className="ri-truck-line" />
+              <CriticalIcon name="truck-line" />
               <span>{t("footer.fastDelivery")}</span>
             </span>
           </div>
@@ -132,15 +133,15 @@ export default function Footer() {
           </h4>
           <div className="warda-footer__info">
             <span className="warda-footer__info-item">
-              <i className="ri-mail-line" />
+              <CriticalIcon name="mail-line" />
               <a href="mailto:alwardaparfumes@gmail.com">alwardaparfumes@gmail.com</a>
             </span>
             <span className="warda-footer__info-item">
-              <i className="ri-phone-line" />
+              <CriticalIcon name="phone-line" />
               <a href="tel:+359879405078">+359879405078</a>
             </span>
             <span className="warda-footer__info-item">
-              <i className="ri-map-pin-line" />
+              <CriticalIcon name="map-pin-line" />
               <span>ул. „Первая“, 8240 Несебр, Болгария</span>
             </span>
           </div>

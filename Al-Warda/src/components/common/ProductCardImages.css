@@ -371,7 +371,7 @@
   border: 1px solid rgba(212, 175, 55, 0.48);
   color: #f0dfb4;
   letter-spacing: 0.08em;
-  transition: all 0.25s ease;
+  transition: transform 0.25s ease, opacity 0.25s ease, background-color 0.25s ease, color 0.25s ease;
 }
 
 .warda-perfume-card .warda-btn--card:hover {

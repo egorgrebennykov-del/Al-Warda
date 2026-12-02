@@ -63,10 +63,26 @@ function escapeHtmlAttr(value) {
     .replace(/"/g, "&quot;");
 }
 
+function resolveNhostConfig(env) {
+  return {
+    graphqlUrl: String(
+      env?.NHOST_GRAPHQL_URL ||
+        workerEnv?.NHOST_GRAPHQL_URL ||
+        globalThis.process?.env?.NHOST_GRAPHQL_URL ||
+        "",
+    ).trim(),
+    adminSecret: String(
+      env?.NHOST_ADMIN_SECRET ||
+        workerEnv?.NHOST_ADMIN_SECRET ||
+        globalThis.process?.env?.NHOST_ADMIN_SECRET ||
+        "",
+    ).trim(),
+  };
+}
+
 async function buildDynamicSitemapXml(env) {
   const urls = [...STATIC_SITEMAP_ROUTES];
-  const graphqlUrl = String(env?.NHOST_GRAPHQL_URL || "").trim();
-  const adminSecret = String(env?.NHOST_ADMIN_SECRET || "").trim();
+  const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
 
   if (graphqlUrl && adminSecret) {
     try {
@@ -127,8 +143,7 @@ ${items}
 }
 
 async function fetchProductForSeo(slugOrId, env) {
-  const graphqlUrl = String(env?.NHOST_GRAPHQL_URL || "").trim();
-  const adminSecret = String(env?.NHOST_ADMIN_SECRET || "").trim();
+  const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
   if (!graphqlUrl || !adminSecret || !slugOrId) return null;
 
   const clean = decodeURIComponent(String(slugOrId)).trim();
@@ -239,8 +254,7 @@ function injectProductSeoIntoHtml(html, product, pathname) {
 }
 
 async function fetchInitialSmallAnnouncements(env) {
-  const graphqlUrl = String(env?.NHOST_GRAPHQL_URL || "").trim();
-  const adminSecret = String(env?.NHOST_ADMIN_SECRET || "").trim();
+  const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
   if (!graphqlUrl || !adminSecret) return null;
 
   try {
@@ -1288,9 +1302,10 @@ export default {
 
           if (productMatch) {
             const product = await fetchProductForSeo(productMatch[1], env);
+            const nhostCfg = resolveNhostConfig(env);
             if (product && product.in_stock !== false && !product.info?.googleTrends?.hiddenFromSite) {
               htmlBody = injectProductSeoIntoHtml(htmlBody, product, pathname);
-            } else if (product === null && env?.NHOST_GRAPHQL_URL && env?.NHOST_ADMIN_SECRET) {
+            } else if (product === null && nhostCfg.graphqlUrl && nhostCfg.adminSecret) {
               finalStatus = 404;
             }
           }
@@ -1332,8 +1347,7 @@ export default {
   },
 
   async scheduled(_event, env) {
-    const graphqlUrl = String(env?.NHOST_GRAPHQL_URL || "").trim();
-    const adminSecret = String(env?.NHOST_ADMIN_SECRET || "").trim();
+    const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
     if (!graphqlUrl || !adminSecret) return;
 
     try {

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useLanguage } from "../../context/languageContext";
+import CriticalIcon from "../common/CriticalIcon";
 import "./LargeAnnouncementRoulette.css";
 
 export default function LargeAnnouncementRoulette({ items = [] }) {
@@ -124,7 +125,7 @@ export default function LargeAnnouncementRoulette({ items = [] }) {
               onClick={handlePrev}
               aria-label={t("announcements.prev")}
             >
-              <i className="ri-arrow-left-s-line" />
+              <CriticalIcon name="arrow-left-s-line" />
             </button>
             <button
               type="button"
@@ -132,7 +133,7 @@ export default function LargeAnnouncementRoulette({ items = [] }) {
               onClick={handleNext}
               aria-label={t("announcements.next")}
             >
-              <i className="ri-arrow-right-s-line" />
+              <CriticalIcon name="arrow-right-s-line" />
             </button>
 
             {/* Dots */}

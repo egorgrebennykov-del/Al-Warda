@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useLanguage } from "../../context/languageContext";
+import CriticalIcon from "../common/CriticalIcon";
 import "./SmallAnnouncements.css";
 
 const DISMISSED_KEY = "warda_dismissed_announcements";
@@ -57,7 +58,7 @@ export default function SmallAnnouncements({ items = [] }) {
         return (
           <div key={item.id} className="warda-small-announcement-banner">
             <div className="warda-small-announcement-icon" aria-hidden="true">
-              <i className="ri-sparkling-fill" />
+              <CriticalIcon name="sparkling-fill" />
             </div>
 
             <div className="warda-small-announcement-content">
@@ -72,7 +73,7 @@ export default function SmallAnnouncements({ items = [] }) {
                     className="warda-small-announcement-link"
                   >
                     {t("announcements.learnMore")}{" "}
-                    <i className="ri-arrow-right-line" />
+                    <CriticalIcon name="arrow-right-line" />
                   </a>
                 ) : (
                   <Link
@@ -80,7 +81,7 @@ export default function SmallAnnouncements({ items = [] }) {
                     className="warda-small-announcement-link"
                   >
                     {t("announcements.learnMore")}{" "}
-                    <i className="ri-arrow-right-line" />
+                    <CriticalIcon name="arrow-right-line" />
                   </Link>
                 ))}
             </div>
@@ -92,7 +93,7 @@ export default function SmallAnnouncements({ items = [] }) {
               aria-label={t("announcements.close")}
               title={t("announcements.close")}
             >
-              <i className="ri-close-line" />
+              <CriticalIcon name="close-line" />
             </button>
           </div>
         );

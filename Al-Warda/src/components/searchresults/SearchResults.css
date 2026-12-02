@@ -602,7 +602,7 @@
   text-transform: uppercase;
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.25s ease;
+  transition: transform 0.25s ease, opacity 0.25s ease, background-color 0.25s ease, color 0.25s ease;
 }
 
 .warda-btn--card:hover {

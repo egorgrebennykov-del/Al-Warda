@@ -3,6 +3,8 @@ import { bustProductImageCache } from "../../../utils/perfumesLite";
 
 const DEFAULT_PAD_PCT = "7.0%";
 const DEFAULT_FLACON_SCALE = "1.18";
+const FLACON_METRICS_CACHE = new Map();
+let sharedMeasureCanvas = null;
 
 /**
  * Renders a luxury perfume card stage with a bottom-grounded cutout flacon,
@@ -74,16 +76,28 @@ export default function PerfumeCardMedia({
     if (mediaRef.current) {
       mediaRef.current.classList.remove("is-processing-photo");
     }
+    const cacheKey = imgEl.currentSrc || imgEl.src || "";
+    const cached = cacheKey ? FLACON_METRICS_CACHE.get(cacheKey) : null;
+    if (cached) {
+      setPadPct(cached.padPct);
+      setFlaconScale(cached.flaconScale);
+      setLoaded(true);
+      imgEl.style.opacity = "1";
+      return;
+    }
     try {
       const nw = imgEl.naturalWidth || 0;
       const nh = imgEl.naturalHeight || 0;
       if (nw > 0 && nh > 0) {
-        const s = 128;
-        const c = document.createElement("canvas");
-        c.width = s;
-        c.height = s;
-        const ctx = c.getContext("2d", { willReadFrequently: true });
+        const s = 64;
+        if (!sharedMeasureCanvas) {
+          sharedMeasureCanvas = document.createElement("canvas");
+          sharedMeasureCanvas.width = s;
+          sharedMeasureCanvas.height = s;
+        }
+        const ctx = sharedMeasureCanvas.getContext("2d", { willReadFrequently: true });
         if (ctx) {
+          ctx.clearRect(0, 0, s, s);
           ctx.drawImage(imgEl, 0, 0, s, s);
           const data = ctx.getImageData(0, 0, s, s).data;
           let topY = s;
@@ -102,13 +116,21 @@ export default function PerfumeCardMedia({
           }
           if (bottomY >= topY && rightX >= leftX) {
             const pct = Math.max(0, Math.min(35, ((s - 1 - bottomY) / s) * 100));
-            setPadPct(`${pct.toFixed(2)}%`);
+            const nextPadPct = `${pct.toFixed(2)}%`;
             const visH = (bottomY - topY + 1) / s;
             const visW = (rightX - leftX + 1) / s;
             const targetHScale = 1.02 / Math.max(0.25, visH);
             const maxWScale = 1.02 / Math.max(0.25, visW);
             const normScale = Math.max(1.08, Math.min(1.48, targetHScale, maxWScale));
-            setFlaconScale(normScale.toFixed(3));
+            const nextFlaconScale = normScale.toFixed(3);
+            if (cacheKey) {
+              FLACON_METRICS_CACHE.set(cacheKey, {
+                padPct: nextPadPct,
+                flaconScale: nextFlaconScale,
+              });
+            }
+            setPadPct(nextPadPct);
+            setFlaconScale(nextFlaconScale);
           }
         }
       }
