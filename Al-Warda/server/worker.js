@@ -7,6 +7,7 @@ import {
 } from "../utils/blazoDelivery.js";
 import { isGeneratedProductImage } from "../utils/generatedProductImage.js";
 import { pruneExpiredMessages } from "../utils/messageRetention.js";
+import { normalizeAnnouncement } from "../utils/announcements.js";
 
 const SITE_ORIGIN = "https://al-warda.egor-grebennykov.workers.dev";
 
@@ -269,7 +270,15 @@ async function fetchInitialSmallAnnouncements(env) {
           announcements(order_by: { created_at: desc }, limit: 20) {
             id
             created_at
+            starts_at
+            until
+            content
             content_ru
+            content_en
+            content_hu
+            content_bg
+            content_el
+            content_ro
           }
         }`,
       }),
@@ -277,12 +286,20 @@ async function fetchInitialSmallAnnouncements(env) {
     if (!res.ok) return null;
     const json = await res.json().catch(() => null);
     const rows = json?.data?.announcements || [];
+    const now = Date.now();
     const active = [];
     for (const row of rows) {
-      const c = row?.content_ru;
-      if (c && c.active !== false && (c.type === "small" || c.type === "large")) {
-        active.push({ id: row.id, created_at: row.created_at, ...c });
+      const item = normalizeAnnouncement(row);
+      if (!item || item.active === false) continue;
+      if (item.starts_at) {
+        const startMs = Date.parse(item.starts_at);
+        if (Number.isFinite(startMs) && startMs > now) continue;
       }
+      if (item.until) {
+        const endMs = Date.parse(item.until);
+        if (Number.isFinite(endMs) && endMs < now) continue;
+      }
+      active.push(item);
     }
     return active.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
   } catch {
