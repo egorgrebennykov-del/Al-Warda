@@ -449,6 +449,7 @@ async function serveGeneratedProductImage(request, pathname, env, ctx) {
   if (!match) return null;
 
   const hash = match[1];
+  const baseHash = hash.replace(/-card$/, "");
   const requestedExt = match[2];
   const etag = `W/"${hash}"`;
 
@@ -552,7 +553,7 @@ async function serveGeneratedProductImage(request, pathname, env, ctx) {
   // 4. Fallback: Fetch from GitHub Raw
   try {
     if (supportsWebp) {
-      const ghWebpUrl = `https://raw.githubusercontent.com/egorgrebennykov-del/Al-Warda/main/Al-Warda/public/assets/img/generated-products/${hash}.webp`;
+      const ghWebpUrl = `https://raw.githubusercontent.com/egorgrebennykov-del/Al-Warda/main/Al-Warda/public/assets/img/generated-products/${baseHash}.webp`;
       const ghWebpRes = await fetch(ghWebpUrl);
       if (ghWebpRes && ghWebpRes.ok) {
         const headers = new Headers(ghWebpRes.headers);
@@ -572,7 +573,7 @@ async function serveGeneratedProductImage(request, pathname, env, ctx) {
       }
     }
 
-    const rawGithubUrl = `https://raw.githubusercontent.com/egorgrebennykov-del/Al-Warda/main/Al-Warda/public/assets/img/generated-products/${hash}.${requestedExt}`;
+    const rawGithubUrl = `https://raw.githubusercontent.com/egorgrebennykov-del/Al-Warda/main/Al-Warda/public/assets/img/generated-products/${baseHash}.${requestedExt}`;
     const ghResponse = await fetch(rawGithubUrl);
     if (ghResponse && ghResponse.ok) {
       const headers = new Headers(ghResponse.headers);
