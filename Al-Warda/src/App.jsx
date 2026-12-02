@@ -160,7 +160,15 @@ function PrivateRoute({ children, redirectTo, privilegedOnly = false }) {
 
 function App() {
   const [lightTheme, setLightTheme] = useState(getInitialTheme);
-  const [announcements, setAnnouncements] = useState([]);
+  const [announcements, setAnnouncements] = useState(() => {
+    if (
+      typeof window !== "undefined" &&
+      Array.isArray(window.__WARDA_INITIAL_ANNOUNCEMENTS__)
+    ) {
+      return window.__WARDA_INITIAL_ANNOUNCEMENTS__;
+    }
+    return [];
+  });
   const navigate = useNavigate();
   const location = useLocation();
   const navigationType = useNavigationType();

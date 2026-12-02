@@ -623,7 +623,8 @@
 
 @media screen and (max-width: 768px) {
   .warda-hero__img-frame {
-    aspect-ratio: 472 / 1024;
+    aspect-ratio: auto;
+    height: clamp(470px, 70svh, 590px);
   }
   .warda-hero {
     padding: 0;

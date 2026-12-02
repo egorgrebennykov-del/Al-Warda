@@ -238,6 +238,44 @@ function injectProductSeoIntoHtml(html, product, pathname) {
   return out;
 }
 
+async function fetchInitialSmallAnnouncements(env) {
+  const graphqlUrl = String(env?.NHOST_GRAPHQL_URL || "").trim();
+  const adminSecret = String(env?.NHOST_ADMIN_SECRET || "").trim();
+  if (!graphqlUrl || !adminSecret) return null;
+
+  try {
+    const res = await fetch(graphqlUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-hasura-admin-secret": adminSecret,
+      },
+      body: JSON.stringify({
+        query: `query InitialAnnouncements {
+          announcements(order_by: { created_at: desc }, limit: 20) {
+            id
+            created_at
+            content_ru
+          }
+        }`,
+      }),
+    });
+    if (!res.ok) return null;
+    const json = await res.json().catch(() => null);
+    const rows = json?.data?.announcements || [];
+    const active = [];
+    for (const row of rows) {
+      const c = row?.content_ru;
+      if (c && c.active !== false && c.type === "small") {
+        active.push({ id: row.id, created_at: row.created_at, ...c });
+      }
+    }
+    return active.sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+  } catch {
+    return null;
+  }
+}
+
 const REPORT_ONLY_CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
@@ -1225,7 +1263,7 @@ export default {
           if (pathname.startsWith("/assets/")) {
             headers.set("Cache-Control", "public, max-age=31536000, immutable");
           } else if (isHtml) {
-            headers.set("Cache-Control", "public, max-age=300, stale-while-revalidate=86400");
+            headers.set("Cache-Control", "public, max-age=0, must-revalidate");
           } else {
             headers.set(
               "Cache-Control",
@@ -1253,6 +1291,17 @@ export default {
               htmlBody = injectProductSeoIntoHtml(htmlBody, product, pathname);
             } else if (product === null && env?.NHOST_GRAPHQL_URL && env?.NHOST_ADMIN_SECRET) {
               finalStatus = 404;
+            }
+          }
+
+          if (finalStatus === 200) {
+            const initialAnns = await fetchInitialSmallAnnouncements(env);
+            if (Array.isArray(initialAnns)) {
+              const safeJson = JSON.stringify(initialAnns).replace(/</g, "\\u003c");
+              htmlBody = htmlBody.replace(
+                /<\/head>/i,
+                `  <script>window.__WARDA_INITIAL_ANNOUNCEMENTS__=${safeJson};</script>\n  </head>`,
+              );
             }
           }
 

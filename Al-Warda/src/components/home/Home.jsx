@@ -330,11 +330,15 @@ export default function Home() {
                 media="(max-width: 768px)"
                 srcSet="/assets/img/perfumes/al-warda-hero-mobile-20261129.webp"
                 type="image/webp"
+                width="472"
+                height="1024"
               />
               <source
                 media="(max-width: 768px)"
                 srcSet="/assets/img/perfumes/al-warda-hero-mobile-20261129.jpg"
                 type="image/jpeg"
+                width="472"
+                height="1024"
               />
               <source
                 srcSet="/assets/img/perfumes/al-warda-hero-20261129.webp"
