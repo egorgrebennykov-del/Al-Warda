@@ -28,11 +28,15 @@
   border-left: 3px solid var(--first-color, #d4af37);
   border-radius: 10px;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.5), 0 0 10px rgba(212, 175, 55, 0.04);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition: transform 0.2s ease, opacity 0.2s ease;
   position: relative;
   overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .warda-small-announcements-stack {
+    animation: none;
+  }
 }
 
 .warda-small-announcement-banner::before {

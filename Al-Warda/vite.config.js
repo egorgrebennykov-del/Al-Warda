@@ -30,7 +30,7 @@ export function generatedImageFallback() {
         const path = new URL(req.url, "http://localhost").pathname;
         if (
           !["GET", "HEAD"].includes(req.method) ||
-          !/^\/assets\/img\/generated-products\/[a-f0-9]{64}\.(png|webp)$/.test(path)
+          !/^\/assets\/img\/generated-products\/[a-f0-9]{64}(?:-card)?\.(png|webp)$/.test(path)
         ) {
           return next();
         }
@@ -56,7 +56,7 @@ export function generatedImageFallback() {
         const path = new URL(req.url, "http://localhost").pathname;
         if (
           !["GET", "HEAD"].includes(req.method) ||
-          !/^\/assets\/img\/generated-products\/[a-f0-9]{64}\.(png|webp)$/.test(path)
+          !/^\/assets\/img\/generated-products\/[a-f0-9]{64}(?:-card)?\.(png|webp)$/.test(path)
         ) {
           return next();
         }

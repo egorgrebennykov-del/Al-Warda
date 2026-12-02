@@ -56,6 +56,18 @@ export default function PerfumeCardMedia({
   const effectiveLoading = nearViewport ? "eager" : loading;
 
   const activeSrc = overrideSrc || bustProductImageCache(src);
+  const generatedMatch =
+    !overrideSrc && typeof activeSrc === "string"
+      ? /^(\/assets\/img\/generated-products\/[a-f0-9]{64})\.(png|webp)(\?.*)?$/i.exec(
+          activeSrc,
+        )
+      : null;
+  const cardOptimizedSrc = generatedMatch
+    ? `${generatedMatch[1]}-card.webp${generatedMatch[3] || ""}`
+    : activeSrc;
+  const fullWebpSrc = generatedMatch
+    ? `${generatedMatch[1]}.webp${generatedMatch[3] || ""}`
+    : null;
 
   const measureFlacon = useCallback((imgEl) => {
     if (!imgEl) return;
@@ -125,6 +137,11 @@ export default function PerfumeCardMedia({
 
   const handleError = (e) => {
     const imgEl = e.currentTarget;
+    if (generatedMatch && !imgEl.dataset.triedFull) {
+      imgEl.dataset.triedFull = "1";
+      setOverrideSrc(activeSrc);
+      return;
+    }
     const cleanPath = String(src || "").split("?")[0];
     if (
       !imgEl.dataset.triedGh &&
@@ -170,10 +187,16 @@ export default function PerfumeCardMedia({
       </div>
 
       <div className="warda-perfume-card__stage">
-        {activeSrc && (
+        {cardOptimizedSrc && (
           <img
             ref={imgRef}
-            src={activeSrc}
+            src={cardOptimizedSrc}
+            srcSet={
+              fullWebpSrc
+                ? `${cardOptimizedSrc} 480w, ${fullWebpSrc} 1024w`
+                : undefined
+            }
+            sizes={fullWebpSrc ? "(max-width: 640px) 220px, 288px" : undefined}
             alt={alt}
             crossOrigin={overrideSrc ? "anonymous" : undefined}
             className="warda-perfume-card__img"
@@ -189,9 +212,9 @@ export default function PerfumeCardMedia({
       </div>
 
       <div className="warda-perfume-card__reflection" aria-hidden="true">
-        {loaded && activeSrc && (
+        {loaded && cardOptimizedSrc && (
           <img
-            src={activeSrc}
+            src={cardOptimizedSrc}
             alt=""
             className="warda-perfume-card__reflection-img"
             width="288"

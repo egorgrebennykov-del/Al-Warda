@@ -393,23 +393,15 @@ export default function Header({ theme, isLight, onSearch }) {
               className="warda-nav__crest-logo"
               aria-label="Al-Warda Parfumes Home"
             >
-              <picture>
-                <source
-                  media="(max-width: 1050px)"
-                  srcSet="/assets/img/al-warda-header-logo-mobile.webp"
-                  type="image/webp"
-                />
-                <img
-                  src="/assets/img/al-warda-header-logo.webp"
-                  alt="Al-Warda Parfumes"
-                  className="warda-nav__crest-img"
-                  width="73"
-                  height="80"
-                  loading="eager"
-                  fetchPriority="high"
-                  decoding="async"
-                />
-              </picture>
+              <img
+                src="/assets/img/al-warda-header-logo-mobile.webp"
+                alt="Al-Warda Parfumes"
+                className="warda-nav__crest-img"
+                width="73"
+                height="80"
+                loading="eager"
+                decoding="async"
+              />
             </Link>
           </div>
 

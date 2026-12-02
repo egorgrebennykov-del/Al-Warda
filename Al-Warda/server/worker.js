@@ -405,7 +405,7 @@ function jsonResponse(body, status = 200) {
 
 async function serveGeneratedProductImage(request, pathname, env, ctx) {
   const match =
-    /^\/assets\/img\/generated-products\/([a-f0-9]{64})\.(png|webp)$/.exec(
+    /^\/assets\/img\/generated-products\/([a-f0-9]{64}(?:-card)?)\.(png|webp)$/.exec(
       pathname,
     );
   if (!match) return null;
@@ -1155,7 +1155,7 @@ export default {
       }
 
       if (
-        /^\/assets\/img\/generated-products\/[a-f0-9]{64}\.(png|webp)$/.test(
+        /^\/assets\/img\/generated-products\/[a-f0-9]{64}(?:-card)?\.(png|webp)$/.test(
           pathname,
         )
       ) {
