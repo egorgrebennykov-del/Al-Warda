@@ -90,13 +90,34 @@ export function generatedImageFallback() {
   };
 }
 
+function inlineEntryCss() {
+  return {
+    name: "inline-entry-css",
+    enforce: "post",
+    transformIndexHtml(html, ctx) {
+      if (!ctx?.bundle) return html;
+      return html.replace(
+        /<link rel="stylesheet" crossorigin href="\/(assets\/index-[^"]+\.css)">/g,
+        (match, assetKey) => {
+          const chunk = ctx.bundle[assetKey];
+          if (!chunk || chunk.type !== "asset" || typeof chunk.source !== "string") {
+            return match;
+          }
+          delete ctx.bundle[assetKey];
+          return `<style>${chunk.source}</style>`;
+        },
+      );
+    },
+  };
+}
+
 export default defineConfig({
   define: {
     __AVAILABLE_PRODUCT_IMAGE_HASHES__: JSON.stringify(
       getAvailableProductImageHashes(),
     ),
   },
-  plugins: [react(), generatedImageFallback()],
+  plugins: [react(), generatedImageFallback(), inlineEntryCss()],
   build: {
     emptyOutDir: true,
     rollupOptions: {

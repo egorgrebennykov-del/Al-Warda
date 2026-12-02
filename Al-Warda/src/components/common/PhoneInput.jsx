@@ -6,6 +6,7 @@ import {
   normalizePhone,
   stripCountryCodeAndLeadingZero,
 } from "../../../utils/phone.js";
+import "./PhoneInput.css";
 
 export default function PhoneInput({
   id = "phone",
