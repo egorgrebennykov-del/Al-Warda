@@ -1197,9 +1197,9 @@ export default {
 
       // Static assets & SPA fallback with proper 404 status codes
       if (env?.ASSETS) {
-        const response = await env.ASSETS.fetch(request);
-        const rawContentType = response?.headers?.get("Content-Type") || "";
-        const isHtml = rawContentType.includes("text/html");
+        let response = await env.ASSETS.fetch(request);
+        let rawContentType = response?.headers?.get("Content-Type") || "";
+        let isHtml = rawContentType.includes("text/html");
 
         // Missing static file (image, css, js, etc.) must return 404, never HTML SPA fallback
         if (STATIC_ASSET_EXT_RE.test(pathname) && (isHtml || !response?.ok)) {
@@ -1209,6 +1209,15 @@ export default {
           });
           applySecurityHeaders(headers);
           return new Response("Not found", { status: 404, headers });
+        }
+
+        // If ASSETS returned 404 for a non-extension route, fetch /index.html as SPA shell
+        if ((!response || !response.ok) && !STATIC_ASSET_EXT_RE.test(pathname)) {
+          response = await env.ASSETS.fetch(
+            new Request(new URL("/index.html", request.url), { method: "GET" }),
+          );
+          rawContentType = response?.headers?.get("Content-Type") || "text/html; charset=utf-8";
+          isHtml = true;
         }
 
         if (response && response.ok) {
