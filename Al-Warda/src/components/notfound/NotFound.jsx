@@ -131,15 +131,12 @@ export default function NotFound() {
           <span className="not-found__digit">4</span>
         </div>
 
-        {/* Status Tag & Arabic Calligraphy Motif */}
+        {/* Status Tag */}
         <div className="not-found__header-block">
           <div className="not-found__tag">
             <i className="ri-compass-3-line" />
             <span>404 • {t("notFound.tag")}</span>
           </div>
-          <span className="not-found__arabic-motif">
-            عطور شرقية فاخرة • Al-Warda Parfumes
-          </span>
         </div>
 
         {/* Headings */}
