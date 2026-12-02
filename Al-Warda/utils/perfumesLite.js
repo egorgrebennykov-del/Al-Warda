@@ -176,7 +176,7 @@ export const INITIAL_BEST_SELLERS = [
   },
 ];
 
-export function bustProductImageCache(url, version = "cutout-clean-v12") {
+export function bustProductImageCache(url, version = "cutout-clean-v13") {
   if (!url || typeof url !== "string") return url;
   if (!url.startsWith("/assets/img/")) return url;
   const clean = url.split("?")[0];

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import {
   getCategories,
@@ -16,12 +16,13 @@ import { getLocalizedCategory, formatVolume } from "../../utils/localization";
 import { OrnateCard, SectionDivider } from "../common/OrnateCard";
 import LargeAnnouncementRoulette from "../announcements/LargeAnnouncementRoulette";
 import { fetchActiveAnnouncements } from "../../../utils/announcements";
-import CategoryCinematicMotion from "./CategoryCinematicMotion";
 import PerfumeCardMedia from "../common/PerfumeCardMedia";
 import QogitaPriceBadge from "../common/QogitaPriceBadge";
 import CriticalIcon from "../common/CriticalIcon";
 import "./Home.css";
 import "../common/ProductCardImages.css";
+
+const CategoryCinematicMotion = lazy(() => import("./CategoryCinematicMotion"));
 
 export default function Home() {
   const navigate = useNavigate();
@@ -31,8 +32,30 @@ export default function Home() {
   const [bestSellers, setBestSellers] = useState(INITIAL_BEST_SELLERS);
   const [homeSets, setHomeSets] = useState([]);
   const [categories] = useState(() => getCategories());
-  const [largeAnnouncements, setLargeAnnouncements] = useState([]);
+  const [largeAnnouncements, setLargeAnnouncements] = useState(() => {
+    if (
+      typeof window !== "undefined" &&
+      Array.isArray(window.__WARDA_INITIAL_ANNOUNCEMENTS__)
+    ) {
+      return window.__WARDA_INITIAL_ANNOUNCEMENTS__.filter(
+        (item) => item && item.type === "large",
+      );
+    }
+    return [];
+  });
   const [addedIds, setAddedIds] = useState({});
+  const [enableCinematicMotion, setEnableCinematicMotion] = useState(false);
+
+  useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      window.innerWidth > 768 &&
+      window.matchMedia("(hover: hover) and (pointer: fine)").matches &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      setEnableCinematicMotion(true);
+    }
+  }, []);
 
   const carouselRef = useRef(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -65,6 +88,12 @@ export default function Home() {
   }, []);
 
   useEffect(() => {
+    if (
+      typeof window !== "undefined" &&
+      Array.isArray(window.__WARDA_INITIAL_ANNOUNCEMENTS__)
+    ) {
+      return;
+    }
     let cancelled = false;
     fetchActiveAnnouncements()
       .then((items) => {
@@ -75,7 +104,7 @@ export default function Home() {
       })
       .catch((err) => console.warn("Could not load large announcements:", err));
 
-  return () => {
+    return () => {
       cancelled = true;
     };
   }, []);
@@ -433,7 +462,11 @@ export default function Home() {
                   aria-label={catName}
                 >
                   <div className="warda-cat-slide__media">
-                    <CategoryCinematicMotion categoryId={cat.id || cat.slug} layer="back" />
+                    {enableCinematicMotion && (
+                      <Suspense fallback={null}>
+                        <CategoryCinematicMotion categoryId={cat.id || cat.slug} layer="back" />
+                      </Suspense>
+                    )}
                     <img
                       src={cat.image}
                       alt=""
@@ -443,7 +476,11 @@ export default function Home() {
                       loading="lazy"
                       decoding="async"
                     />
-                    <CategoryCinematicMotion categoryId={cat.id || cat.slug} layer="front" />
+                    {enableCinematicMotion && (
+                      <Suspense fallback={null}>
+                        <CategoryCinematicMotion categoryId={cat.id || cat.slug} layer="front" />
+                      </Suspense>
+                    )}
                   </div>
                   <div className="warda-cat-slide__info">
                     <span className="warda-cat-slide__title">{catName}</span>

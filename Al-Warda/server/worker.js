@@ -280,7 +280,7 @@ async function fetchInitialSmallAnnouncements(env) {
     const active = [];
     for (const row of rows) {
       const c = row?.content_ru;
-      if (c && c.active !== false && c.type === "small") {
+      if (c && c.active !== false && (c.type === "small" || c.type === "large")) {
         active.push({ id: row.id, created_at: row.created_at, ...c });
       }
     }

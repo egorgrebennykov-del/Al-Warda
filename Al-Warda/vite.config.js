@@ -90,13 +90,26 @@ export function generatedImageFallback() {
   };
 }
 
+function nonBlockingEntryCss() {
+  return {
+    name: "non-blocking-entry-css",
+    enforce: "post",
+    transformIndexHtml(html) {
+      return html.replace(
+        /<link rel="stylesheet" crossorigin href="(\/assets\/index-[^"]+\.css)">/g,
+        '<link rel="preload" as="style" crossorigin href="$1" onload="this.onload=null;this.rel=\'stylesheet\'" />\n    <noscript><link rel="stylesheet" crossorigin href="$1" /></noscript>',
+      );
+    },
+  };
+}
+
 export default defineConfig({
   define: {
     __AVAILABLE_PRODUCT_IMAGE_HASHES__: JSON.stringify(
       getAvailableProductImageHashes(),
     ),
   },
-  plugins: [react(), generatedImageFallback()],
+  plugins: [react(), generatedImageFallback(), nonBlockingEntryCss()],
   build: {
     emptyOutDir: true,
     rollupOptions: {

@@ -10,6 +10,7 @@ import { useCartState } from "../../hooks/useCartState";
 import { getPerfumeUrl, getDefaultPerfumeVolumeOption } from "../../../utils/perfumesLite";
 import { isLoggedIn, getCookieUser, isPrivileged } from "../../../utils/auth";
 import { pruneExpiredMessages } from "../../../utils/messageRetention";
+import { ensureRemixIcons } from "../../utils/loadRemixIcons";
 import "./WardaAssistant.css";
 
 const STORAGE_KEY = "warda_assistant_history_v5";
@@ -179,6 +180,7 @@ export default function WardaAssistant() {
       setViewportMetrics(null);
       return undefined;
     }
+    ensureRemixIcons();
     const vv = window.visualViewport;
     if (!vv) return undefined;
 

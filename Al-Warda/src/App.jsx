@@ -106,7 +106,6 @@ function DeferredWardaAssistant() {
       window.removeEventListener("pointerdown", activate);
       window.removeEventListener("keydown", activate);
       window.removeEventListener("scroll", activate);
-      ensureRemixIcons();
       setReady(true);
     };
     window.addEventListener("pointerdown", activate, { once: true, passive: true });
@@ -307,7 +306,16 @@ function App() {
     );
   }, [location.pathname]);
 
+  const hasSsrAnnouncementsRef = useRef(
+    typeof window !== "undefined" &&
+      Array.isArray(window.__WARDA_INITIAL_ANNOUNCEMENTS__),
+  );
+
   useEffect(() => {
+    if (hasSsrAnnouncementsRef.current && location.pathname === "/") {
+      hasSsrAnnouncementsRef.current = false;
+      return;
+    }
     let cancelled = false;
     fetchActiveAnnouncements()
       .then((items) => {
@@ -431,7 +439,7 @@ function App() {
         isLight={lightTheme}
         onSearch={() => navigate("/search")}
       />
-      {announcements.length > 0 && (
+      {announcements.some((item) => item && item.type === "small") && (
         <div className="container" style={{ paddingTop: "1rem", paddingBottom: "0.25rem" }}>
           <SmallAnnouncements items={announcements} />
         </div>

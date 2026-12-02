@@ -150,6 +150,14 @@
         animation: wardaBootSpin 1s cubic-bezier(0.5, 0.15, 0.5, 0.85) infinite;
       }
       @font-face {
+        font-family: "Cinzel Decorative Fallback";
+        src: local("Georgia"), local("Times New Roman");
+        size-adjust: 112%;
+        ascent-override: 92%;
+        descent-override: 25%;
+        line-gap-override: 0%;
+      }
+      @font-face {
         font-family: "Cinzel Fallback";
         src: local("Georgia"), local("Times New Roman");
         size-adjust: 108%;
@@ -164,6 +172,22 @@
         ascent-override: 91%;
         descent-override: 24%;
         line-gap-override: 0%;
+      }
+      *, *::before, *::after { box-sizing: border-box; }
+      img { display: block; max-width: 100%; height: auto; }
+      .warda-header { position: sticky; top: 0; z-index: 1000; width: 100%; background: rgba(15, 13, 12, 0.96); border-bottom: 1px solid rgba(201, 168, 112, 0.2); }
+      .warda-nav { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; min-height: 84px; max-width: 1440px; margin: 0 auto; padding: 0 clamp(1rem, 4vw, 3rem); }
+      .warda-nav__crest-img { display: block; width: 73px; height: 80px; object-fit: contain; mix-blend-mode: screen; }
+      .warda-hero { display: flex; align-items: center; width: 100%; position: relative; z-index: 2; }
+      .warda-hero__visual { position: relative; width: 100%; display: flex; justify-content: center; align-items: center; }
+      .warda-hero__img-frame { position: relative; width: 100%; aspect-ratio: 1024 / 429; overflow: hidden; }
+      .warda-hero__img { width: 100%; height: auto; display: block; object-fit: contain; }
+      .warda-hero__content { position: absolute; z-index: 3; }
+      @media screen and (max-width: 768px) {
+        .warda-nav { min-height: 62px; }
+        .warda-nav__crest-img { width: 44px; height: 50px; }
+        .warda-hero__img-frame { aspect-ratio: auto; height: clamp(470px, 70svh, 590px); }
+        .warda-hero__img { width: 100%; height: clamp(470px, 70svh, 590px); object-fit: cover; object-position: center 88%; }
       }
       .warda-boot-loader__logo {
         width: 58px;

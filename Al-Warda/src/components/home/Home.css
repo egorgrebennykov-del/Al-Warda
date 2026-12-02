@@ -36,7 +36,7 @@
 }
 
 .warda-hero__title {
-  font-family: "Cinzel Decorative", "Cinzel", "Cinzel Fallback", var(--second-font, Georgia, serif);
+  font-family: "Cinzel Decorative", "Cinzel Decorative Fallback", "Cinzel", "Cinzel Fallback", var(--second-font, Georgia, serif);
   font-size: clamp(2.8rem, 5.8vw, 5.0rem);
   font-weight: 700;
   line-height: 1.12;
