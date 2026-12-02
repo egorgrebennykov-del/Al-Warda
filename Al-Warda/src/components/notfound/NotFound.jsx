@@ -121,9 +121,9 @@ export default function NotFound() {
 
             {/* Floating golden sparkle particles */}
             <div className="not-found__floating-elements">
-              <i className="ri-sparkle-fill not-found__float-star not-found__float-star--1" />
-              <i className="ri-sparkle-line not-found__float-star not-found__float-star--2" />
-              <i className="ri-sparkles-fill not-found__float-star not-found__float-star--3" />
+              <i className="ri-sparkling-fill not-found__float-star not-found__float-star--1" />
+              <i className="ri-sparkling-line not-found__float-star not-found__float-star--2" />
+              <i className="ri-sparkling-2-fill not-found__float-star not-found__float-star--3" />
               <i className="ri-star-s-fill not-found__float-star not-found__float-star--4" />
             </div>
           </div>
@@ -203,7 +203,7 @@ export default function NotFound() {
             className="button not-found__btn not-found__btn--assistant"
             onClick={handleOpenAssistant}
           >
-            <i className="ri-sparkles-line not-found__btn-icon" />
+            <i className="ri-sparkling-2-line not-found__btn-icon" />
             <span className="not-found__btn-text">
               {t("notFound.askAssistant")}
             </span>
