@@ -652,6 +652,7 @@
   .warda-hero__subtitle {
     font-size: clamp(0.88rem, 3.5vw, 1.02rem);
     line-height: 1.4;
+    min-height: 2.8em;
     max-width: 340px;
     margin-bottom: 1.25rem;
   }
