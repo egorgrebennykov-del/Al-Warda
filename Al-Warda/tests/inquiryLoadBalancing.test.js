@@ -4,6 +4,11 @@ import { selectBalancedAdmin } from "../utils/inquiries.js";
 import { resolveUserRoles } from "../utils/auth.js";
 import { renderEmailTemplate } from "../server/resendEmailService.js";
 import { translateInquiryMessage } from "../server/wardaAssistantService.js";
+import {
+  MESSAGE_TTL_MS,
+  isMessageExpired,
+  pruneExpiredMessages,
+} from "../utils/messageRetention.js";
 
 test("selectBalancedAdmin distributes inquiries evenly across admins", () => {
   const admins = [
@@ -138,4 +143,27 @@ test("translateInquiryMessage detects Romanian and translates Russian admin repl
   assert.equal(translated.targetLang, "ro");
   assert.equal(translated.translated, true);
   assert.ok(translated.text.length > 0);
+});
+
+test("30-day message retention expires messages after exact 30 days to the minute", () => {
+  const sentAt = Date.parse("2026-09-01T12:34:00.000Z");
+  const msgOld = { id: "m1", timestamp: new Date(sentAt).toISOString(), text: "old" };
+  const msgFresh = {
+    id: "m2",
+    timestamp: new Date(sentAt + 60_000).toISOString(),
+    text: "fresh",
+  };
+
+  // 1 second before 30 days: still kept
+  assert.equal(isMessageExpired(msgOld, sentAt + MESSAGE_TTL_MS - 1000), false);
+  // Exactly 30 days later (12:34): expired and pruned
+  const at30Days = sentAt + MESSAGE_TTL_MS;
+  assert.equal(isMessageExpired(msgOld, at30Days), true);
+  assert.equal(isMessageExpired(msgFresh, at30Days), false);
+
+  const { messages, removedCount } = pruneExpiredMessages([msgOld, msgFresh], {
+    nowMs: at30Days,
+  });
+  assert.equal(removedCount, 1);
+  assert.deepEqual(messages.map((m) => m.id), ["m2"]);
 });

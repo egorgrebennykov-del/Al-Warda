@@ -1,5 +1,6 @@
 import { getAllUsers, resolveUserRoles, isPrivileged } from "./auth.js";
 import { restUrl } from "./restBase.js";
+import { pruneExpiredMessages } from "./messageRetention.js";
 
 async function dispatchGuestEmail({
   to,
@@ -212,6 +213,28 @@ export async function assignAdminForNewInquiry({ excludeUserId = null } = {}) {
 }
 
 /**
+ * Prunes messages older than 30 days from an inquiry's chat array
+ * and persists the cleanup to the database when expired messages are found.
+ */
+export function sanitizeInquiryRetention(inquiry, { persist = true } = {}) {
+  if (!inquiry || !Array.isArray(inquiry.chat)) return inquiry;
+  const { messages, removedCount } = pruneExpiredMessages(inquiry.chat);
+  if (removedCount === 0) return inquiry;
+
+  if (persist && inquiry.id) {
+    fetch(`${TABLE_URL}?id=eq.${encodeURIComponent(inquiry.id)}`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ chat: messages }),
+    }).catch((err) => {
+      console.warn("Could not persist 30-day inquiry cleanup:", err);
+    });
+  }
+
+  return { ...inquiry, chat: messages };
+}
+
+/**
  * Fetch a single inquiry by its ID.
  */
 export async function fetchInquiryById(inquiryId) {
@@ -222,7 +245,7 @@ export async function fetchInquiryById(inquiryId) {
   );
   if (!res.ok) return null;
   const data = await res.json();
-  return data?.[0] || null;
+  return data?.[0] ? sanitizeInquiryRetention(data[0]) : null;
 }
 
 /**
@@ -236,7 +259,7 @@ export async function fetchUserInquiry({ userId = null, userEmail = null }) {
       if (res.ok) {
         const list = await res.json();
         if (Array.isArray(list) && list.length > 0) {
-          return list[0];
+          return sanitizeInquiryRetention(list[0]);
         }
       }
     }
@@ -248,7 +271,7 @@ export async function fetchUserInquiry({ userId = null, userEmail = null }) {
       if (res.ok) {
         const list = await res.json();
         if (Array.isArray(list) && list.length > 0) {
-          return list[0];
+          return sanitizeInquiryRetention(list[0]);
         }
       }
     }
@@ -496,7 +519,9 @@ export async function sendInquiryMessage({
     );
   }
   const isGuest = Boolean(info.isGuest);
-  const currentChat = Array.isArray(inquiry.chat) ? inquiry.chat : [];
+  const currentChat = pruneExpiredMessages(
+    Array.isArray(inquiry.chat) ? inquiry.chat : [],
+  ).messages;
 
   const messageId = `msg_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`;
   const senderName =
@@ -815,7 +840,9 @@ export async function fetchAllInquiries(adminId = null) {
     if (!res.ok) return [];
     const data = (await res.json()) || [];
     return Array.isArray(data)
-      ? data.filter((i) => i.interlocutors_info?.adminId === adminId)
+      ? data
+          .filter((i) => i.interlocutors_info?.adminId === adminId)
+          .map((i) => sanitizeInquiryRetention(i))
       : [];
   } catch (err) {
     console.warn("Error fetching admin inquiries:", err);

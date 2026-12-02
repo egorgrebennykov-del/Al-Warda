@@ -6,6 +6,7 @@ import {
   BLAZO_STORE_ID,
 } from "../utils/blazoDelivery.js";
 import { isGeneratedProductImage } from "../utils/generatedProductImage.js";
+import { pruneExpiredMessages } from "../utils/messageRetention.js";
 import cachedArabianPerfumes from "./data/cachedArabianPerfumes.json" with { type: "json" };
 import {
   processWardaChat,
@@ -941,6 +942,57 @@ export default {
         },
         500,
       );
+    }
+  },
+
+  async scheduled(_event, env) {
+    const graphqlUrl = String(env?.NHOST_GRAPHQL_URL || "").trim();
+    const adminSecret = String(env?.NHOST_ADMIN_SECRET || "").trim();
+    if (!graphqlUrl || !adminSecret) return;
+
+    try {
+      const listRes = await fetch(graphqlUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-hasura-admin-secret": adminSecret,
+        },
+        body: JSON.stringify({
+          query: `query PruneInquiries { inquiries { id chat } }`,
+        }),
+      });
+      if (!listRes.ok) return;
+      const listJson = await listRes.json().catch(() => null);
+      const rows = listJson?.data?.inquiries;
+      if (!Array.isArray(rows) || rows.length === 0) return;
+
+      const nowMs = Date.now();
+      for (const row of rows) {
+        if (!row?.id || !Array.isArray(row.chat) || row.chat.length === 0) {
+          continue;
+        }
+        const { messages: pruned, removedCount } = pruneExpiredMessages(
+          row.chat,
+          { nowMs },
+        );
+        if (removedCount === 0) continue;
+
+        await fetch(graphqlUrl, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-hasura-admin-secret": adminSecret,
+          },
+          body: JSON.stringify({
+            query: `mutation UpdateInquiryChat($id: uuid!, $chat: jsonb!) {
+              update_inquiries_by_pk(pk_columns: { id: $id }, _set: { chat: $chat }) { id }
+            }`,
+            variables: { id: row.id, chat: pruned },
+          }),
+        }).catch(() => {});
+      }
+    } catch (err) {
+      console.warn("Scheduled 30-day inquiry retention cleanup failed:", err);
     }
   },
 };

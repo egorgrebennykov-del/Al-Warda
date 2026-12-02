@@ -9,10 +9,37 @@ import { addToCart, getCart } from "../../../utils/cart";
 import { useCartState } from "../../hooks/useCartState";
 import { getPerfumeUrl, getDefaultPerfumeVolumeOption } from "../../../utils/perfumesLite";
 import { isLoggedIn, getCookieUser, isPrivileged } from "../../../utils/auth";
+import { pruneExpiredMessages } from "../../../utils/messageRetention";
 import "./WardaAssistant.css";
 
 const STORAGE_KEY = "warda_assistant_history_v5";
 const DIALOG_LANG_KEY = "warda_assistant_dialog_lang_v1";
+
+function readWardaStorage(key) {
+  try {
+    return localStorage.getItem(key) ?? sessionStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeWardaStorage(key, value) {
+  try {
+    localStorage.setItem(key, value);
+    sessionStorage.setItem(key, value);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+function removeWardaStorage(key) {
+  try {
+    localStorage.removeItem(key);
+    sessionStorage.removeItem(key);
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 const isSearchQuery = (text) =>
   !/(корзин|в корзине|заказ|мои заказы|профиль|аккаунт|где найти|куда нажать|войти|пароль)/i.test(
@@ -185,13 +212,13 @@ export default function WardaAssistant() {
     };
   }, [isOpen]);
 
-  // Initialize messages from sessionStorage or default welcome
+  // Initialize messages from persistent storage (30-day TTL) or default welcome
   const [messages, setMessages] = useState(() => {
     try {
-      const savedLang = sessionStorage.getItem(DIALOG_LANG_KEY);
+      const savedLang = readWardaStorage(DIALOG_LANG_KEY);
       if (savedLang && savedLang !== language) {
-        sessionStorage.removeItem(STORAGE_KEY);
-        sessionStorage.setItem(DIALOG_LANG_KEY, language);
+        removeWardaStorage(STORAGE_KEY);
+        writeWardaStorage(DIALOG_LANG_KEY, language);
         return [
           {
             id: "msg-welcome",
@@ -203,13 +230,16 @@ export default function WardaAssistant() {
           },
         ];
       }
-      const saved = sessionStorage.getItem(STORAGE_KEY);
+      const saved = readWardaStorage(STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const { messages: active } = pruneExpiredMessages(parsed);
+          if (active.length > 0) return active;
+        }
       }
     } catch {
-      // Ignore sessionStorage errors
+      // Ignore storage errors
     }
     return [
       {
@@ -223,14 +253,35 @@ export default function WardaAssistant() {
     ];
   });
 
-  // Save conversation in sessionStorage
+  // Save conversation in persistent storage (pruning messages >= 30 days old)
   useEffect(() => {
-    try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
-    } catch {
-      // Ignore sessionStorage errors
-    }
+    const { messages: active } = pruneExpiredMessages(messages);
+    writeWardaStorage(STORAGE_KEY, JSON.stringify(active));
   }, [messages]);
+
+  // Periodically prune expired messages (>= 30 days old) while chat is mounted
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setMessages((prev) => {
+        const { messages: active, removedCount } = pruneExpiredMessages(prev);
+        if (removedCount === 0) return prev;
+        if (active.length === 0) {
+          return [
+            {
+              id: "msg-welcome",
+              role: "assistant",
+              content: t("assistant.welcome"),
+              emotion: "greeting",
+              timestamp: getNowIso(),
+              books: [],
+            },
+          ];
+        }
+        return active;
+      });
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [t]);
 
   // Track which language the current dialog is written in
   const messagesRef = useRef(messages);
@@ -238,7 +289,7 @@ export default function WardaAssistant() {
   const dialogLanguageRef = useRef(
     (() => {
       try {
-        return sessionStorage.getItem(DIALOG_LANG_KEY) || language;
+        return readWardaStorage(DIALOG_LANG_KEY) || language;
       } catch {
         return language;
       }
@@ -249,12 +300,8 @@ export default function WardaAssistant() {
   useEffect(() => {
     if (dialogLanguageRef.current === language) return;
     dialogLanguageRef.current = language;
-    try {
-      sessionStorage.setItem(DIALOG_LANG_KEY, language);
-      sessionStorage.removeItem(STORAGE_KEY);
-    } catch {
-      // Ignore sessionStorage errors
-    }
+    writeWardaStorage(DIALOG_LANG_KEY, language);
+    removeWardaStorage(STORAGE_KEY);
 
     setMessages([
       {
@@ -441,13 +488,9 @@ export default function WardaAssistant() {
     ];
     setMessages(freshWelcome);
     setEmotion("greeting");
-    sessionStorage.removeItem(STORAGE_KEY);
+    removeWardaStorage(STORAGE_KEY);
     dialogLanguageRef.current = language;
-    try {
-      sessionStorage.setItem(DIALOG_LANG_KEY, language);
-    } catch {
-      // Ignore sessionStorage errors
-    }
+    writeWardaStorage(DIALOG_LANG_KEY, language);
   };
 
   const handleSendMessage = async (textToSend) => {
