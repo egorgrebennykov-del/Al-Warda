@@ -17,15 +17,49 @@ const tokenCache = {
   expiresAtMs: 0,
 };
 
+function resolvePayPalCredentials(env = {}, environment = "sandbox") {
+  if (environment === "sandbox") {
+    const clientId = String(
+      env?.PAYPAL_SANDBOX_CLIENT_ID ||
+        env?.SANDBOX_PAYPAL_CLIENT_ID ||
+        env?.PAYPAL_TEST_CLIENT_ID ||
+        env?.PAYPAL_CLIENT_ID ||
+        env?.VITE_PAYPAL_CLIENT_ID ||
+        "",
+    ).trim();
+    const clientSecret = String(
+      env?.PAYPAL_SANDBOX_CLIENT_SECRET ||
+        env?.SANDBOX_PAYPAL_CLIENT_SECRET ||
+        env?.PAYPAL_TEST_CLIENT_SECRET ||
+        env?.PAYPAL_CLIENT_SECRET ||
+        env?.PAYPAL_SECRET ||
+        "",
+    ).trim();
+    return { clientId, clientSecret };
+  }
+  const clientId = String(
+    env?.PAYPAL_LIVE_CLIENT_ID ||
+      env?.PAYPAL_CLIENT_ID ||
+      env?.VITE_PAYPAL_CLIENT_ID ||
+      "",
+  ).trim();
+  const clientSecret = String(
+    env?.PAYPAL_LIVE_CLIENT_SECRET ||
+      env?.PAYPAL_CLIENT_SECRET ||
+      env?.PAYPAL_SECRET ||
+      "",
+  ).trim();
+  return { clientId, clientSecret };
+}
+
 export function getPayPalConfig(env = {}) {
-  const clientId = String(env?.PAYPAL_CLIENT_ID || env?.VITE_PAYPAL_CLIENT_ID || "").trim();
-  const clientSecret = String(env?.PAYPAL_CLIENT_SECRET || env?.PAYPAL_SECRET || "").trim();
   const rawEnv = String(
     env?.PAYPAL_ENVIRONMENT || env?.PAYPAL_MODE || env?.PAYPAL_ENV || "sandbox",
   )
     .trim()
     .toLowerCase();
   const environment = rawEnv === "live" || rawEnv === "production" ? "live" : "sandbox";
+  const { clientId, clientSecret } = resolvePayPalCredentials(env, environment);
   const webhookId = String(env?.PAYPAL_WEBHOOK_ID || "").trim();
   const baseUrl = environment === "live" ? LIVE_API_BASE : SANDBOX_API_BASE;
 
@@ -40,7 +74,7 @@ export function getPayPalConfig(env = {}) {
 
 export async function getPayPalAccessToken(env = {}) {
   const cfg = getPayPalConfig(env);
-  const clientSecret = String(env?.PAYPAL_CLIENT_SECRET || env?.PAYPAL_SECRET || "").trim();
+  const { clientSecret } = resolvePayPalCredentials(env, cfg.environment);
   if (!cfg.configured || !clientSecret) {
     throw new Error("PayPal credentials are not configured");
   }

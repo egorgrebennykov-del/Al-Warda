@@ -1454,7 +1454,7 @@ export default function Checkout() {
                 )}
 
                 {/* Final order button or PayPal Checkout Buttons */}
-                {paymentMethod === "paypal" && paypalConfig.enabled ? (
+                {paymentMethod === "paypal" && paypalConfig.enabled && !(isPrivileged(user) && isTestOrder) ? (
                   <PayPalCheckoutButtons
                     clientId={paypalConfig.clientId}
                     currency={paypalConfig.currency || "EUR"}
