@@ -7,6 +7,12 @@
     "command": "npm --prefix Al-Warda install && npm --prefix Al-Warda run build"
   },
   "vars": {
+    "ENVIRONMENT": "production",
+    "PRE_LAUNCH_MODE": "false",
+    "PAYPAL_ENVIRONMENT": "live",
+    "DISABLE_EXTERNAL_TRANSLATE": "true",
+    "DISABLE_EXTERNAL_AI": "true",
+    "NHOST_GRAPHQL_URL": "https://jopiirogydgupiwqiwac.graphql.eu-central-1.nhost.run/v1",
     "SUPABASE_URL": "https://mfvenfrmlkxqgvdtedet.supabase.co",
     "VITE_SUPABASE_URL": "https://mfvenfrmlkxqgvdtedet.supabase.co",
     "VITE_SUPABASE_ANON_KEY": "sb_publishable_lTPiPLbRAqlq5B1PzAE1Vw_nN58DXgB"

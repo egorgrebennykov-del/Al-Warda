@@ -18,9 +18,13 @@ const tokenCache = {
 };
 
 export function getPayPalConfig(env = {}) {
-  const clientId = String(env?.PAYPAL_CLIENT_ID || "").trim();
-  const clientSecret = String(env?.PAYPAL_CLIENT_SECRET || "").trim();
-  const rawEnv = String(env?.PAYPAL_ENVIRONMENT || "sandbox").trim().toLowerCase();
+  const clientId = String(env?.PAYPAL_CLIENT_ID || env?.VITE_PAYPAL_CLIENT_ID || "").trim();
+  const clientSecret = String(env?.PAYPAL_CLIENT_SECRET || env?.PAYPAL_SECRET || "").trim();
+  const rawEnv = String(
+    env?.PAYPAL_ENVIRONMENT || env?.PAYPAL_MODE || env?.PAYPAL_ENV || "sandbox",
+  )
+    .trim()
+    .toLowerCase();
   const environment = rawEnv === "live" || rawEnv === "production" ? "live" : "sandbox";
   const webhookId = String(env?.PAYPAL_WEBHOOK_ID || "").trim();
   const baseUrl = environment === "live" ? LIVE_API_BASE : SANDBOX_API_BASE;
@@ -36,7 +40,7 @@ export function getPayPalConfig(env = {}) {
 
 export async function getPayPalAccessToken(env = {}) {
   const cfg = getPayPalConfig(env);
-  const clientSecret = String(env?.PAYPAL_CLIENT_SECRET || "").trim();
+  const clientSecret = String(env?.PAYPAL_CLIENT_SECRET || env?.PAYPAL_SECRET || "").trim();
   if (!cfg.configured || !clientSecret) {
     throw new Error("PayPal credentials are not configured");
   }

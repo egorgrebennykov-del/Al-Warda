@@ -32,6 +32,15 @@ const KEYS = [
   "GH_TOKEN",
   "NHOST_GRAPHQL_URL",
   "NHOST_ADMIN_SECRET",
+  "SESSION_SECRET",
+  "PAYPAL_CLIENT_ID",
+  "VITE_PAYPAL_CLIENT_ID",
+  "PAYPAL_CLIENT_SECRET",
+  "PAYPAL_SECRET",
+  "PAYPAL_ENVIRONMENT",
+  "PAYPAL_MODE",
+  "PAYPAL_ENV",
+  "PAYPAL_WEBHOOK_ID",
 ];
 
 // Always write workerEnv.js — even with an empty object — so the static

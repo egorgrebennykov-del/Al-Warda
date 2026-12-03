@@ -2014,9 +2014,10 @@ export default {
 
       // PayPal Checkout: public non-secret configuration for frontend SDK
       if (method === "GET" && pathname === "/api/payments/paypal/config") {
-        const cfg = getPayPalConfig(env);
+        const paypalEnv = { ...(workerEnv || {}), ...(env || {}) };
+        const cfg = getPayPalConfig(paypalEnv);
         const preLaunchBlocked =
-          String(env?.PRE_LAUNCH_MODE || "").toLowerCase() === "true";
+          String(paypalEnv?.PRE_LAUNCH_MODE || "").toLowerCase() === "true";
         return jsonResponse(
           {
             enabled: cfg.configured && !preLaunchBlocked,
@@ -2031,7 +2032,8 @@ export default {
 
       // PayPal Checkout: server-side order calculation, DB persistence (orders_in_progress), and PayPal Orders v2 creation
       if (method === "POST" && pathname === "/api/payments/paypal/create-order") {
-        if (String(env?.PRE_LAUNCH_MODE || "").toLowerCase() === "true") {
+        const paypalEnv = { ...(workerEnv || {}), ...(env || {}) };
+        if (String(paypalEnv?.PRE_LAUNCH_MODE || "").toLowerCase() === "true") {
           return jsonResponse(
             {
               error:
@@ -2042,7 +2044,7 @@ export default {
           );
         }
         try {
-          const ppCfg = getPayPalConfig(env);
+          const ppCfg = getPayPalConfig(paypalEnv);
           if (!ppCfg.configured) {
             return jsonResponse(
               { error: "PayPal Checkout is not configured", code: "PAYPAL_NOT_CONFIGURED" },
@@ -2233,7 +2235,7 @@ export default {
           }
 
           const orderNumber = `AW-${Math.floor(100000 + Math.random() * 900000)}`;
-          const paypalOrder = await createPayPalOrder(env, {
+          const paypalOrder = await createPayPalOrder(paypalEnv, {
             orderNumber,
             currency: "EUR",
             itemsSubtotalEur: itemsSubtotal,
@@ -2337,7 +2339,8 @@ export default {
 
       // PayPal Checkout: server-side payment capture & verification
       if (method === "POST" && pathname === "/api/payments/paypal/capture-order") {
-        if (String(env?.PRE_LAUNCH_MODE || "").toLowerCase() === "true") {
+        const paypalEnv = { ...(workerEnv || {}), ...(env || {}) };
+        if (String(paypalEnv?.PRE_LAUNCH_MODE || "").toLowerCase() === "true") {
           return jsonResponse(
             {
               error:
@@ -2348,7 +2351,7 @@ export default {
           );
         }
         try {
-          const ppCfg = getPayPalConfig(env);
+          const ppCfg = getPayPalConfig(paypalEnv);
           if (!ppCfg.configured) {
             return jsonResponse(
               { error: "PayPal Checkout is not configured", code: "PAYPAL_NOT_CONFIGURED" },
@@ -2409,7 +2412,7 @@ export default {
             return jsonResponse({ ok: true, duplicate: true, order: cached.order }, 200);
           }
 
-          const capture = await capturePayPalOrder(env, {
+          const capture = await capturePayPalOrder(paypalEnv, {
             paypalOrderId,
             requestId: `capture:${paypalOrderId}`,
           });
@@ -2563,7 +2566,8 @@ export default {
             return jsonResponse({ error: "Invalid webhook payload" }, 400);
           }
 
-          const verification = await verifyPayPalWebhookSignature(env, {
+          const paypalEnv = { ...(workerEnv || {}), ...(env || {}) };
+          const verification = await verifyPayPalWebhookSignature(paypalEnv, {
             headers: request.headers,
             webhookEvent,
           });
