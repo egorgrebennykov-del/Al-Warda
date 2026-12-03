@@ -242,12 +242,16 @@ export default function Checkout() {
       .then((r) => (r.ok ? r.json() : null))
       .then((cfg) => {
         if (active && cfg && typeof cfg === "object") {
+          const isEnabled = Boolean(cfg.enabled && cfg.clientId);
           setPaypalConfig({
-            enabled: Boolean(cfg.enabled && cfg.clientId),
+            enabled: isEnabled,
             clientId: String(cfg.clientId || ""),
             environment: cfg.environment || "sandbox",
             currency: cfg.currency || "EUR",
           });
+          if (isEnabled) {
+            setPaymentMethod("paypal");
+          }
         }
       })
       .catch(() => {});
