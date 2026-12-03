@@ -26,6 +26,38 @@
         "description": "Authentic Arabian and niche luxury fragrances."
       }
     </script>
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Are all perfumes at Al-Warda 100% original?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Al-Warda Parfumes offers only original, factory-sealed full-size bottles, official brand discovery/gift sets, and official manufacturer samples. We never decant or rebottle fragrances."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which Arabian perfume houses are available?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Our curated catalog features Lattafa, Armaf, Afnan, Rasasi, Al Haramain, Swiss Arabian, Ajmal, Amouage, and Maison Alhambra across oud, gourmand, floral, amber, and fresh scent families."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Where do you deliver and how do returns work?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "We prepare deliveries in Bulgaria and across the European Union. Under EU consumer law, you have a 14-day right of withdrawal for unopened, factory-sealed fragrances."
+            }
+          }
+        ]
+      }
+    </script>
     <meta name="application-name" content="Al-Warda Parfumes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -239,28 +271,9 @@
         }
       }
     </style>
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="anonymous" />
     <link rel="preload" href="/assets/img/al-warda-header-logo-mobile.webp" as="image" type="image/webp" />
     <link rel="preload" href="/assets/img/perfumes/al-warda-hero-mobile-20261129.webp" as="image" type="image/webp" media="(max-width: 768px)" fetchpriority="high" />
     <link rel="preload" href="/assets/img/perfumes/al-warda-hero-20261129.webp" as="image" type="image/webp" media="(min-width: 769px)" fetchpriority="high" />
-    <link
-      rel="preload"
-      as="style"
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cinzel+Decorative:wght@700&family=Montserrat:wght@400;500;600;700&display=swap"
-    />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cinzel+Decorative:wght@700&family=Montserrat:wght@400;500;600;700&display=swap"
-      media="print"
-      onload="this.media='all'"
-    />
-    <noscript>
-      <link
-        rel="stylesheet"
-        href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700&family=Cinzel+Decorative:wght@700&family=Montserrat:wght@400;500;600;700&display=swap"
-      />
-    </noscript>
   </head>
   <body style="background-color: #080605;">
     <div id="root" style="background-color: #080605;">
@@ -280,6 +293,40 @@
         <span class="warda-boot-loader__subtitle">Parfumes</span>
         <div class="warda-boot-loader__bar"></div>
       </div>
+      <main class="warda-ssr-fallback" style="max-width:960px;margin:0 auto;padding:2rem;color:#f7ede2;">
+        <h1>Al-Warda Parfumes — Authentic Arabian &amp; Niche Luxury Fragrances</h1>
+        <p>
+          Discover original Arabian and niche perfumes at Al-Warda Parfumes. Every bottle in our curated catalog is an authentic, factory-sealed full-size flacon, official discovery/gift set, or official manufacturer sample — never decanted or rebottled.
+        </p>
+        <h2>Shop by Fragrance Family</h2>
+        <ul>
+          <li><a href="/featured?category=oud">Oud &amp; Woody Fragrances</a> — rich agarwood, sandalwood, cedar, and smoky resins.</li>
+          <li><a href="/featured?category=gourmand">Gourmand &amp; Vanilla Fragrances</a> — warm vanilla, praline, caramel, tonka bean, and spiced amber.</li>
+          <li><a href="/featured?category=floral">Floral &amp; Taif Rose Fragrances</a> — Arabian rose, jasmine, saffron, and white musk.</li>
+          <li><a href="/featured?category=fresh">Fresh &amp; Aquatic Fragrances</a> — crisp citrus, bergamot, marine notes, and clean woods.</li>
+          <li><a href="/sets">Official Discovery &amp; Gift Sets</a> — authentic multi-piece presentation boxes and manufacturer samples.</li>
+        </ul>
+        <h2>Featured Middle Eastern Perfume Houses</h2>
+        <p>
+          Explore fragrances from Lattafa, Armaf, Afnan, Rasasi, Al Haramain, Swiss Arabian, Ajmal, Amouage, and Maison Alhambra in our <a href="/featured">full fragrance catalog</a>.
+        </p>
+        <h2>Frequently Asked Questions</h2>
+        <h3>Are all perfumes at Al-Warda 100% original?</h3>
+        <p>Yes. Al-Warda sells only original full-size bottles, official gift sets, and official manufacturer samples. We never decant perfumes.</p>
+        <h3>Where do you deliver and what is your return policy?</h3>
+        <p>We serve customers in Bulgaria and the European Union, with a 14-day EU statutory right of withdrawal for unopened, factory-sealed cosmetics. Review our <a href="/shipping">Shipping Policy</a> and <a href="/returns-refunds">Returns and Refunds Policy</a>.</p>
+        <footer aria-label="Legal and compliance links">
+          <nav>
+            <a href="/terms">Terms and Conditions</a> |
+            <a href="/privacy-policy">Privacy Policy</a> |
+            <a href="/cookie-policy">Cookie Policy</a> |
+            <a href="/returns-refunds">Returns and Refunds</a> |
+            <a href="/shipping">Shipping and Delivery</a> |
+            <a href="/legal-information">Legal Information</a> |
+            <a href="/contact">Contact</a>
+          </nav>
+        </footer>
+      </main>
     </div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

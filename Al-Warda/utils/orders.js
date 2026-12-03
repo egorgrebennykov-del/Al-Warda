@@ -43,51 +43,55 @@ async function enrichOrderItemsWithAromadeal(items = []) {
   );
 }
 
+export const ORDER_PAYMENT_STATUSES = {
+  PENDING: "payment_pending",
+  RECEIVED: "payment_received",
+  REFUNDED: "refund",
+  CANCELLED: "cancellation",
+};
+
+export const ORDER_PAYMENT_METHODS = {
+  CASH_ON_DELIVERY: "cash_on_delivery",
+  CARD: "card_payment",
+  POSTAL_MONEY_TRANSFER: "postal_money_transfer",
+};
+
 export async function createOrderInProgress({
-  userId,
-  orderNumber,
   items,
   address,
-  itemsSubtotal,
-  shippingCost,
-  finalTotal,
-  coupon,
+  deliveryMethodId = "",
+  coupon = null,
+  paymentMethod = ORDER_PAYMENT_METHODS.CASH_ON_DELIVERY,
+  consents = null,
+  idempotencyKey = null,
 }) {
-  try {
-    const enrichedItems = await enrichOrderItemsWithAromadeal(items);
-    const aromadealCartUrl = buildAromadealCartPermalink(enrichedItems);
-    const response = await fetch(TABLE_URL, {
-      method: "POST",
-      headers: {
-        apikey: "",
-        Authorization: "",
-        "Content-Type": "application/json",
-        Prefer: "return=representation",
-      },
-      body: JSON.stringify({
-        user_id: userId,
-        link: aromadealCartUrl || null,
-        content: {
-          orderNumber,
-          items: enrichedItems,
-          address,
-          itemsSubtotal,
-          shippingCost,
-          finalTotal,
-          coupon: coupon || null,
-          aromadealCartUrl: aromadealCartUrl || null,
-          createdAt: new Date().toISOString(),
-        },
-        status: "in_progress",
-      }),
-    });
-    if (!response.ok) {
-      const err = await response.json().catch(() => null);
-      console.warn("Could not record order in orders_in_progress:", err);
-    }
-  } catch (err) {
-    console.warn("Error creating order:", err);
+  // Exclusive server-side order creation path: frontend never determines prices, totals, or payment status.
+  const response = await fetch("/api/orders", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      items: Array.isArray(items)
+        ? items.map((i) => ({
+            id: i.id,
+            quantity: Number(i.quantity) || 1,
+          }))
+        : [],
+      address,
+      deliveryMethodId,
+      couponCode: coupon?.code || null,
+      paymentMethod,
+      consents: consents || null,
+      idempotencyKey: idempotencyKey || null,
+    }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload?.order) {
+    throw new Error(payload?.error || "Failed to submit order");
   }
+  return payload.order;
 }
 
 export async function getUserOrders(userId) {

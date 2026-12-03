@@ -1,0 +1,155 @@
+.warda-gdpr-section {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(212, 175, 55, 0.25);
+  width: 100%;
+  text-align: left;
+}
+
+.warda-gdpr-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 1rem;
+}
+
+.warda-gdpr-tab-label {
+  font-size: 0.78rem;
+  color: #a89882;
+  padding: 0.35rem 0.65rem;
+  border: 1px solid rgba(197, 160, 89, 0.2);
+  border-radius: 6px;
+}
+
+.warda-gdpr-tab-link,
+.warda-gdpr-tab-btn {
+  padding: 0.45rem 0.85rem;
+  border-radius: 6px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  background: #14100b;
+  color: #d6c9b5;
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.warda-gdpr-tab-btn.is-active,
+.warda-gdpr-tab-link:hover,
+.warda-gdpr-tab-btn:hover {
+  background: rgba(212, 175, 55, 0.16);
+  color: #f3e5ab;
+  border-color: rgba(212, 175, 55, 0.6);
+}
+
+.warda-gdpr-tab-btn--danger {
+  border-color: rgba(248, 113, 113, 0.4);
+  color: #fca5a5;
+}
+
+.warda-gdpr-card {
+  background: #120e0a;
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  border-radius: 10px;
+  padding: 1.25rem;
+}
+
+.warda-gdpr-card--danger {
+  border-color: rgba(248, 113, 113, 0.4);
+}
+
+.warda-gdpr-title {
+  font-family: var(--second-font, "Cinzel", serif);
+  font-size: 1.05rem;
+  color: #e8d08d;
+  margin: 0 0 0.5rem;
+}
+
+.warda-gdpr-desc {
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: #d6c9b5;
+  margin: 0 0 0.5rem;
+}
+
+.warda-gdpr-note {
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: #a89882;
+  margin: 0 0 1rem;
+}
+
+.warda-gdpr-note a {
+  color: #d4af37;
+  text-decoration: underline;
+}
+
+.warda-gdpr-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.warda-gdpr-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  color: #cbbba0;
+}
+
+.warda-gdpr-form input,
+.warda-gdpr-form select,
+.warda-gdpr-form textarea {
+  width: 100%;
+  padding: 0.6rem 0.75rem;
+  border-radius: 6px;
+  background: #0b0806;
+  border: 1px solid rgba(197, 160, 89, 0.35);
+  color: #f7ede2;
+  font-size: 0.88rem;
+  font-family: inherit;
+}
+
+.warda-gdpr-submit-btn {
+  align-self: flex-start;
+  padding: 0.65rem 1.2rem;
+  border-radius: 6px;
+  background: #d4af37;
+  color: #080605;
+  border: none;
+  font-weight: 700;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.warda-gdpr-delete-btn {
+  padding: 0.65rem 1.2rem;
+  border-radius: 6px;
+  background: #991b1b;
+  color: #fff;
+  border: 1px solid #ef4444;
+  font-weight: 600;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.warda-gdpr-error {
+  padding: 0.6rem 0.8rem;
+  border-radius: 6px;
+  background: rgba(248, 113, 113, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.4);
+  color: #fca5a5;
+  font-size: 0.82rem;
+}
+
+.warda-gdpr-success {
+  padding: 0.6rem 0.8rem;
+  border-radius: 6px;
+  background: rgba(74, 222, 128, 0.12);
+  border: 1px solid rgba(74, 222, 128, 0.4);
+  color: #86efac;
+  font-size: 0.82rem;
+}

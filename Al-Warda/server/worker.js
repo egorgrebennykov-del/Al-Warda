@@ -27,6 +27,29 @@ Disallow: /api/
 Sitemap: ${SITE_ORIGIN}/sitemap.xml
 `;
 
+const LLMS_TXT_BODY = `# Al-Warda Parfumes
+
+> Online boutique offering authentic, factory-sealed Arabian and niche luxury fragrances (full-size bottles, official discovery/gift sets, and official manufacturer samples).
+
+## Catalog & Key Pages
+- [Home](${SITE_ORIGIN}/): Featured fragrance families, bestsellers, and frequently asked questions.
+- [Full Catalog](${SITE_ORIGIN}/featured): Filterable catalog of Arabian perfumes by brand, scent family, and verified olfactory notes.
+- [Discovery & Gift Sets](${SITE_ORIGIN}/sets): Official brand gift sets and manufacturer sample sets.
+- [About Al-Warda](${SITE_ORIGIN}/about): Brand story and authenticity commitment.
+
+## Brands Featured
+Lattafa, Armaf, Afnan, Rasasi, Al Haramain, Swiss Arabian, Ajmal, Amouage, Maison Alhambra.
+
+## Legal & Customer Policies
+- [Terms and Conditions](${SITE_ORIGIN}/terms)
+- [Privacy Policy](${SITE_ORIGIN}/privacy-policy)
+- [Cookie Policy](${SITE_ORIGIN}/cookie-policy)
+- [Returns and Refunds](${SITE_ORIGIN}/returns-refunds)
+- [Shipping and Delivery](${SITE_ORIGIN}/shipping)
+- [Legal Information](${SITE_ORIGIN}/legal-information)
+- [Contact](${SITE_ORIGIN}/contact)
+`;
+
 const STATIC_SITEMAP_ROUTES = [
   { path: "/", changefreq: "daily", priority: "1.0" },
   { path: "/featured", changefreq: "daily", priority: "0.9" },
@@ -36,6 +59,13 @@ const STATIC_SITEMAP_ROUTES = [
   { path: "/about", changefreq: "monthly", priority: "0.6" },
   { path: "/contacts", changefreq: "monthly", priority: "0.6" },
   { path: "/reviews", changefreq: "weekly", priority: "0.6" },
+  { path: "/terms", changefreq: "monthly", priority: "0.4" },
+  { path: "/privacy-policy", changefreq: "monthly", priority: "0.4" },
+  { path: "/cookie-policy", changefreq: "monthly", priority: "0.4" },
+  { path: "/returns-refunds", changefreq: "monthly", priority: "0.4" },
+  { path: "/shipping", changefreq: "monthly", priority: "0.4" },
+  { path: "/legal-information", changefreq: "monthly", priority: "0.4" },
+  { path: "/contact", changefreq: "monthly", priority: "0.4" },
 ];
 
 const STATIC_ASSET_EXT_RE =
@@ -45,7 +75,7 @@ const NOINDEX_ROUTE_RE =
   /^\/(?:login|signup|join|profile|orders|cart|checkout|privileged|admin|verify-email|404)(?:\/|$)/i;
 
 const KNOWN_SPA_ROUTE_RE =
-  /^\/(?:$|featured|shop|sets|try-and-discover|discovery|discount|new|about|testimonial|reviews|contacts|search(?:\/.*)?|perfume(?:\/[^/]+)?|book(?:\/[^/]+)?|cart|checkout|login|signup|join|profile|orders|privileged|admin(?:\/.*)?|verify-email)\/?$/i;
+  /^\/(?:$|featured|shop|sets|try-and-discover|discovery|discount|new|about|testimonial|reviews|contacts|contact|terms|privacy-policy|cookie-policy|returns-refunds|shipping|legal-information|search(?:\/.*)?|perfume(?:\/[^/]+)?|book(?:\/[^/]+)?|cart|checkout|login|signup|join|profile|orders|privileged|admin(?:\/.*)?|verify-email)\/?$/i;
 
 function escapeXml(value) {
   return String(value ?? "")
@@ -307,31 +337,28 @@ async function fetchInitialSmallAnnouncements(env) {
   }
 }
 
-const REPORT_ONLY_CSP = [
+const ENFORCED_CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com",
-  "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com data:",
-  "img-src 'self' data: blob: https://raw.githubusercontent.com https://*.supabase.co https://cdn.aromadeal.de https://aromadeal.de https://*.qogita.com",
-  "connect-src 'self' https://*.nhost.run https://*.supabase.co https://api.resend.com https://generativelanguage.googleapis.com https://translate.googleapis.com https://raw.githubusercontent.com",
+  "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
+  "font-src 'self' https://cdnjs.cloudflare.com data:",
+  "img-src 'self' data: blob: https://raw.githubusercontent.com https://cdn.aromadeal.de https://aromadeal.de https://*.qogita.com",
+  "connect-src 'self' https://raw.githubusercontent.com",
   "object-src 'none'",
   "base-uri 'self'",
   "frame-ancestors 'none'",
+  "form-action 'self'",
 ].join("; ");
 
 function applySecurityHeaders(headers, { includeCsp = false } = {}) {
-  headers.set("Strict-Transport-Security", "max-age=300");
+  headers.set("Strict-Transport-Security", "max-age=31536000; includeSubDomains");
   headers.set("X-Frame-Options", "DENY");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set("Cross-Origin-Opener-Policy", "same-origin");
-  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(), payment=()");
   if (includeCsp) {
-    headers.set(
-      "Content-Security-Policy",
-      "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
-    );
-    headers.set("Content-Security-Policy-Report-Only", REPORT_ONLY_CSP);
+    headers.set("Content-Security-Policy", ENFORCED_CSP);
   }
 }
 import cachedArabianPerfumes from "./data/cachedArabianPerfumes.json" with { type: "json" };
@@ -370,6 +397,17 @@ import {
   clearDescriptions,
 } from "./descriptionQueue.js";
 import { handleRestProxy } from "./hasuraProxy.js";
+import {
+  authorizeRestRequest,
+  getVerifiedSession,
+  isPrivilegedSession,
+  requireAdminSession,
+  revokeSessionFromRequest,
+  signSessionToken,
+} from "./authGuard.js";
+import { validateCouponForCart } from "../utils/coupons.js";
+
+const PROCESSED_ORDER_KEYS = new Map();
 import { handlePricingRequest } from "./pricingService.js";
 import { handleAromadealAdminRequest } from "./aromadealAdminService.js";
 
@@ -460,12 +498,18 @@ export function isReadyProduct(perfume) {
   return Boolean(completedProductPhoto(perfume));
 }
 
-function jsonResponse(body, status = 200) {
+function jsonResponse(body, status = 200, origin = SITE_ORIGIN) {
+  const allowedOrigin =
+    origin === SITE_ORIGIN ||
+    /^http:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?$/i.test(String(origin || ""))
+      ? origin
+      : SITE_ORIGIN;
   return new Response(JSON.stringify(body), {
     status,
     headers: {
       "Content-Type": "application/json; charset=utf-8",
-      "Access-Control-Allow-Origin": "*",
+      "Access-Control-Allow-Origin": allowedOrigin,
+      Vary: "Origin",
       "Access-Control-Allow-Methods": "GET, POST, OPTIONS, PATCH, DELETE",
       "Access-Control-Allow-Headers": "Content-Type, Authorization, apikey",
     },
@@ -661,16 +705,22 @@ export default {
         pathname.startsWith("/rest/v1/") ||
         pathname.startsWith("/api/rest/v1/")
       ) {
-        const hasAuth = Boolean(request.headers.get("authorization"));
+        const authz = await authorizeRestRequest(request, env);
+        if (authz.response) {
+          return authz.response;
+        }
+        const guardedRequest = authz.request || request;
+        const hasAuth = Boolean(guardedRequest.headers.get("authorization"));
         const edgeCache =
           method === "GET" &&
+          authz.cacheable === true &&
           !hasAuth &&
           typeof caches !== "undefined" &&
           caches.default
             ? caches.default
             : null;
         const edgeCacheKey = edgeCache
-          ? new Request(request.url, { method: "GET" })
+          ? new Request(guardedRequest.url, { method: "GET" })
           : null;
 
         if (edgeCache && edgeCacheKey) {
@@ -689,7 +739,7 @@ export default {
           }
         }
 
-        const restResponse = await handleRestProxy(request, env);
+        const restResponse = await handleRestProxy(guardedRequest, env);
         if (
           edgeCache &&
           edgeCacheKey &&
@@ -711,6 +761,12 @@ export default {
       if (method === "GET" && pathname === "/api/fragrance-notes") {
         return getFragranceNotes(request, env);
       }
+      // Global fail-closed admin authentication gate for all /api/admin/* endpoints
+      if (pathname.startsWith("/api/admin/")) {
+        const adminCheck = await requireAdminSession(request, env);
+        if (adminCheck.response) return adminCheck.response;
+      }
+
       if (
         method === "GET" &&
         pathname === "/api/admin/fragrance-notes/misses"
@@ -1137,6 +1193,8 @@ export default {
       }
 
       if (method === "POST" && pathname === "/api/translate-announcement") {
+        const adminCheck = await requireAdminSession(request, env);
+        if (adminCheck.response) return adminCheck.response;
         try {
           const body = await request.json().catch(() => ({}));
           const result = await translateAnnouncementText({ text: body?.text });
@@ -1161,6 +1219,8 @@ export default {
       }
 
       if (method === "POST" && pathname === "/api/enrich-perfume") {
+        const adminCheck = await requireAdminSession(request, env);
+        if (adminCheck.response) return adminCheck.response;
         try {
           const body = await request.json().catch(() => ({}));
           const result = await enrichPerfumeWithAI(body || {});
@@ -1186,10 +1246,14 @@ export default {
       }
 
       if (method === "POST" && pathname === "/api/email/test") {
+        const adminCheck = await requireAdminSession(request, env);
+        if (adminCheck.response) return adminCheck.response;
         return handleEmailTestRoute(request, env, jsonResponse);
       }
 
       if (method === "POST" && pathname === "/api/send-inquiry-email") {
+        const adminCheck = await requireAdminSession(request, env);
+        if (adminCheck.response) return adminCheck.response;
         try {
           const body = await request.json().catch(() => ({}));
           const { to, userName, subject, text, adminName } = body || {};
@@ -1220,6 +1284,513 @@ export default {
         return jsonResponse({ actions: actionStatuses });
       }
 
+      if (method === "POST" && pathname === "/api/auth/login") {
+        try {
+          const body = await request.json().catch(() => ({}));
+          const identifier = String(body?.identifier || body?.email || "").trim();
+          const password = String(body?.password || "");
+          if (!identifier || !password) {
+            return jsonResponse({ error: "Invalid email or password" }, 400);
+          }
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+          if (!graphqlUrl || !adminSecret) {
+            return jsonResponse({ error: "Authentication service unavailable" }, 503);
+          }
+          const gqlRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-hasura-admin-secret": adminSecret,
+            },
+            body: JSON.stringify({
+              query: `query LoginLookup($id: String!) {
+                app_user(where: { _or: [{ email: { _ilike: $id } }, { firstname: { _ilike: $id } }] }, limit: 1) {
+                  id
+                  firstname
+                  lastname
+                  email
+                  password_hash
+                  status
+                  role
+                }
+              }`,
+              variables: { id: identifier },
+            }),
+          });
+          if (!gqlRes.ok) {
+            return jsonResponse({ error: "Authentication lookup failed" }, 502);
+          }
+          const gqlJson = await gqlRes.json().catch(() => null);
+          const row = gqlJson?.data?.app_user?.[0] || null;
+          if (!row || !row.password_hash) {
+            return jsonResponse({ error: "Invalid email or password" }, 401);
+          }
+          const bcryptMod = await import("bcryptjs");
+          const bcrypt = bcryptMod.default || bcryptMod;
+          const valid = await bcrypt.compare(password, row.password_hash);
+          if (!valid) {
+            return jsonResponse({ error: "Invalid email or password" }, 401);
+          }
+          const safeUser = {
+            id: row.id,
+            firstName: row.firstname || "",
+            lastName: row.lastname || "",
+            email: row.email || "",
+            status: row.status || "user",
+            role: row.role || "user",
+          };
+          const isHttps = new URL(request.url).protocol === "https:";
+          const signedToken = await signSessionToken(safeUser, env);
+          const res = jsonResponse({ user: safeUser }, 200);
+          const headers = new Headers(res.headers);
+          headers.append(
+            "Set-Cookie",
+            `alwarda_session=${encodeURIComponent(signedToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 60 * 60}${isHttps ? "; Secure" : ""}`,
+          );
+          return new Response(res.body, { status: 200, headers });
+        } catch (err) {
+          return jsonResponse({ error: "Authentication failed" }, 500);
+        }
+      }
+
+      if (method === "GET" && pathname === "/api/auth/me") {
+        const session = await getVerifiedSession(request, env);
+        if (!session) {
+          return jsonResponse({ authenticated: false, user: null }, 401);
+        }
+        return jsonResponse({
+          authenticated: true,
+          user: {
+            id: session.uid,
+            firstName: session.firstName || "",
+            lastName: session.lastName || "",
+            email: session.email || "",
+            status: session.status || "user",
+            roles: Array.isArray(session.roles) ? session.roles : ["user"],
+            role: Array.isArray(session.roles) ? session.roles[0] || "user" : "user",
+          },
+        });
+      }
+
+      if (method === "POST" && pathname === "/api/auth/logout") {
+        const revokeRes = await revokeSessionFromRequest(request, env);
+        if (revokeRes && revokeRes.ok === false) {
+          return jsonResponse({ error: "Session revocation service unavailable" }, 503);
+        }
+        const isHttps = new URL(request.url).protocol === "https:";
+        const res = jsonResponse({ ok: true }, 200);
+        const headers = new Headers(res.headers);
+        headers.append(
+          "Set-Cookie",
+          `alwarda_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${isHttps ? "; Secure" : ""}`,
+        );
+        headers.append(
+          "Set-Cookie",
+          `user=; Path=/; SameSite=Lax; Max-Age=0${isHttps ? "; Secure" : ""}`,
+        );
+        return new Response(res.body, { status: 200, headers });
+      }
+
+      if (method === "POST" && pathname === "/api/gdpr/request") {
+        try {
+          const body = await request.json().catch(() => ({}));
+          const fullName = String(body?.fullName || "").trim();
+          const email = String(body?.email || "").trim().toLowerCase();
+          const requestType = String(body?.requestType || "").trim();
+          const details = String(body?.details || "").trim();
+          const ALLOWED_GDPR_TYPES = new Set([
+            "Access my personal data",
+            "Correct my personal data",
+            "Delete my personal data",
+            "Restrict processing",
+            "Object to processing",
+            "Data portability",
+            "Withdraw consent",
+            "Other privacy request",
+          ]);
+          if (!fullName || !email || !ALLOWED_GDPR_TYPES.has(requestType)) {
+            return jsonResponse({ error: "Invalid privacy request fields" }, 400);
+          }
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+          if (graphqlUrl && adminSecret) {
+            await fetch(graphqlUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-hasura-admin-secret": adminSecret,
+              },
+              body: JSON.stringify({
+                query: `mutation InsertGdprRequest($obj: inquiries_insert_input!) {
+                  insert_inquiries_one(object: $obj) { id }
+                }`,
+                variables: {
+                  obj: {
+                    interlocutors_info: {
+                      type: "gdpr_request",
+                      requestType,
+                      userId: body?.userId || null,
+                      userName: fullName,
+                      userEmail: email,
+                      submittedAt: new Date().toISOString(),
+                    },
+                    chat: [
+                      {
+                        sender: "user",
+                        text: `[GDPR Request: ${requestType}] ${details || "No additional details provided."}`,
+                        timestamp: new Date().toISOString(),
+                      },
+                    ],
+                    notifications_admin: 1,
+                    notifications_user: 0,
+                  },
+                },
+              }),
+            }).catch(() => {});
+          }
+          return jsonResponse({
+            ok: true,
+            message:
+              "Your request has been submitted. We may contact you to verify your identity before processing it.",
+          });
+        } catch {
+          return jsonResponse({ error: "Could not record privacy request" }, 500);
+        }
+      }
+
+      if (method === "POST" && pathname === "/api/gdpr/delete-account") {
+        try {
+          // Strictly require a cryptographically verified HMAC HttpOnly session cookie (never trust JS-accessible user cookie)
+          const verifiedSession = await getVerifiedSession(request, env);
+          const verifiedUid = verifiedSession?.uid || null;
+          const body = await request.json().catch(() => ({}));
+          const targetUserId = body?.userId;
+          if (!verifiedUid || !targetUserId || String(verifiedUid) !== String(targetUserId)) {
+            return jsonResponse({ error: "Unauthorized account deletion request" }, 401);
+          }
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+          if (graphqlUrl && adminSecret) {
+            await fetch(graphqlUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-hasura-admin-secret": adminSecret,
+              },
+              body: JSON.stringify({
+                query: `mutation DeleteUserAndCart($id: uuid!) {
+                  delete_cart(where: { user_id: { _eq: $id } }) { affected_rows }
+                  delete_app_user(where: { id: { _eq: $id } }) { affected_rows }
+                }`,
+                variables: { id: verifiedUid },
+              }),
+            }).catch(() => {});
+          }
+          await revokeSessionFromRequest(request, env);
+          const isHttps = new URL(request.url).protocol === "https:";
+          const res = jsonResponse({
+            ok: true,
+            retainedAccountingRecords: true,
+            message:
+              "Account deleted. Accounting and transaction records may be retained where required by applicable law.",
+          });
+          const headers = new Headers(res.headers);
+          headers.append(
+            "Set-Cookie",
+            `alwarda_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0${isHttps ? "; Secure" : ""}`,
+          );
+          headers.append(
+            "Set-Cookie",
+            `user=; Path=/; SameSite=Lax; Max-Age=0${isHttps ? "; Secure" : ""}`,
+          );
+          return new Response(res.body, { status: 200, headers });
+        } catch {
+          return jsonResponse({ error: "Could not process account deletion" }, 500);
+        }
+      }
+
+      if (method === "POST" && pathname === "/api/orders") {
+        try {
+          const session = await getVerifiedSession(request, env);
+          const body = await request.json().catch(() => null);
+          if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return jsonResponse({ error: "Invalid order request body" }, 400);
+          }
+          const paymentMethod = String(body.paymentMethod || "cash_on_delivery");
+          if (paymentMethod !== "cash_on_delivery") {
+            return jsonResponse(
+              { error: "Only cash_on_delivery is currently enabled without a verified payment gateway" },
+              400,
+            );
+          }
+          if (body.consents?.terms?.accepted !== true) {
+            return jsonResponse({ error: "Terms and Conditions acceptance is required" }, 400);
+          }
+          const rawItems = Array.isArray(body.items) ? body.items : [];
+          if (rawItems.length === 0 || rawItems.length > 50) {
+            return jsonResponse({ error: "Order must contain between 1 and 50 items" }, 400);
+          }
+          for (const it of rawItems) {
+            const qty = Number(it?.quantity);
+            if (!Number.isInteger(qty) || qty < 1 || qty > 50) {
+              return jsonResponse({ error: "Invalid item quantity" }, 400);
+            }
+          }
+          const idempotencyKey = String(body.idempotencyKey || "").trim();
+          const ownerScope = session ? String(session.uid) : "guest";
+          const scopedIdemKey = idempotencyKey ? `${ownerScope}:${idempotencyKey}` : "";
+          const payloadFingerprint = JSON.stringify({
+            items: rawItems.map((i) => ({ id: String(i.id), q: Number(i.quantity) })),
+            couponCode: body.couponCode ? String(body.couponCode).trim().toUpperCase() : null,
+            paymentMethod,
+          });
+
+          // Check DB-backed idempotency + concurrent in-flight lock
+          if (scopedIdemKey && PROCESSED_ORDER_KEYS.has(scopedIdemKey)) {
+            const existing = PROCESSED_ORDER_KEYS.get(scopedIdemKey);
+            if (existing.pending) {
+              return jsonResponse({ error: "Concurrent duplicate order request in progress" }, 409);
+            }
+            if (existing.fingerprint !== payloadFingerprint) {
+              return jsonResponse(
+                { error: "Idempotency key reused with incompatible order contents" },
+                409,
+              );
+            }
+            return jsonResponse({ ok: true, duplicate: true, order: existing.order }, 200);
+          }
+
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+          if (!graphqlUrl || !adminSecret) {
+            return jsonResponse({ error: "Order database unavailable" }, 503);
+          }
+
+          if (scopedIdemKey) {
+            PROCESSED_ORDER_KEYS.set(scopedIdemKey, { pending: true, fingerprint: payloadFingerprint });
+            // Also check database for persisted idempotency record across Worker restarts/isolates
+            const existingDbRes = await fetch(graphqlUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-hasura-admin-secret": adminSecret,
+              },
+              body: JSON.stringify({
+                query: `query LookupOrderIdempotency($key: String!, $uid: uuid) {
+                  orders_in_progress(
+                    where: {
+                      idempotency_key: { _eq: $key }
+                      user_id: { _eq: $uid }
+                    }
+                    limit: 1
+                  ) {
+                    id
+                    payload_hash
+                    content
+                  }
+                }`,
+                variables: { key: idempotencyKey, uid: session ? session.uid : null },
+              }),
+            }).catch(() => null);
+            const existingDbJson = existingDbRes?.ok ? await existingDbRes.json().catch(() => null) : null;
+            const dbMatch = existingDbJson?.data?.orders_in_progress?.[0] || null;
+            if (dbMatch) {
+              if (dbMatch.payload_hash && dbMatch.payload_hash !== payloadFingerprint) {
+                PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
+                return jsonResponse(
+                  { error: "Idempotency key reused with incompatible order contents" },
+                  409,
+                );
+              }
+              PROCESSED_ORDER_KEYS.set(scopedIdemKey, {
+                pending: false,
+                fingerprint: payloadFingerprint,
+                order: dbMatch.content,
+              });
+              return jsonResponse({ ok: true, duplicate: true, order: dbMatch.content }, 200);
+            }
+          }
+
+          // Fetch authoritative product prices & stock from stocks table
+          const stockIds = rawItems
+            .map((i) => Number(String(i.id || "").replace(/^stock-/, "")))
+            .filter((n) => Number.isInteger(n) && n > 0);
+          if (stockIds.length !== rawItems.length) {
+            return jsonResponse({ error: "All order items must reference valid database stock IDs" }, 400);
+          }
+
+          const stockRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-hasura-admin-secret": adminSecret,
+            },
+            body: JSON.stringify({
+              query: `query OrderStocks($ids: [Int!]!) {
+                stocks(where: { id: { _in: $ids } }) {
+                  id
+                  name
+                  price
+                  in_stock
+                  info
+                }
+              }`,
+              variables: { ids: stockIds },
+            }),
+          });
+          if (!stockRes.ok) {
+            return jsonResponse({ error: "Could not verify product prices" }, 502);
+          }
+          const stockJson = await stockRes.json().catch(() => null);
+          const dbRows = stockJson?.data?.stocks || [];
+          const stockMap = new Map(dbRows.map((r) => [Number(r.id), r]));
+
+          let itemsSubtotal = 0;
+          const verifiedItems = [];
+          for (const item of rawItems) {
+            const sid = Number(String(item.id || "").replace(/^stock-/, ""));
+            const dbItem = stockMap.get(sid);
+            if (!dbItem || dbItem.in_stock === false || dbItem.info?.googleTrends?.hiddenFromSite) {
+              return jsonResponse({ error: `Product ${sid} is unavailable or out of stock` }, 400);
+            }
+            const unitPrice = Number(dbItem.price);
+            if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+              return jsonResponse({ error: `Product ${sid} has invalid catalog price` }, 400);
+            }
+            const qty = Number(item.quantity);
+            itemsSubtotal += unitPrice * qty;
+            verifiedItems.push({
+              id: sid,
+              name: dbItem.name,
+              quantity: qty,
+              unitPriceEur: Number(unitPrice.toFixed(2)),
+              lineTotalEur: Number((unitPrice * qty).toFixed(2)),
+            });
+          }
+          itemsSubtotal = Number(itemsSubtotal.toFixed(2));
+
+          // Server-side shipping calculation
+          const addr = body.address && typeof body.address === "object" ? body.address : {};
+          const shippingQuote = calculateBlazoShippingQuote({
+            country: addr.country || "",
+            countryIso: addr.countryIso || "",
+            city: addr.city || "",
+            street: addr.street || "",
+            methodId: body.deliveryMethodId || "",
+            subtotalEur: itemsSubtotal,
+          });
+          let shippingCost = Number((shippingQuote?.shippingCostEur ?? 0).toFixed(2));
+
+          // Server-side coupon validation (never trust frontend discount amount)
+          let couponDeduction = 0;
+          let appliedCouponSnapshot = null;
+          if (body.couponCode) {
+            const cleanCode = String(body.couponCode).trim().toUpperCase();
+            const couponRes = await fetch(graphqlUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-hasura-admin-secret": adminSecret,
+              },
+              body: JSON.stringify({
+                query: `query LookupCoupon($code: String!) {
+                  coupons(where: { code: { _eq: $code } }, limit: 1) {
+                    id code name starts_at ends_at action
+                  }
+                }`,
+                variables: { code: cleanCode },
+              }),
+            });
+            const couponJson = couponRes.ok ? await couponRes.json().catch(() => null) : null;
+            const dbCoupon = couponJson?.data?.coupons?.[0] || null;
+            const validation = validateCouponForCart({
+              coupon: dbCoupon,
+              itemsSubtotal,
+              shippingCost,
+              user: session
+                ? { id: session.uid, status: session.status, roles: session.roles }
+                : null,
+              language: "en",
+            });
+            if (!validation.valid) {
+              return jsonResponse({ error: validation.error || "Invalid coupon" }, 400);
+            }
+            if (validation.isFreeShipping) {
+              couponDeduction = shippingCost;
+              shippingCost = 0;
+            } else {
+              couponDeduction = Number((validation.deduction || 0).toFixed(2));
+            }
+            appliedCouponSnapshot = {
+              id: dbCoupon.id,
+              code: dbCoupon.code,
+              deductionEur: couponDeduction,
+              isFreeShipping: Boolean(validation.isFreeShipping),
+            };
+          }
+
+          const finalTotal = Number(Math.max(0, itemsSubtotal + shippingCost - (appliedCouponSnapshot?.isFreeShipping ? 0 : couponDeduction)).toFixed(2));
+          const orderNumber = `AW-${Math.floor(100000 + Math.random() * 900000)}`;
+          const priceSnapshot = {
+            currency: "EUR",
+            itemsSubtotal,
+            shippingCost,
+            couponDeduction,
+            finalTotal,
+            calculatedAt: new Date().toISOString(),
+            immutable: true,
+          };
+
+          const orderRecord = {
+            orderNumber,
+            user_id: session ? session.uid : null,
+            status: "in_progress",
+            paymentMethod: "cash_on_delivery",
+            paymentStatus: "payment_pending",
+            items: verifiedItems,
+            address: addr,
+            coupon: appliedCouponSnapshot,
+            priceSnapshot,
+            consents: body.consents,
+            idempotencyKey: idempotencyKey || null,
+          };
+
+          const insertRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-hasura-admin-secret": adminSecret,
+            },
+            body: JSON.stringify({
+              query: `mutation InsertOrder($obj: orders_in_progress_insert_input!) {
+                insert_orders_in_progress_one(object: $obj) { id }
+              }`,
+              variables: {
+                obj: {
+                  user_id: orderRecord.user_id,
+                  status: "in_progress",
+                  idempotency_key: idempotencyKey || null,
+                  payload_hash: payloadFingerprint,
+                  content: orderRecord,
+                },
+              },
+            }),
+          });
+          if (!insertRes.ok) {
+            if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
+            return jsonResponse({ error: "Could not persist order" }, 502);
+          }
+
+          if (scopedIdemKey) {
+            PROCESSED_ORDER_KEYS.set(scopedIdemKey, {
+              pending: false,
+              fingerprint: payloadFingerprint,
+              order: orderRecord,
+            });
+          }
+          return jsonResponse({ ok: true, order: orderRecord }, 201);
+        } catch {
+          return jsonResponse({ error: "Order creation failed" }, 500);
+        }
+      }
+
       if (pathname.startsWith("/api/")) {
         return jsonResponse({ error: "Endpoint not found" }, 404);
       }
@@ -1246,6 +1817,19 @@ export default {
         });
         applySecurityHeaders(headers);
         return new Response(method === "HEAD" ? null : ROBOTS_TXT_BODY, {
+          status: 200,
+          headers,
+        });
+      }
+
+      // GEO: /llms.txt summary for AI assistants
+      if ((method === "GET" || method === "HEAD") && pathname === "/llms.txt") {
+        const headers = new Headers({
+          "Content-Type": "text/plain; charset=utf-8",
+          "Cache-Control": "public, max-age=3600",
+        });
+        applySecurityHeaders(headers);
+        return new Response(method === "HEAD" ? null : LLMS_TXT_BODY, {
           status: 200,
           headers,
         });

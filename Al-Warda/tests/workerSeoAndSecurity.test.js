@@ -70,10 +70,10 @@ test("worker returns 404 and noindex for unknown page routes while serving SPA s
   assert.equal(res.status, 404);
   assert.equal(res.headers.get("X-Robots-Tag"), "noindex, nofollow");
   assert.equal(res.headers.get("X-Frame-Options"), "DENY");
-  assert.equal(res.headers.get("Strict-Transport-Security"), "max-age=300");
+  assert.equal(res.headers.get("Strict-Transport-Security"), "max-age=31536000; includeSubDomains");
   assert.equal(res.headers.get("Cross-Origin-Opener-Policy"), "same-origin");
   assert.match(res.headers.get("Content-Security-Policy") || "", /frame-ancestors 'none'/);
-  assert.match(res.headers.get("Content-Security-Policy-Report-Only") || "", /default-src 'self'/);
+  assert.match(res.headers.get("Content-Security-Policy") || "", /default-src 'self'/);
 });
 
 test("worker returns 200 and noindex for /privileged admin route", async () => {

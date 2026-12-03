@@ -312,20 +312,46 @@ export default function Home() {
       ? formatVolume(defaultOpt.ml || defaultOpt.labelEn, language)
       : formatVolume(perfume.volume ? perfume.volume.split("/")[0].trim() : "", language);
     const inCart = isInCart(perfume, isSample ? defaultOpt.key : "full");
+    const productUrl = defaultOpt.isSecondLargest
+      ? (isSample ? `${getPerfumeUrl(perfume)}?sample=${defaultOpt.key}` : `${getPerfumeUrl(perfume)}?size=${defaultOpt.key}`)
+      : getPerfumeUrl(perfume);
+    const cartBtnLabel = inCart
+      ? `${t("featured.inBag")} (${t("featured.remove")}) — ${perfume.name}`
+      : isAdded
+        ? `${t("featured.added")} — ${perfume.name}`
+        : `${t("featured.addToCart")} — ${perfume.name}`;
 
     return (
       <OrnateCard
         key={perfume.id}
         className="warda-perfume-card"
-        onClick={() => handleProductClick(perfume)}
-        role="button"
-        tabIndex={0}
-        onKeyDown={(e) => e.key === "Enter" && handleProductClick(perfume)}
+        onClick={(e) => {
+          if (e.target.closest("a, button")) return;
+          handleProductClick(perfume);
+        }}
       >
-        <PerfumeCardMedia src={perfume.image} alt={perfume.name} />
+        <Link
+          to={productUrl}
+          className="warda-perfume-card__media-link"
+          tabIndex={-1}
+          aria-hidden="true"
+        >
+          <PerfumeCardMedia src={perfume.image} alt="" />
+        </Link>
 
         <div className="warda-perfume-card__info">
-          <h3 className="warda-perfume-card__title">{perfume.name}</h3>
+          <h3 className="warda-perfume-card__title">
+            <Link
+              to={productUrl}
+              className="warda-perfume-card__title-link"
+              onClick={() => {
+                const scrollKey = `warda_scroll_${window.location.pathname}${window.location.search}`;
+                sessionStorage.setItem(scrollKey, String(window.scrollY));
+              }}
+            >
+              {perfume.name}
+            </Link>
+          </h3>
           <p className="warda-perfume-card__notes">
             {perfume.brand}
             {displayVolume && (
@@ -345,7 +371,7 @@ export default function Home() {
             type="button"
             className={`warda-btn warda-btn--card ${inCart ? "warda-btn--in-cart" : isAdded ? "warda-btn--added" : ""}`}
             onClick={(e) => handleAddToCart(perfume, e)}
-            aria-label={inCart ? t("featured.remove") : `Add ${perfume.name} to cart`}
+            aria-label={cartBtnLabel}
             title={inCart ? t("featured.remove") : undefined}
           >
             {inCart ? (
@@ -541,6 +567,56 @@ export default function Home() {
           </section>
         </>
       )}
+
+      {/* 7. ANSWER-READY FAQ SECTION */}
+      <div className="container">
+        <SectionDivider
+          title="Frequently Asked Questions"
+          showMotif={true}
+        />
+      </div>
+      <section className="warda-home-faq container" aria-labelledby="home-faq-heading">
+        <h2 id="home-faq-heading" className="sr-only">
+          Frequently Asked Questions about Al-Warda Parfumes
+        </h2>
+        <div className="warda-home-faq__grid">
+          <details className="warda-home-faq__item" open>
+            <summary className="warda-home-faq__question">
+              Are all perfumes at Al-Warda 100% original?
+            </summary>
+            <p className="warda-home-faq__answer">
+              Yes. Al-Warda Parfumes offers only original, factory-sealed full-size bottles, official brand discovery/gift sets, and official manufacturer samples. We never decant or rebottle fragrances.
+            </p>
+          </details>
+          <details className="warda-home-faq__item">
+            <summary className="warda-home-faq__question">
+              Which Arabian perfume houses are available?
+            </summary>
+            <p className="warda-home-faq__answer">
+              Our curated catalog features renowned Middle Eastern and niche houses including Lattafa, Armaf, Afnan, Rasasi, Al Haramain, Swiss Arabian, Ajmal, Amouage, and Maison Alhambra across oud, gourmand, floral, amber, and fresh scent families.
+            </p>
+          </details>
+          <details className="warda-home-faq__item">
+            <summary className="warda-home-faq__question">
+              Where do you deliver and how do returns work?
+            </summary>
+            <p className="warda-home-faq__answer">
+              We prepare deliveries in Bulgaria and across the European Union. Under EU consumer law, you have a 14-day right of withdrawal for unopened, factory-sealed fragrances. See our{" "}
+              <Link to="/shipping" className="warda-home-faq__link">Shipping Policy</Link> and{" "}
+              <Link to="/returns-refunds" className="warda-home-faq__link">Returns &amp; Refunds Policy</Link> for full details.
+            </p>
+          </details>
+          <details className="warda-home-faq__item">
+            <summary className="warda-home-faq__question">
+              How can I choose the right fragrance notes?
+            </summary>
+            <p className="warda-home-faq__answer">
+              Every product page lists verified top, heart, and base notes. You can filter the{" "}
+              <Link to="/featured" className="warda-home-faq__link">full catalog</Link> by scent family, brand, or gender, or ask our perfume assistant Yasmin for tailored recommendations.
+            </p>
+          </details>
+        </div>
+      </section>
     </div>
   );
 }

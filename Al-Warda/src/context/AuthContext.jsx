@@ -7,9 +7,9 @@ import {
   useMemo,
 } from "react";
 import {
+  fetchSessionUser,
   getCookieUser,
   getProfile,
-  isLoggedIn as authIsLoggedIn,
   isPrivileged as checkIsPrivileged,
   login as authLogin,
   logout as authLogout,
@@ -23,31 +23,31 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => getCookieUser());
   const [loading, setLoading] = useState(true);
 
-  // Sync / refresh session from backend on mount
+  // Hydrate session exclusively from HttpOnly cookie via GET /api/auth/me
   useEffect(() => {
     let isMounted = true;
 
-    if (authIsLoggedIn()) {
-      getProfile()
-        .then((profile) => {
-          if (!isMounted) return;
-          if (profile) {
-            setUser(profile);
-          } else {
-            setUser(null);
-          }
-        })
-        .catch(() => {
-          if (!isMounted) return;
-          setUser(getCookieUser());
-        })
-        .finally(() => {
-          if (isMounted) setLoading(false);
-        });
-    } else {
-      setUser(null);
-      setLoading(false);
-    }
+    fetchSessionUser()
+      .then(async (sessionUser) => {
+        if (!isMounted) return;
+        if (!sessionUser) {
+          setUser(null);
+          return;
+        }
+        setUser(sessionUser);
+        try {
+          const profile = await getProfile();
+          if (isMounted && profile) setUser(profile);
+        } catch {
+          // Keep verified sessionUser
+        }
+      })
+      .catch(() => {
+        if (isMounted) setUser(null);
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
 
     return () => {
       isMounted = false;

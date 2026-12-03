@@ -10,6 +10,10 @@ import {
   loadPublicMarketPrices,
   getDefaultPerfumeVolumeOption,
 } from "../utils/perfumes.js";
+import {
+  isExternalAiDisabled,
+  redactPiiForExternalAi,
+} from "./piiRedaction.js";
 
 function resolveCustomerPriceEur(perfume, language = "") {
   const published = getPublishedMarketPrice(perfume, language);
@@ -40,10 +44,18 @@ const GEMINI_FAST_MODEL = "gemini-3.5-flash-lite";
 const GEMINI_TIMEOUT_MS = 6000;
 
 export async function fetchGtxTranslation(text, targetLang = "en", sourceLang = "auto") {
-  const clean = String(text || "").trim();
-  if (!clean) {
+  const raw = String(text || "").trim();
+  if (!raw) {
     return { text: "", detectedLang: sourceLang };
   }
+  // Unofficial client=gtx endpoint is disabled in production to prevent uncontracted PII transfers
+  if (
+    globalThis.process?.env?.ENVIRONMENT === "production" ||
+    globalThis.process?.env?.DISABLE_EXTERNAL_TRANSLATE === "true"
+  ) {
+    return { text: raw, detectedLang: sourceLang };
+  }
+  const clean = redactPiiForExternalAi(raw);
 
   const url = `https://translate.googleapis.com/translate_a/single?client=gtx&sl=${encodeURIComponent(sourceLang)}&tl=${encodeURIComponent(targetLang)}&dt=t&q=${encodeURIComponent(clean)}`;
 
@@ -51,7 +63,7 @@ export async function fetchGtxTranslation(text, targetLang = "en", sourceLang = 
     const mod = "node:https";
     const https = await import(/* @vite-ignore */ mod);
     return new Promise((resolve, reject) => {
-      const req = https.get(url, { rejectUnauthorized: false }, (res) => {
+      const req = https.get(url, (res) => {
         let data = "";
         res.on("data", (chunk) => (data += chunk));
         res.on("end", () => {
@@ -1282,7 +1294,8 @@ export async function callGeminiJson({
   maxOutputTokens = 450,
   temperature = 0.2,
 }) {
-  if (!apiKey) return null;
+  if (!apiKey || isExternalAiDisabled()) return null;
+  const safePrompt = redactPiiForExternalAi(String(prompt || ""));
 
   for (const model of GEMINI_MODELS) {
     const controller = new AbortController();
@@ -1290,7 +1303,7 @@ export async function callGeminiJson({
     try {
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
       const payload = {
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        contents: [{ role: "user", parts: [{ text: safePrompt }] }],
         generationConfig: {
           responseMimeType: "application/json",
           maxOutputTokens,

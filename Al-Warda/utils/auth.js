@@ -31,8 +31,20 @@ export function generateVerificationCode() {
   return String(Math.floor(100000 + Math.random() * 900000));
 }
 
-export const isLoggedIn = () =>
-  document.cookie.split("; ").some((c) => c.startsWith("user="));
+// In-memory authenticated user cache hydrated exclusively from HttpOnly session via GET /api/auth/me.
+// Never stores PII or privilege flags in JS-accessible document.cookie.
+let currentSessionUser = null;
+
+function clearLegacyUserCookie() {
+  if (typeof document === "undefined") return;
+  const secureAttr =
+    typeof window !== "undefined" && window.location?.protocol === "https:"
+      ? "; Secure"
+      : "";
+  document.cookie = `user=; max-age=0; path=/; SameSite=Lax${secureAttr}`;
+}
+
+export const isLoggedIn = () => Boolean(currentSessionUser && currentSessionUser.id);
 
 export function resolveUserRoles(user) {
   if (!user) return ["user"];
@@ -142,33 +154,60 @@ export function formatStatusName(status, language = "ru") {
 }
 
 export const setUserCookie = (user = {}) => {
-  if (!user) return;
+  if (!user || !user.id) {
+    currentSessionUser = null;
+    clearLegacyUserCookie();
+    return;
+  }
   const { id, role, status, roles } = user;
   const firstName = user.firstName ?? user.firstname ?? "";
   const lastName = user.lastName ?? user.lastname ?? "";
   const email = user.email || "";
   const userStatus = status || (role === "privileged" ? "privileged" : "user");
   const resolvedRoles = roles || resolveUserRoles({ role, status: userStatus });
-  const value = encodeURIComponent(
-    JSON.stringify({
-      id,
-      firstName,
-      lastName,
-      email,
-      status: userStatus,
-      role: resolvedRoles[0] || "user",
-      roles: resolvedRoles,
-    }),
-  );
-  document.cookie = `user=${value}; max-age=${7 * 24 * 60 * 60}; path=/; SameSite=Lax`;
+  currentSessionUser = {
+    id,
+    firstName,
+    lastName,
+    email,
+    status: userStatus,
+    role: resolvedRoles[0] || "user",
+    roles: resolvedRoles,
+  };
+  clearLegacyUserCookie();
 };
+
+export async function fetchSessionUser() {
+  try {
+    const res = await fetch("/api/auth/me", {
+      method: "GET",
+      credentials: "same-origin",
+    });
+    if (!res.ok) {
+      currentSessionUser = null;
+      clearLegacyUserCookie();
+      return null;
+    }
+    const payload = await res.json().catch(() => null);
+    if (!payload?.authenticated || !payload?.user?.id) {
+      currentSessionUser = null;
+      clearLegacyUserCookie();
+      return null;
+    }
+    setUserCookie(payload.user);
+    return currentSessionUser;
+  } catch {
+    currentSessionUser = null;
+    return null;
+  }
+}
 
 async function findByEmail(email) {
   const normalized = (email || "").trim();
   if (!normalized) return null;
   const encoded = encodeURIComponent(normalized);
   const response = await fetch(
-    `${TABLE_URL}?select=id,firstname,lastname,email,password_hash,status,role&or=(email.ilike.${encoded},firstname.ilike.${encoded})&limit=1`,
+    `${TABLE_URL}?select=id,firstname,lastname,email,status,role&or=(email.ilike.${encoded},firstname.ilike.${encoded})&limit=1`,
     { headers },
   );
   if (!response.ok) {
@@ -364,33 +403,35 @@ export async function register({
 
 export async function login(email, password) {
   const identifier = (email || "").trim();
-  if (!identifier) {
+  if (!identifier || !password) {
     throw new Error("Enter an email or login");
   }
-  const [user, bcrypt] = await Promise.all([
-    findByEmail(identifier),
-    getBcrypt(),
-  ]);
-  if (!user || !(await bcrypt.compare(password, user.password_hash))) {
-    throw new Error("Invalid email or password");
+  const response = await fetch("/api/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ identifier, password }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload?.user) {
+    throw new Error(payload?.error || "Invalid email or password");
   }
-  setUserCookie(user);
+  setUserCookie(payload.user);
+  return payload.user;
 }
 
 export function getCookieUser() {
-  if (typeof document === "undefined") return null;
-  const pair = document.cookie?.split("; ")?.find((c) => c.startsWith("user="));
-  if (!pair) return null;
-  try {
-    return JSON.parse(decodeURIComponent(pair.slice(5)));
-  } catch {
-    return null;
-  }
+  return currentSessionUser;
 }
 
 export function logout() {
-  if (typeof document !== "undefined") {
-    document.cookie = "user=; max-age=0; path=/; SameSite=Lax";
+  currentSessionUser = null;
+  clearLegacyUserCookie();
+  if (typeof fetch === "function") {
+    fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "same-origin",
+    }).catch(() => {});
   }
   invalidateProfileCache();
 }

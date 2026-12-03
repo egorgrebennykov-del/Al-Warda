@@ -1,0 +1,268 @@
+.warda-legal-page {
+  padding: 2.5rem 0 4rem;
+  color: #d6c9b5;
+}
+
+.warda-legal-layout {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 2.5rem;
+  align-items: start;
+}
+
+.warda-legal-sidebar {
+  position: sticky;
+  top: 6rem;
+}
+
+.warda-legal-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  background: #0e0b08;
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  border-radius: 10px;
+  padding: 0.9rem;
+}
+
+.warda-legal-nav__link,
+.warda-legal-nav__btn {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.55rem 0.75rem;
+  border-radius: 6px;
+  font-size: 0.84rem;
+  color: #c2b59b;
+  background: transparent;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.warda-legal-nav__link:hover,
+.warda-legal-nav__btn:hover {
+  background: rgba(212, 175, 55, 0.1);
+  color: #f3e5ab;
+}
+
+.warda-legal-nav__link--active {
+  background: rgba(212, 175, 55, 0.16);
+  color: #f3e5ab;
+  border-color: rgba(212, 175, 55, 0.45);
+  font-weight: 600;
+}
+
+.warda-legal-article {
+  background: #0d0a08;
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  border-radius: 12px;
+  padding: 2rem 2.25rem;
+}
+
+.warda-legal-title {
+  font-family: var(--second-font, "Cinzel", serif);
+  font-size: clamp(1.5rem, 3vw, 2.15rem);
+  color: #e8d08d;
+  margin: 0 0 1.25rem;
+}
+
+.warda-legal-draft-banner {
+  background: rgba(212, 175, 55, 0.08);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  border-radius: 8px;
+  padding: 0.9rem 1.1rem;
+  margin-bottom: 1.75rem;
+}
+
+.warda-legal-draft-banner__row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.45rem;
+}
+
+.warda-legal-draft-badge {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: rgba(212, 175, 55, 0.2);
+  color: #ffd768;
+  border: 1px solid rgba(212, 175, 55, 0.5);
+}
+
+.warda-legal-meta-pill {
+  display: inline-block;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  background: rgba(255, 255, 255, 0.05);
+  color: #c2b59b;
+  border: 1px solid rgba(197, 160, 89, 0.25);
+}
+
+.warda-legal-draft-banner__note {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: #cbbba0;
+}
+
+.warda-legal-body h2 {
+  font-family: var(--second-font, "Cinzel", serif);
+  font-size: 1.15rem;
+  color: #e8d08d;
+  margin: 1.75rem 0 0.7rem;
+}
+
+.warda-legal-body h3 {
+  font-family: var(--second-font, "Cinzel", serif);
+  font-size: 1rem;
+  color: #f3e5ab;
+  margin: 1.25rem 0 0.6rem;
+}
+
+.warda-legal-body p {
+  font-size: 0.92rem;
+  line-height: 1.7;
+  margin: 0 0 0.85rem;
+  color: #d6c9b5;
+}
+
+.warda-legal-body ul {
+  list-style: disc;
+  padding-left: 1.4rem;
+  margin: 0 0 1rem;
+}
+
+.warda-legal-body li {
+  font-size: 0.9rem;
+  line-height: 1.65;
+  margin-bottom: 0.3rem;
+  color: #cbbba0;
+}
+
+.warda-legal-body a,
+.warda-legal-inline-link {
+  color: #d4af37;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+
+.warda-legal-card {
+  background: #14100b;
+  border: 1px solid rgba(197, 160, 89, 0.28);
+  border-radius: 8px;
+  padding: 1rem 1.2rem;
+  margin: 0.75rem 0 1rem;
+}
+
+.warda-legal-action-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.65rem 1.15rem;
+  border-radius: 6px;
+  background: #1a140d;
+  color: #f3e5ab;
+  border: 1px solid rgba(212, 175, 55, 0.6);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  margin-top: 0.5rem;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.warda-legal-action-btn:hover {
+  background: #d4af37;
+  color: #080605;
+}
+
+.warda-legal-action-btn--secondary {
+  background: transparent;
+  color: #c2b59b;
+}
+
+.warda-withdrawal-section {
+  margin-top: 2rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid rgba(212, 175, 55, 0.25);
+}
+
+.warda-withdrawal-form {
+  margin-top: 1.25rem;
+}
+
+.warda-withdrawal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+}
+
+.warda-withdrawal-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-size: 0.82rem;
+  color: #cbbba0;
+}
+
+.warda-withdrawal-grid input {
+  padding: 0.6rem 0.75rem;
+  border-radius: 6px;
+  background: #14100b;
+  border: 1px solid rgba(197, 160, 89, 0.35);
+  color: #f7ede2;
+  font-size: 0.88rem;
+}
+
+.warda-withdrawal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.warda-withdrawal-preview {
+  margin-top: 1rem;
+  padding: 1rem;
+  background: #120e0a;
+  border: 1px solid rgba(197, 160, 89, 0.3);
+  border-radius: 8px;
+  font-size: 0.82rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  color: #f3e5ab;
+}
+
+@media (max-width: 900px) {
+  .warda-legal-layout {
+    grid-template-columns: 1fr;
+    gap: 1.25rem;
+  }
+  .warda-legal-sidebar {
+    position: static;
+  }
+  .warda-legal-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .warda-legal-nav__link,
+  .warda-legal-nav__btn {
+    width: auto;
+  }
+  .warda-legal-article {
+    padding: 1.35rem 1.15rem;
+  }
+  .warda-withdrawal-grid {
+    grid-template-columns: 1fr;
+  }
+}

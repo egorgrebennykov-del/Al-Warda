@@ -8,6 +8,7 @@ import {
 import { useLanguage } from "../../context/languageContext";
 import { useAuth } from "../../context/AuthContext";
 import { useConfirm } from "../../context/ConfirmContext";
+import PrivacyRightsSection from "./PrivacyRightsSection";
 import "./Profile.css";
 
 function TruncatedField({
@@ -353,6 +354,14 @@ export default function Profile() {
             >
               {t("auth.logout")}
             </button>
+
+            <PrivacyRightsSection
+              profile={profile}
+              onAccountDeleted={() => {
+                authLogout();
+                navigate("/");
+              }}
+            />
           </>
         )}
       </div>

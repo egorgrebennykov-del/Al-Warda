@@ -123,7 +123,8 @@ export default function Header({ theme, isLight, onSearch }) {
     if (isAdminOrDev) return;
     const checkUnread = async () => {
       try {
-        const guestEmail = localStorage.getItem("warda_guest_inquiry_email");
+        const guestEmail = sessionStorage.getItem("warda_guest_inquiry_email");
+        try { localStorage.removeItem("warda_guest_inquiry_email"); } catch {}
         const activeUserId = loggedIn ? user?.id : null;
         if (!activeUserId && !guestEmail) return;
         const inq = await fetchUserInquiry({
@@ -572,7 +573,7 @@ export default function Header({ theme, isLight, onSearch }) {
                   setIsDropdownOpen(false);
                 }}
                 title={t("nav.selectLanguage")}
-                aria-label={t("nav.selectLanguage")}
+                aria-label={`${language.toUpperCase()} — ${t("nav.selectLanguage")}`}
                 aria-haspopup="listbox"
                 aria-expanded={isLangDropdownOpen}
               >
@@ -631,7 +632,7 @@ export default function Header({ theme, isLight, onSearch }) {
                   setIsDropdownOpen(false);
                 }}
                 title={t("nav.selectCurrency")}
-                aria-label={t("nav.selectCurrency")}
+                aria-label={`${currency === "EUR" ? "€" : currency === "RON" ? "lei" : "Fr"} — ${t("nav.selectCurrency")}`}
                 aria-haspopup="listbox"
                 aria-expanded={isCurrencyDropdownOpen}
               >

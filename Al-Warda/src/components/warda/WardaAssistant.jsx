@@ -18,7 +18,8 @@ const DIALOG_LANG_KEY = "warda_assistant_dialog_lang_v1";
 
 function readWardaStorage(key) {
   try {
-    return localStorage.getItem(key) ?? sessionStorage.getItem(key);
+    // Session-only storage: avoid indefinite localStorage retention of chat history containing potential PII
+    return sessionStorage.getItem(key);
   } catch {
     return null;
   }
@@ -26,8 +27,9 @@ function readWardaStorage(key) {
 
 function writeWardaStorage(key, value) {
   try {
-    localStorage.setItem(key, value);
     sessionStorage.setItem(key, value);
+    // Proactively clear any legacy localStorage copy
+    localStorage.removeItem(key);
   } catch {
     // Ignore storage errors
   }
@@ -35,8 +37,8 @@ function writeWardaStorage(key, value) {
 
 function removeWardaStorage(key) {
   try {
-    localStorage.removeItem(key);
     sessionStorage.removeItem(key);
+    localStorage.removeItem(key);
   } catch {
     // Ignore storage errors
   }

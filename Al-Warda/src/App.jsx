@@ -11,6 +11,7 @@ import Footer from "./components/footer/Footer";
 import Header from "./components/header/Header";
 import Home from "./components/home/Home";
 import SmallAnnouncements from "./components/announcements/SmallAnnouncements";
+import CookieConsent from "./components/legal/CookieConsent";
 import CriticalIcon from "./components/common/CriticalIcon";
 import { ensureRemixIcons } from "./utils/loadRemixIcons";
 import { isLoggedIn } from "../utils/auth";
@@ -75,6 +76,7 @@ const loadSignUp = () => import("./components/signup/SignUp");
 const loadJoin = () => import("./components/join/Join");
 const loadNotFound = () => import("./components/notfound/NotFound");
 const loadWardaAssistant = () => import("./components/warda/WardaAssistant");
+const loadLegalPage = () => import("./components/legal/LegalPage");
 
 const Featured = lazy(loadFeatured);
 const Sets = lazy(loadSets);
@@ -95,6 +97,7 @@ const SignUp = lazy(loadSignUp);
 const Join = lazy(loadJoin);
 const NotFound = lazy(loadNotFound);
 const WardaAssistant = lazy(loadWardaAssistant);
+const LegalPage = lazy(loadLegalPage);
 
 function DeferredWardaAssistant() {
   const [ready, setReady] = useState(false);
@@ -591,6 +594,13 @@ function App() {
           <Route path="/testimonial" element={<About />} />
           <Route path="/reviews" element={<Testimonial />} />
           <Route path="/contacts" element={<Contacts />} />
+          <Route path="/contact" element={<LegalPage slug="contact" />} />
+          <Route path="/terms" element={<LegalPage slug="terms" />} />
+          <Route path="/privacy-policy" element={<LegalPage slug="privacy-policy" />} />
+          <Route path="/cookie-policy" element={<LegalPage slug="cookie-policy" />} />
+          <Route path="/returns-refunds" element={<LegalPage slug="returns-refunds" />} />
+          <Route path="/shipping" element={<LegalPage slug="shipping" />} />
+          <Route path="/legal-information" element={<LegalPage slug="legal-information" />} />
           <Route path="/404" element={<NotFound />} />
           <Route path="*" element={<NotFound />} />
         </Routes>
@@ -598,6 +608,7 @@ function App() {
 
       <main className="main"></main>
       <DeferredWardaAssistant />
+      <CookieConsent />
       <Footer />
       <button
         type="button"

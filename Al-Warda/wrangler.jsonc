@@ -8,7 +8,6 @@
     "command": "npm install --prefer-offline --no-audit --no-fund && npm run build",
   },
   "vars": {
-    "VITE_SUPABASE_ANON_KEY": "sb_publishable_lTPiPLbRAqlq5B1PzAE1Vw_nN58DXgB",
     "NHOST_GRAPHQL_URL": "https://jopiirogydgupiwqiwac.graphql.eu-central-1.nhost.run/v1",
   },
   "triggers": {

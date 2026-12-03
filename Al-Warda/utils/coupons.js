@@ -116,6 +116,28 @@ export function validateCouponForCart({
 
   const act = coupon.action || {};
 
+  // Security compliance: restrict public 100% test coupons (e.g. TEST) to privileged accounts only
+  const normalizedCode = String(coupon.code || "").trim().toUpperCase();
+  const isPrivilegedAccount =
+    user?.status === "privileged" ||
+    user?.role === "privileged" ||
+    (Array.isArray(user?.roles) &&
+      (user.roles.includes("admin") || user.roles.includes("developer")));
+  if (
+    !isPrivilegedAccount &&
+    (normalizedCode === "TEST" ||
+      (act.type === "percent" && Number(act.percent) >= 100))
+  ) {
+    return {
+      valid: false,
+      error:
+        language === "ru"
+          ? "Тестовый купон недоступен для обычных заказов"
+          : "Test coupon is not available for public orders",
+      deduction: 0,
+    };
+  }
+
   // Check target audience
   const target = act.target || {};
   if (

@@ -1,0 +1,859 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import {
+  COOKIE_CONSENT_KEY,
+  COOKIE_CONSENT_VERSION,
+  acceptAllCookies,
+  getCookieConsent,
+  hasConsentFor,
+  rejectOptionalCookies,
+  runIfConsented,
+  saveCookieConsent,
+} from "../src/utils/cookieConsent.js";
+import {
+  LEGAL_PAGE_REGISTRY,
+  MODEL_WITHDRAWAL_FORM_TEXT,
+  PUBLICATION_STATUS,
+} from "../src/data/legalPagesData.js";
+import { validateCouponForCart } from "../utils/coupons.js";
+import {
+  ORDER_PAYMENT_METHODS,
+  ORDER_PAYMENT_STATUSES,
+  createOrderInProgress,
+} from "../utils/orders.js";
+import worker from "../server/worker.js";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, "..");
+
+function createMockStorage() {
+  const store = new Map();
+  return {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: (k) => store.delete(k),
+    clear: () => store.clear(),
+  };
+}
+
+test("Cookie consent: defaults to disabled for optional categories and gates scripts", () => {
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = createMockStorage();
+  try {
+    assert.equal(getCookieConsent(), null);
+    assert.equal(hasConsentFor("necessary"), true);
+    assert.equal(hasConsentFor("analytics"), false);
+    assert.equal(hasConsentFor("marketing"), false);
+
+    let ran = false;
+    assert.equal(runIfConsented("analytics", () => { ran = true; }), false);
+    assert.equal(ran, false);
+
+    // Accept all
+    const accepted = acceptAllCookies();
+    assert.equal(accepted.version, COOKIE_CONSENT_VERSION);
+    assert.equal(accepted.analytics, true);
+    assert.equal(accepted.marketing, true);
+    assert.equal(hasConsentFor("analytics"), true);
+    assert.equal(runIfConsented("analytics", () => { ran = true; }), true);
+    assert.equal(ran, true);
+
+    // Custom selection: analytics only
+    const custom = saveCookieConsent({ analytics: true, marketing: false, decision: "custom" });
+    assert.equal(custom.analytics, true);
+    assert.equal(custom.marketing, false);
+    assert.equal(hasConsentFor("analytics"), true);
+    assert.equal(hasConsentFor("marketing"), false);
+
+    // Reject / withdraw optional consent
+    const rejected = rejectOptionalCookies();
+    assert.equal(rejected.analytics, false);
+    assert.equal(rejected.marketing, false);
+    assert.equal(hasConsentFor("necessary"), true);
+    assert.equal(hasConsentFor("analytics"), false);
+    assert.equal(hasConsentFor("marketing"), false);
+    assert.ok(globalThis.localStorage.getItem(COOKIE_CONSENT_KEY));
+  } finally {
+    globalThis.localStorage = prevLS;
+  }
+});
+
+test("Legal pages registry: all 7 routes exist, marked draft/awaiting info, never approved with placeholders", () => {
+  const expectedRoutes = [
+    "/terms",
+    "/privacy-policy",
+    "/cookie-policy",
+    "/returns-refunds",
+    "/shipping",
+    "/legal-information",
+    "/contact",
+  ];
+  const routes = LEGAL_PAGE_REGISTRY.map((p) => p.route);
+  for (const r of expectedRoutes) {
+    assert.ok(routes.includes(r), `Missing legal route ${r}`);
+  }
+  for (const page of LEGAL_PAGE_REGISTRY) {
+    if (page.unresolvedPlaceholders.length > 0) {
+      assert.notEqual(
+        page.publicationStatus,
+        PUBLICATION_STATUS.APPROVED,
+        `Page ${page.route} has unresolved placeholders and must not be marked Approved`,
+      );
+    }
+  }
+  assert.ok(MODEL_WITHDRAWAL_FORM_TEXT.includes("Model Withdrawal Form"));
+  assert.ok(MODEL_WITHDRAWAL_FORM_TEXT.includes("This form is optional."));
+});
+
+test("Legal pages & UI texts: exact required checkout, cookie, and GDPR texts exist in components", () => {
+  const checkoutSrc = fs.readFileSync(
+    path.join(ROOT, "src/components/checkout/Checkout.jsx"),
+    "utf8",
+  );
+  assert.ok(checkoutSrc.includes("Order with obligation to pay"));
+  assert.ok(checkoutSrc.includes("I have read and agree to the"));
+  assert.ok(checkoutSrc.includes("Please read our"));
+  assert.ok(
+    checkoutSrc.includes(
+      "I would like to receive promotional emails and updates from",
+    ),
+  );
+  assert.ok(
+    checkoutSrc.includes(
+      "Your order has been received. Payment will be collected upon delivery, subject to the selected delivery service.",
+    ),
+  );
+  assert.ok(
+    checkoutSrc.includes(
+      "Your order has been received. Payment has not yet been confirmed.",
+    ),
+  );
+
+  const gdprSrc = fs.readFileSync(
+    path.join(ROOT, "src/components/profile/PrivacyRightsSection.jsx"),
+    "utf8",
+  );
+  assert.ok(gdprSrc.includes("Personal Data Request"));
+  assert.ok(gdprSrc.includes("Submit privacy request"));
+  assert.ok(
+    gdprSrc.includes(
+      "Your request has been submitted. We may contact you to verify your identity before processing it.",
+    ),
+  );
+
+  const footerSrc = fs.readFileSync(
+    path.join(ROOT, "src/components/footer/Footer.jsx"),
+    "utf8",
+  );
+  assert.ok(footerSrc.includes("Cookie Settings"));
+  assert.ok(!footerSrc.includes(">VISA<"), "Footer must not claim unverified VISA card payments");
+  assert.ok(!footerSrc.includes(">Mastercard<"), "Footer must not claim unverified Mastercard payments");
+});
+
+test("Security: password_hash is never exposed in hasuraProxy PUBLIC_COLUMNS or auth findByEmail", () => {
+  const proxySrc = fs.readFileSync(
+    path.join(ROOT, "server/hasuraProxy.js"),
+    "utf8",
+  );
+  assert.ok(
+    !proxySrc.includes('"password_hash"'),
+    "hasuraProxy PUBLIC_COLUMNS must never expose password_hash",
+  );
+
+  const authSrc = fs.readFileSync(path.join(ROOT, "utils/auth.js"), "utf8");
+  assert.ok(
+    !authSrc.includes("select=id,firstname,lastname,email,password_hash"),
+    "auth.js findByEmail must never request password_hash from browser",
+  );
+  assert.ok(
+    authSrc.includes('fetch("/api/auth/login"'),
+    "auth.js login must authenticate via server-side /api/auth/login",
+  );
+});
+
+test("Security: public 100% TEST coupon is blocked for regular customers", () => {
+  const testCoupon = {
+    id: 1,
+    code: "TEST",
+    action: { type: "percent", percent: 100 },
+  };
+  const publicResult = validateCouponForCart({
+    coupon: testCoupon,
+    itemsSubtotal: 100,
+    shippingCost: 5,
+    user: { id: "u-1", status: "user", roles: ["user"] },
+    language: "en",
+  });
+  assert.equal(publicResult.valid, false);
+  assert.equal(publicResult.deduction, 0);
+
+  const adminResult = validateCouponForCart({
+    coupon: testCoupon,
+    itemsSubtotal: 100,
+    shippingCost: 5,
+    user: { id: "admin-1", status: "privileged", roles: ["admin"] },
+    language: "en",
+  });
+  assert.equal(adminResult.valid, true);
+});
+
+test("Checkout orders: createOrderInProgress exclusively posts to /api/orders without client price/paymentStatus authority", async () => {
+  const prevFetch = globalThis.fetch;
+  let capturedUrl = null;
+  let capturedBody = null;
+  globalThis.fetch = async (url, opts) => {
+    capturedUrl = url;
+    capturedBody = JSON.parse(opts.body);
+    return new Response(
+      JSON.stringify({
+        ok: true,
+        order: {
+          orderNumber: "AW-123456",
+          paymentStatus: ORDER_PAYMENT_STATUSES.PENDING,
+          priceSnapshot: { itemsSubtotal: 50, shippingCost: 5, finalTotal: 55 },
+        },
+      }),
+      { status: 201, headers: { "Content-Type": "application/json" } },
+    );
+  };
+  try {
+    const order = await createOrderInProgress({
+      items: [{ id: 42, quantity: 1, price: 0.01 }],
+      address: { city: "Nessebar", street: "Test 1" },
+      paymentMethod: ORDER_PAYMENT_METHODS.CASH_ON_DELIVERY,
+      idempotencyKey: "idem-client-1",
+    });
+    assert.equal(capturedUrl, "/api/orders");
+    assert.equal(capturedBody.items[0].price, undefined, "Frontend must not send unit prices");
+    assert.equal(capturedBody.paymentStatus, undefined, "Frontend must not send paymentStatus");
+    assert.equal(order.paymentStatus, ORDER_PAYMENT_STATUSES.PENDING);
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test("Worker: GDPR endpoints validate requests and reject unauthorized account deletion", async () => {
+  const badGdprReq = new Request("https://al-warda.egor-grebennykov.workers.dev/api/gdpr/request", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ fullName: "", email: "", requestType: "Invalid" }),
+  });
+  const badRes = await worker.fetch(badGdprReq, {}, {});
+  assert.equal(badRes.status, 400);
+
+  const okGdprReq = new Request("https://al-warda.egor-grebennykov.workers.dev/api/gdpr/request", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      fullName: "Jane Doe",
+      email: "jane@example.com",
+      requestType: "Access my personal data",
+      details: "Please export my data.",
+    }),
+  });
+  const okRes = await worker.fetch(okGdprReq, {}, {});
+  assert.equal(okRes.status, 200);
+  const okJson = await okRes.json();
+  assert.equal(okJson.ok, true);
+
+  // Unauthorized account deletion (no session cookie) must return 401
+  const unauthDelReq = new Request("https://al-warda.egor-grebennykov.workers.dev/api/gdpr/delete-account", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ userId: "victim-user-id" }),
+  });
+  const unauthDelRes = await worker.fetch(unauthDelReq, {}, {});
+  assert.equal(unauthDelRes.status, 401);
+
+  // Logout clears HttpOnly session cookie
+  const logoutReq = new Request("https://al-warda.egor-grebennykov.workers.dev/api/auth/logout", {
+    method: "POST",
+  });
+  const logoutRes = await worker.fetch(logoutReq, {}, {});
+  assert.equal(logoutRes.status, 200);
+  const setCookie = logoutRes.headers.get("set-cookie") || "";
+  assert.ok(setCookie.includes("alwarda_session="));
+  assert.ok(setCookie.includes("HttpOnly"));
+  assert.ok(setCookie.includes("Max-Age=0"));
+});
+
+test("Worker: all 7 legal routes return HTTP 200 (not 404)", async () => {
+  const mockEnv = {
+    ASSETS: {
+      fetch: async () =>
+        new Response("<!doctype html><html><head></head><body><div id='root'></div></body></html>", {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        }),
+    },
+  };
+  for (const page of LEGAL_PAGE_REGISTRY) {
+    const req = new Request(`https://al-warda.egor-grebennykov.workers.dev${page.route}`);
+    const res = await worker.fetch(req, mockEnv, {});
+    assert.equal(res.status, 200, `Expected 200 for ${page.route}`);
+  }
+});
+
+import {
+  authorizeRestRequest,
+  signSessionToken,
+  verifySessionToken,
+} from "../server/authGuard.js";
+
+test("Security negative tests: forged cookies and unauthenticated /api/rest/v1/* access are blocked", async () => {
+  const env = { SESSION_SECRET: "test-hmac-secret-123" };
+
+  // 1. Unauthenticated access to user, orders, inquiries, and mutations on stocks
+  for (const [method, url] of [
+    ["GET", "https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/user"],
+    ["GET", "https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/orders_in_progress"],
+    ["GET", "https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/inquiries"],
+    ["PATCH", "https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/stocks?id=eq.1"],
+    ["DELETE", "https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/coupons?id=eq.1"],
+  ]) {
+    const req = new Request(url, { method });
+    const res = await worker.fetch(req, env, {});
+    assert.equal(res.status, 401, `Expected 401 for unauthenticated ${method} ${url}`);
+  }
+
+  // 2. Forged unsigned alwarda_session or forged JS-accessible user cookie with admin role
+  const forgedAdminCookie = `alwarda_session=${btoa(JSON.stringify({ uid: "victim", status: "privileged", roles: ["admin"] }))}; user=${encodeURIComponent(JSON.stringify({ id: "victim", status: "privileged", role: "admin" }))}`;
+  const forgedDelReq = new Request("https://al-warda.egor-grebennykov.workers.dev/api/gdpr/delete-account", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", cookie: forgedAdminCookie },
+    body: JSON.stringify({ userId: "victim" }),
+  });
+  const forgedDelRes = await worker.fetch(forgedDelReq, env, {});
+  assert.equal(forgedDelRes.status, 401, "Forged unsigned session/user cookies must be rejected");
+});
+
+test("Security negative tests: ordinary customer cannot access other users, escalate privileges, alter prices, or mark paid", async () => {
+  const env = { SESSION_SECRET: "test-hmac-secret-123" };
+  const tokenA = await signSessionToken(
+    { id: "user-A", email: "a@example.com", status: "user", roles: ["user"] },
+    env,
+  );
+  const cookieA = `alwarda_session=${encodeURIComponent(tokenA)}`;
+
+  // Cannot read user-B orders
+  const resOtherOrders = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/orders_in_progress?user_id=eq.user-B", {
+      headers: { cookie: cookieA },
+    }),
+    env,
+    {},
+  );
+  assert.equal(resOtherOrders.status, 403);
+
+  // Cannot read user-B profile
+  const resOtherUser = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/user?id=eq.user-B", {
+      headers: { cookie: cookieA },
+    }),
+    env,
+    {},
+  );
+  assert.equal(resOtherUser.status, 403);
+
+  // Cannot modify product prices or stock
+  const resStockPatch = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/stocks?id=eq.1", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", cookie: cookieA },
+      body: JSON.stringify({ price: 0.01 }),
+    }),
+    env,
+    {},
+  );
+  assert.equal(resStockPatch.status, 403);
+
+  // Cannot PATCH order payment status
+  const resOrderPatch = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/orders_in_progress?id=eq.1", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", cookie: cookieA },
+      body: JSON.stringify({ status: "completed" }),
+    }),
+    env,
+    {},
+  );
+  assert.equal(resOrderPatch.status, 403);
+
+  // Privilege escalation fields are stripped from self-PATCH on /api/rest/v1/user
+  const selfPatchAuthz = await authorizeRestRequest(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/user?id=eq.user-A", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json", cookie: cookieA },
+      body: JSON.stringify({ firstname: "Alice", status: "privileged", role: ["admin"] }),
+    }),
+    env,
+  );
+  assert.ok(!selfPatchAuthz.response);
+  const sanitizedPatchBody = await selfPatchAuthz.request.json();
+  assert.equal(sanitizedPatchBody.firstname, "Alice");
+  assert.equal(sanitizedPatchBody.status, undefined);
+  assert.equal(sanitizedPatchBody.role, undefined);
+
+  // Legacy POST /api/rest/v1/orders_in_progress is now BLOCKED (403) for ordinary customers
+  const legacyOrderRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/orders_in_progress", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie: cookieA },
+      body: JSON.stringify({
+        user_id: "user-B",
+        status: "completed",
+        content: { paymentMethod: "cash_on_delivery", paymentStatus: "payment_received", itemsSubtotal: 50, finalTotal: 55 },
+      }),
+    }),
+    env,
+    {},
+  );
+  assert.equal(legacyOrderRes.status, 403, "Ordinary customer must not use legacy REST order creation");
+
+  // Cannot delete user-B account
+  const delOtherRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/gdpr/delete-account", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie: cookieA },
+      body: JSON.stringify({ userId: "user-B" }),
+    }),
+    env,
+    {},
+  );
+  assert.equal(delOtherRes.status, 401);
+
+  // Logout revokes HMAC token server-side
+  const verifiedBefore = await verifySessionToken(tokenA, env);
+  assert.equal(verifiedBefore?.uid, "user-A");
+  const logoutRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/auth/logout", {
+      method: "POST",
+      headers: { cookie: cookieA },
+    }),
+    env,
+    {},
+  );
+  assert.equal(logoutRes.status, 200);
+  const verifiedAfter = await verifySessionToken(tokenA, env);
+  assert.equal(verifiedAfter, null, "Revoked session token must fail verification after logout");
+});
+
+test("Adversarial bypass tests: duplicate params, or= filter, PUT method, cart POST injection, inquiries IDOR, and /api/admin/* gates", async () => {
+  const env = { SESSION_SECRET: "test-hmac-secret-123" };
+  const tokenA = await signSessionToken(
+    { id: "user-A", email: "a@example.com", status: "user", roles: ["user"] },
+    env,
+  );
+  const cookieA = `alwarda_session=${encodeURIComponent(tokenA)}`;
+
+  // 1. Duplicate parameter bypass (?user_id=eq.user-A&user_id=eq.user-B) must be rejected
+  const dupRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/orders_in_progress?user_id=eq.user-A&user_id=eq.user-B", {
+      headers: { cookie: cookieA },
+    }),
+    env,
+    {},
+  );
+  assert.equal(dupRes.status, 403, "Duplicate user_id parameter bypass must be blocked");
+
+  // 2. or= filter bypass (?id=eq.user-A&or=(id.eq.user-B)) must be rejected
+  const orRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/user?id=eq.user-A&or=(id.eq.user-B)", {
+      headers: { cookie: cookieA },
+    }),
+    env,
+    {},
+  );
+  assert.equal(orRes.status, 403, "or= filter bypass must be blocked");
+
+  // 3. Unsupported PUT method must fail closed (405)
+  const putRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/user?id=eq.user-A", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json", cookie: cookieA },
+      body: JSON.stringify({ status: "privileged" }),
+    }),
+    env,
+    {},
+  );
+  assert.equal(putRes.status, 405, "PUT method must be rejected");
+
+  // 4. Bulk registration bypass must be blocked (400)
+  const bulkRegRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/user", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify([{ email: "x@x.com", status: "privileged" }]),
+    }),
+    env,
+    {},
+  );
+  assert.equal(bulkRegRes.status, 400, "Bulk user registration must be rejected");
+
+  // 5. Cart POST binds user_id to authenticated session (prevents injecting into user-B's cart)
+  const cartAuthz = await authorizeRestRequest(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/cart", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", cookie: cookieA },
+      body: JSON.stringify({ user_id: "user-B", title: "Injected", price: 10, quantity: 1 }),
+    }),
+    env,
+  );
+  assert.ok(!cartAuthz.response);
+  const cartBody = await cartAuthz.request.json();
+  assert.equal(cartBody.user_id, "user-A");
+
+  // 6. Inquiries IDOR (?id=eq.999) blocked for ordinary customer
+  const inqRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/inquiries?id=eq.999", {
+      headers: { cookie: cookieA },
+    }),
+    env,
+    {},
+  );
+  assert.equal(inqRes.status, 403);
+
+  // 7. Non-REST /api/admin/* and email/AI admin endpoints require verified admin session
+  for (const [method, url] of [
+    ["GET", "https://al-warda.egor-grebennykov.workers.dev/api/admin/products"],
+    ["POST", "https://al-warda.egor-grebennykov.workers.dev/api/admin/products/delete"],
+    ["POST", "https://al-warda.egor-grebennykov.workers.dev/api/admin/settings"],
+    ["POST", "https://al-warda.egor-grebennykov.workers.dev/api/send-inquiry-email"],
+    ["POST", "https://al-warda.egor-grebennykov.workers.dev/api/email/test"],
+    ["POST", "https://al-warda.egor-grebennykov.workers.dev/api/translate-announcement"],
+    ["POST", "https://al-warda.egor-grebennykov.workers.dev/api/enrich-perfume"],
+  ]) {
+    const anonRes = await worker.fetch(new Request(url, { method }), env, {});
+    assert.equal(anonRes.status, 401, `Anonymous ${method} ${url} must be 401`);
+    const custRes = await worker.fetch(
+      new Request(url, { method, headers: { cookie: cookieA } }),
+      env,
+      {},
+    );
+    assert.equal(custRes.status, 403, `Ordinary customer ${method} ${url} must be 403`);
+  }
+
+  // 8. Expired token is rejected
+  const expiredToken = await signSessionToken(
+    { id: "user-A", email: "a@example.com", status: "user", roles: ["user"] },
+    env,
+    { ttlMs: -1000 },
+  );
+  assert.equal(await verifySessionToken(expiredToken, env), null, "Expired token must fail verification");
+});
+
+test("Server-side POST /api/orders: recomputes prices from DB, blocks client price tampering, enforces idempotency and payment_pending", async () => {
+  const prevFetch = globalThis.fetch;
+  const env = {
+    SESSION_SECRET: "test-hmac-secret-123",
+    NHOST_GRAPHQL_URL: "https://mock-nhost.local/v1/graphql",
+    NHOST_ADMIN_SECRET: "mock-admin-secret",
+  };
+  const tokenA = await signSessionToken(
+    { id: "user-A", email: "a@example.com", status: "user", roles: ["user"] },
+    env,
+  );
+  const cookieA = `alwarda_session=${encodeURIComponent(tokenA)}`;
+
+  let insertedOrderObj = null;
+  globalThis.fetch = async (_url, opts) => {
+    const body = JSON.parse(opts.body);
+    if (body.query.includes("OrderStocks")) {
+      return new Response(
+        JSON.stringify({
+          data: {
+            stocks: [{ id: 42, name: "Lattafa Khamrah", price: 45.0, in_stock: true, info: {} }],
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    if (body.query.includes("InsertOrder")) {
+      insertedOrderObj = body.variables.obj;
+      return new Response(JSON.stringify({ data: { insert_orders_in_progress_one: { id: 777 } } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify({ data: {} }), { status: 200 });
+  };
+
+  try {
+    // Attacker tries to submit unit price 0.01 and paymentStatus: payment_received
+    const orderReqBody = {
+      items: [{ id: 42, price: 0.01, quantity: 2 }],
+      itemsSubtotal: 0.02,
+      finalTotal: 0.02,
+      paymentMethod: "cash_on_delivery",
+      paymentStatus: "payment_received",
+      address: { country: "Bulgaria", countryIso: "BG", city: "Nessebar", street: "Main 1" },
+      consents: { terms: { accepted: true, version: "1.0" } },
+      idempotencyKey: "idem-order-42-unique",
+    };
+
+    const res1 = await worker.fetch(
+      new Request("https://al-warda.egor-grebennykov.workers.dev/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie: cookieA },
+        body: JSON.stringify(orderReqBody),
+      }),
+      env,
+      {},
+    );
+    assert.equal(res1.status, 201);
+    const json1 = await res1.json();
+    // Server MUST ignore attacker's 0.01 and use DB price 45.0 * 2 = 90.00!
+    assert.equal(json1.order.priceSnapshot.itemsSubtotal, 90);
+    assert.equal(json1.order.paymentStatus, "payment_pending");
+    assert.equal(json1.order.user_id, "user-A");
+    assert.equal(json1.order.priceSnapshot.immutable, true);
+    assert.ok(insertedOrderObj);
+
+    // Identical retry with same idempotencyKey returns original order (200) without creating a duplicate
+    const res2 = await worker.fetch(
+      new Request("https://al-warda.egor-grebennykov.workers.dev/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie: cookieA },
+        body: JSON.stringify(orderReqBody),
+      }),
+      env,
+      {},
+    );
+    assert.equal(res2.status, 200);
+    const json2 = await res2.json();
+    assert.equal(json2.duplicate, true);
+    assert.equal(json2.order.orderNumber, json1.order.orderNumber);
+
+    // Reusing same idempotencyKey with incompatible order contents returns 409 conflict
+    const res3 = await worker.fetch(
+      new Request("https://al-warda.egor-grebennykov.workers.dev/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie: cookieA },
+        body: JSON.stringify({
+          ...orderReqBody,
+          items: [{ id: 42, quantity: 5 }],
+        }),
+      }),
+      env,
+      {},
+    );
+    assert.equal(res3.status, 409, "Reusing idempotencyKey with different payload must return 409");
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});
+
+import { createMemoryRevocationKv } from "../server/authGuard.js";
+import { redactPiiForExternalAi } from "../server/piiRedaction.js";
+
+test("Phase 1/3/6/9: KV revocation across instances, missing secret/KV fail-closed, GET /api/auth/me, PII redaction, and enforced CSP", async () => {
+  // 1. KV revocation persists across separate simulated Worker instances
+  const sharedKv = createMemoryRevocationKv();
+  const envInstance1 = {
+    ENVIRONMENT: "production",
+    SESSION_SECRET: "strong-prod-secret-xyz",
+    SESSION_REVOCATION_KV: sharedKv,
+  };
+  const envInstance2 = {
+    ENVIRONMENT: "production",
+    SESSION_SECRET: "strong-prod-secret-xyz",
+    SESSION_REVOCATION_KV: sharedKv,
+  };
+
+  const token = await signSessionToken(
+    { id: "cust-99", firstName: "Elena", email: "elena@example.com", status: "user", roles: ["user"] },
+    envInstance1,
+  );
+  const cookie = `alwarda_session=${encodeURIComponent(token)}`;
+
+  // GET /api/auth/me succeeds on instance 2
+  const meRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/auth/me", {
+      headers: { cookie },
+    }),
+    envInstance2,
+    {},
+  );
+  assert.equal(meRes.status, 200);
+  const meJson = await meRes.json();
+  assert.equal(meJson.authenticated, true);
+  assert.equal(meJson.user.id, "cust-99");
+  assert.equal(meJson.user.password_hash, undefined);
+
+  // Logout on instance 1 revokes in shared KV -> instance 2 immediately rejects token (401)
+  const logoutRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/auth/logout", {
+      method: "POST",
+      headers: { cookie },
+    }),
+    envInstance1,
+    {},
+  );
+  assert.equal(logoutRes.status, 200);
+  const meAfterLogout = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/auth/me", {
+      headers: { cookie },
+    }),
+    envInstance2,
+    {},
+  );
+  assert.equal(meAfterLogout.status, 401, "Revoked token must be rejected across Worker instances");
+
+  // 2. Unavailable KV in production fails closed
+  const noKvProdEnv = {
+    ENVIRONMENT: "production",
+    SESSION_SECRET: "strong-prod-secret-xyz",
+  };
+  assert.equal(
+    await verifySessionToken(token, noKvProdEnv),
+    null,
+    "Missing KV in production must fail closed",
+  );
+
+  // 3. PII redaction before Gemini / external AI
+  const rawPrompt =
+    "Hi, I am John (john.doe@example.com), phone +359 879 405 078, card 4532 1111 2222 3333, order AW-998877, address ул. Морска 12, alwarda_session=secret123. Recommend a 100ml vanilla oud perfume.";
+  const scrubbed = redactPiiForExternalAi(rawPrompt);
+  assert.ok(!scrubbed.includes("john.doe@example.com"));
+  assert.ok(!scrubbed.includes("405 078"));
+  assert.ok(!scrubbed.includes("4532 1111"));
+  assert.ok(!scrubbed.includes("AW-998877"));
+  assert.ok(!scrubbed.includes("secret123"));
+  assert.ok(scrubbed.includes("100ml vanilla oud perfume"), "Perfume query content must be preserved");
+
+  // 4. Enforced CSP, HSTS, Permissions-Policy headers on HTML response
+  const mockAssetsEnv = {
+    ASSETS: {
+      fetch: async () =>
+        new Response("<!doctype html><html><head></head><body><div id='root'></div></body></html>", {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        }),
+    },
+  };
+  const htmlRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/terms"),
+    mockAssetsEnv,
+    {},
+  );
+  const csp = htmlRes.headers.get("content-security-policy") || "";
+  assert.ok(csp.includes("default-src 'self'"));
+  assert.ok(csp.includes("frame-ancestors 'none'"));
+  assert.ok(!csp.includes("unsafe-eval"));
+  assert.ok(!csp.includes("fonts.googleapis.com"));
+  assert.ok((htmlRes.headers.get("strict-transport-security") || "").includes("max-age=31536000"));
+  assert.ok((htmlRes.headers.get("permissions-policy") || "").includes("payment=()"));
+});
+
+import {
+  COSMETICS_STATUS,
+  REQUIRED_BUSINESS_RECORDS,
+  REQUIRED_LABEL_FIELDS,
+  canPublishProductCommercially,
+  evaluateCosmeticsCompliance,
+} from "../utils/cosmeticsCompliance.js";
+
+test("Cosmetics Reg (EC) 1223/2009: incomplete products default to NOT VERIFIED and are blocked by commercial publication gate", () => {
+  const unverifiedProduct = {
+    id: 101,
+    name: "Lattafa Khamrah 100ml",
+    in_stock: true,
+    info: {},
+  };
+
+  const evalUnverified = evaluateCosmeticsCompliance(unverifiedProduct);
+  assert.equal(evalUnverified.status, COSMETICS_STATUS.NOT_VERIFIED);
+  assert.deepEqual(evalUnverified.missingLabelFields, REQUIRED_LABEL_FIELDS);
+  assert.deepEqual(evalUnverified.missingBusinessRecords, REQUIRED_BUSINESS_RECORDS);
+  assert.equal(evalUnverified.explicitlyVerified, false);
+
+  // Commercial publication gate blocks NOT VERIFIED products when enforced
+  assert.equal(
+    canPublishProductCommercially(unverifiedProduct, { requireCosmeticsVerified: true }),
+    false,
+  );
+  // Complete fields without explicit human verification still evaluate to NOT VERIFIED
+  const completeButUnapproved = {
+    id: 102,
+    name: "Verified Candidate",
+    in_stock: true,
+    info: {
+      cosmeticsCompliance: {
+        inciIngredients: "Alcohol Denat., Parfum, Aqua",
+        responsiblePersonName: "Example EU RP GmbH",
+        responsiblePersonAddress: "Musterstrasse 1, 10115 Berlin, DE",
+        countryOfOrigin: "UAE",
+        batchNumber: "B2026-01",
+        paoOrExpiry: "36M",
+        warnings: "Flammable. Keep away from heat.",
+        manufacturerName: "Lattafa Perfumes Ind. LLC",
+        supplierName: "Aromadeal GmbH",
+        proofOfPurchaseRef: "INV-2026-0001",
+        labelPhotoUrls: ["https://internal.local/labels/102-back.jpg"],
+        verified: false,
+      },
+    },
+  };
+  assert.equal(
+    evaluateCosmeticsCompliance(completeButUnapproved).status,
+    COSMETICS_STATUS.NOT_VERIFIED,
+  );
+
+  // Explicitly verified product with all required label & business records passes
+  const verifiedProduct = {
+    ...completeButUnapproved,
+    info: {
+      cosmeticsCompliance: {
+        ...completeButUnapproved.info.cosmeticsCompliance,
+        verified: true,
+        verifiedBy: "compliance-officer",
+        verifiedAt: "2026-12-02T12:00:00Z",
+      },
+    },
+  };
+  const evalVerified = evaluateCosmeticsCompliance(verifiedProduct);
+  assert.equal(evalVerified.status, COSMETICS_STATUS.VERIFIED);
+  assert.equal(evalVerified.missingLabelFields.length, 0);
+  assert.equal(evalVerified.missingBusinessRecords.length, 0);
+  assert.equal(
+    canPublishProductCommercially(verifiedProduct, { requireCosmeticsVerified: true }),
+    true,
+  );
+});
+
+test("Accessibility & GEO/SEO: no nested interactive cards, visible text in aria-labels, initial HTML H1/FAQ/legal links, and /llms.txt", async () => {
+  // 1. Home.jsx has no nested role="button" on OrnateCard and includes visible label in cart aria-label
+  const homeSrc = fs.readFileSync(path.join(ROOT, "src/components/home/Home.jsx"), "utf8");
+  assert.ok(!homeSrc.includes('role="button"\n        tabIndex={0}'), "Home OrnateCard must not wrap button in role=button");
+  assert.ok(homeSrc.includes("warda-home-faq"), "Home must include answer-ready FAQ section");
+
+  // 2. Header.jsx includes visible language/currency text in aria-label
+  const headerSrc = fs.readFileSync(path.join(ROOT, "src/components/header/Header.jsx"), "utf8");
+  assert.ok(headerSrc.includes('${language.toUpperCase()} — ${t("nav.selectLanguage")}'));
+  assert.ok(headerSrc.includes('— ${t("nav.selectCurrency")}'));
+
+  // 3. index.html contains initial crawler-readable H1, FAQPage JSON-LD, and legal footer links without Google Fonts
+  const indexHtml = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  assert.ok(!indexHtml.includes("fonts.googleapis.com"), "index.html must not load Google Fonts");
+  assert.ok(indexHtml.includes("<h1>"), "index.html must contain an initial H1 for non-JS crawlers");
+  assert.ok(indexHtml.includes('"@type": "FAQPage"'), "index.html must include FAQPage JSON-LD");
+  assert.ok(indexHtml.includes('href="/privacy-policy"'));
+  assert.ok(indexHtml.includes('href="/cookie-policy"'));
+  assert.ok(indexHtml.includes('href="/legal-information"'));
+
+  // 4. Worker serves /llms.txt with 200 OK and text/plain
+  const llmsRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/llms.txt"),
+    {},
+    {},
+  );
+  assert.equal(llmsRes.status, 200);
+  assert.ok((llmsRes.headers.get("content-type") || "").includes("text/plain"));
+  const llmsText = await llmsRes.text();
+  assert.ok(llmsText.includes("# Al-Warda Parfumes"));
+  assert.ok(llmsText.includes("/privacy-policy"));
+});

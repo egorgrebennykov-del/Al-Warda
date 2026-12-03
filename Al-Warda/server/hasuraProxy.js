@@ -96,7 +96,6 @@ const PUBLIC_COLUMNS = {
     "firstname",
     "lastname",
     "email",
-    "password_hash",
     "adresses",
     "id",
     "phone",

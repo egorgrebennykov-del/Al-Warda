@@ -1,0 +1,34 @@
+# Al-Warda — Customer Data Processing Map (GDPR Article 30 Reference)
+
+**Date:** 2026-12-02  
+**Status:** Technical audit completed locally — **Requires Bulgarian/EU lawyer approval** of legal bases, retention periods, and processor DPAs before commercial launch.
+
+---
+
+## 1. Personal Data Flow Matrix
+
+| Data Category | Collection Point | Storage Location | Purpose & Draft Legal Basis *(Lawyer to Confirm)* | Access Permissions | Third-Party Recipients / Processors | Retention Status | Deletion / Anonymization Behavior |
+|---|---|---|---|---|---|---|---|
+| **1. Customer Names** | Sign-up (`SignUp.jsx`), Profile (`Profile.jsx`), Checkout (`Checkout.jsx`), Contact/GDPR forms | Nhost PostgreSQL (`user`, `orders_in_progress`, `inquiries`) | Account management & order fulfillment (Art. 6(1)(b) Contract); statutory accounting (Art. 6(1)(c)) | Authenticated owner (`user_id` match) & verified Admin via Worker | Nhost (DB host, `eu-central-1`), Cloudflare (edge proxy), Resend (confirmation emails), Blazo/couriers (delivery label) | No automated purge job yet — **Lawyer/Accountant to set retention schedule** | `/api/gdpr/delete-account` anonymizes/removes user profile while preserving statutory order/accounting records |
+| **2. Email Addresses** | Sign-up, Login, Checkout, Contact/Inquiries, GDPR requests | Nhost PostgreSQL (`user`, `orders_in_progress`, `inquiries`); `sessionStorage` (`warda_guest_inquiry_email` for current tab only) | Authentication, order confirmations, support replies, GDPR handling (Art. 6(1)(b)/(c)) | Authenticated owner & Admin | Nhost, Cloudflare, Resend (transactional email) | `sessionStorage` clears on tab close; DB retention **to be confirmed by lawyer** | `/api/gdpr/delete-account` strips account login email; order records preserved per Accountancy Act |
+| **3. Phone Numbers** | Profile, Checkout delivery form, Contact form | Nhost PostgreSQL (`user`, `orders_in_progress`, `inquiries`) | Courier delivery coordination & customer support (Art. 6(1)(b)) | Authenticated owner & Admin | Nhost, Cloudflare, Blazo/Econt/Speedy (delivery SMS/calls) | DB retention **to be confirmed by lawyer** | Removed from `user` on account deletion; retained in historical order records if legally required |
+| **4. Delivery Addresses** | Checkout (`Checkout.jsx`), Profile | Nhost PostgreSQL (`orders_in_progress`, `user`) | Shipping & delivery of physical goods (Art. 6(1)(b)) | Authenticated owner & Admin | Nhost, Cloudflare, Blazo/Econt/Speedy | DB retention **to be confirmed by lawyer** | Removed from `user` on account deletion; order delivery records retained per statutory accounting |
+| **5. Order History & Payment Metadata** | Server-side `POST /api/orders` (`worker.js`) | Nhost PostgreSQL (`orders_in_progress`, including immutable `priceSnapshot`, `consents`, `paymentStatus`, `idempotency_key`) | Contract performance, warranty/withdrawal handling, tax & accounting (Art. 6(1)(b)/(c)) | Order owner (`GET` only, read-only) & Admin | Nhost, Cloudflare, Resend, Accountant/NRA (audit), Future Payment Provider | Statutory Bulgarian Accountancy Act (5–10 years) — **Accountant to confirm** | Preserved on account deletion for statutory tax/accounting compliance |
+| **6. Guest Inquiries & Support Messages** | Contact page (`Contacts.jsx`), Messenger/Inquiry modal | Nhost PostgreSQL (`inquiries`); `sessionStorage` (`warda_guest_inquiry_email`) | Responding to customer inquiries (Art. 6(1)(b)/(f)) | Admin (`GET` restricted; customer IDOR blocked) | Nhost, Cloudflare, Resend (email relay) | No automated purge job yet — **Lawyer to confirm** | Manual deletion by admin upon verified GDPR erasure request (`/api/gdpr/request`) |
+| **7. Customer Accounts & Credentials** | Sign-up (`POST /api/rest/v1/user`), Login (`POST /api/auth/login`) | Nhost PostgreSQL (`user` with `bcryptjs` `password_hash`) | Account authentication & security (Art. 6(1)(b)/(f)) | `password_hash` **never** returned by API (`hasuraProxy.js` & `auth.js`); only verified server-side | Nhost, Cloudflare | Active until account deletion | `/api/gdpr/delete-account` invalidates login credentials and revokes session in KV |
+| **8. Yasmin AI Chat Messages** | Floating AI Sommelier (`WardaAssistant.jsx`) -> `POST /api/warda/chat` | Browser `sessionStorage` (`warda_assistant_history_v5` — tab-scoped, not `localStorage`); **not** stored permanently in DB | Automated fragrance recommendations (Art. 6(1)(b)/(f) — **Lawyer to confirm**) | User's browser session only | **Google Gemini API** (ONLY after server-side PII redaction via `piiRedaction.js`; disable via `DISABLE_EXTERNAL_AI=true` until Google DPA signed). Unofficial Google Translate disabled in prod. | `sessionStorage` cleared when browser tab closes | User can clear chat or close tab immediately |
+| **9. Authentication & Session Metadata** | `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Browser `HttpOnly; Secure; SameSite=Lax` cookie `alwarda_session` (HMAC-SHA256); revoked `jti` stored in Cloudflare KV (`SESSION_REVOCATION_KV`) | Strictly necessary session security & logout enforcement (Art. 6(1)(b)/(f); ePrivacy strictly necessary) | Server-side Worker only (`HttpOnly` — inaccessible to JS) | Cloudflare (Worker & KV) | Cookie expires at token `exp`; KV revocation entry expires automatically via TTL | Cleared (`Max-Age=0`) on logout/account deletion; `jti` revoked in KV |
+| **10. IP Addresses & Edge Logs** | Every HTTP request to `*.workers.dev` / custom domain | Cloudflare edge network / WAF logs | DDoS mitigation, WAF rate limiting, fraud/abuse prevention (Art. 6(1)(f)) | Cloudflare & production administrator | Cloudflare | Cloudflare default log retention (**Admin to confirm log redaction & retention**) | Automatic Cloudflare log rotation; no raw IP stored in Nhost DB |
+
+---
+
+## 2. Third-Party Processor & International Transfer Checklist (Action Required)
+
+| Processor | Role | Data Region / Transfer Mechanism | Status |
+|---|---|---|---|
+| **Cloudflare, Inc.** | Edge hosting, Worker compute, KV, WAF | Global edge + EU/US (DPA + SCCs / DPF) | **Confirm DPA executed** |
+| **Nhost AB** | PostgreSQL database & Hasura GraphQL | `eu-central-1` (Frankfurt, EU) | **Confirm DPA executed** |
+| **Resend, Inc.** | Transactional email delivery | US/EU (DPA + SCCs) | **Confirm DPA executed** |
+| **Google LLC (Gemini API)** | Optional AI Sommelier (PII-redacted prompts only) | Paid API tier with DPA + zero data training, **OR** disable via `DISABLE_EXTERNAL_AI=true` | **Confirm DPA or disable before launch** |
+| **Blazo / Econt / Speedy** | Fulfillment & parcel delivery | Bulgaria / EU | **Confirm courier contract & DPA/controller status** |
+| **Google Fonts / Google Translate (`client=gtx`)** | **REMOVED / DISABLED** | Eliminated from `index.html` and disabled in production | **Verified locally** |

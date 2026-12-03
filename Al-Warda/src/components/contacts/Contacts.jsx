@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useLanguage } from "../../context/languageContext";
+import { STORE_CONTACT_CONFIG } from "../../data/contactConfig";
 import "./Contacts.css";
 
 export default function Contacts() {
@@ -16,10 +17,10 @@ export default function Contacts() {
     });
   };
 
-  const phone = "+359879405078";
-  const email = "egor.grebennykov@gmail.com";
-  const addressText = t("contacts.addressValue") || "ул. „Первая“, 8240 Несебр, Болгария";
-  const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent("1st Street, 8240 Nessebar, Bulgaria")}`;
+  const phone = STORE_CONTACT_CONFIG.phone;
+  const email = STORE_CONTACT_CONFIG.email;
+  const addressText = STORE_CONTACT_CONFIG.postalAddress;
+  const mapsUrl = `https://maps.google.com/?q=${encodeURIComponent("Nessebar, Bulgaria")}`;
 
   return (
     <section className="contacts section container" id="contacts">

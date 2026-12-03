@@ -1,0 +1,243 @@
+.warda-cookie-banner {
+  position: fixed;
+  left: 1rem;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 10050;
+  max-width: 1120px;
+  margin: 0 auto;
+  background: rgba(14, 11, 8, 0.98);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  border-radius: 12px;
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.85);
+  padding: 1.25rem 1.5rem;
+  color: #f7ede2;
+}
+
+.warda-cookie-banner__inner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+}
+
+.warda-cookie-banner__text-block {
+  flex: 1 1 420px;
+  min-width: 0;
+}
+
+.warda-cookie-banner__title {
+  font-family: var(--second-font, "Cinzel", serif);
+  font-size: 1.05rem;
+  color: #e8d08d;
+  margin: 0 0 0.4rem;
+}
+
+.warda-cookie-banner__desc {
+  margin: 0 0 0.6rem;
+  font-size: 0.86rem;
+  line-height: 1.55;
+  color: #c2b59b;
+}
+
+.warda-cookie-banner__links,
+.warda-cookie-modal__links {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  font-size: 0.8rem;
+  color: #9c8f78;
+}
+
+.warda-cookie-link {
+  color: #d4af37;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.warda-cookie-link:hover {
+  color: #f3e5ab;
+}
+
+.warda-cookie-banner__actions,
+.warda-cookie-modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.warda-cookie-btn {
+  padding: 0.65rem 1.1rem;
+  border-radius: 6px;
+  font-family: var(--body-font, "Montserrat", sans-serif);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.warda-cookie-btn--primary {
+  background: #1a140d;
+  color: #f3e5ab;
+  border: 1px solid rgba(212, 175, 55, 0.65);
+}
+
+.warda-cookie-btn--primary:hover {
+  background: #d4af37;
+  color: #080605;
+  border-color: #d4af37;
+}
+
+.warda-cookie-btn--secondary {
+  background: transparent;
+  color: #c2b59b;
+  border: 1px solid rgba(197, 160, 89, 0.35);
+}
+
+.warda-cookie-btn--secondary:hover {
+  border-color: #d4af37;
+  color: #f3e5ab;
+}
+
+.warda-cookie-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10060;
+  background: rgba(5, 4, 3, 0.82);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.warda-cookie-modal {
+  width: 100%;
+  max-width: 580px;
+  max-height: 90vh;
+  overflow-y: auto;
+  background: #0e0b08;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  border-radius: 12px;
+  padding: 1.5rem;
+  color: #f7ede2;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.9);
+}
+
+.warda-cookie-modal__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.warda-cookie-modal__title {
+  font-family: var(--second-font, "Cinzel", serif);
+  font-size: 1.2rem;
+  color: #e8d08d;
+  margin: 0;
+}
+
+.warda-cookie-modal__close {
+  background: transparent;
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  border-radius: 6px;
+  color: #f7ede2;
+  width: 34px;
+  height: 34px;
+  font-size: 1.3rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.warda-cookie-modal__desc {
+  font-size: 0.88rem;
+  line-height: 1.55;
+  color: #c2b59b;
+  margin: 0 0 1rem;
+}
+
+.warda-cookie-categories {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.warda-cookie-category {
+  background: #15100c;
+  border: 1px solid rgba(197, 160, 89, 0.25);
+  border-radius: 8px;
+  padding: 0.9rem 1rem;
+}
+
+.warda-cookie-category__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+  color: #f7ede2;
+  font-size: 0.9rem;
+}
+
+.warda-cookie-category__desc {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: #b5a99b;
+}
+
+.warda-cookie-status-pill {
+  font-size: 0.74rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(212, 175, 55, 0.16);
+  color: #e8d08d;
+  border: 1px solid rgba(212, 175, 55, 0.4);
+}
+
+.warda-cookie-toggle {
+  width: 18px;
+  height: 18px;
+  accent-color: #d4af37;
+  cursor: pointer;
+}
+
+.warda-cookie-modal__links {
+  margin-bottom: 1rem;
+}
+
+.warda-cookie-toast {
+  position: fixed;
+  bottom: 1.25rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10070;
+  background: #17120c;
+  color: #f3e5ab;
+  border: 1px solid rgba(212, 175, 55, 0.6);
+  border-radius: 8px;
+  padding: 0.65rem 1.2rem;
+  font-size: 0.85rem;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.8);
+}
+
+@media (max-width: 640px) {
+  .warda-cookie-banner {
+    left: 0.6rem;
+    right: 0.6rem;
+    bottom: 0.6rem;
+    padding: 1rem;
+  }
+  .warda-cookie-banner__actions,
+  .warda-cookie-modal__actions {
+    width: 100%;
+  }
+  .warda-cookie-btn {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+}

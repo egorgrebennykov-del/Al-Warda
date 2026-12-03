@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { clearCart, getCart, resolveLiveCartItems } from "../../../utils/cart";
 import { getPerfumes, getCachedPerfumes, loadPublicMarketPrices } from "../../../utils/perfumes";
@@ -192,9 +192,14 @@ export default function Checkout() {
     }
   };
 
-  // Order completion state
+  // Order completion & compliance consent state
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderComplete, setOrderComplete] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState("cash_on_delivery");
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [marketingConsent, setMarketingConsent] = useState(false);
+  const [consentError, setConsentError] = useState("");
+  const submittedKeyRef = useRef(null);
 
   // Load cart items & user profile
   useEffect(() => {
@@ -508,7 +513,9 @@ export default function Checkout() {
 
   // Handle payment and order placement
   const handlePay = async () => {
+    if (isSubmitting) return;
     setAddressError("");
+    setConsentError("");
     setError("");
 
     // Validate address if typing a new one
@@ -524,6 +531,15 @@ export default function Checkout() {
       return;
     }
 
+    if (!termsAccepted) {
+      setConsentError("You must read and agree to the Terms and Conditions before placing an order.");
+      return;
+    }
+
+    const attemptKey =
+      submittedKeyRef.current ||
+      `idem-${user?.id || "guest"}-${items.map((i) => `${i.id}:${i.quantity}`).join(",")}-${selectedCountryIso}-${deliveryMethodId || "std"}`;
+    submittedKeyRef.current = attemptKey;
     setIsSubmitting(true);
     try {
       let finalShippingAddress = currentAddress;
@@ -559,73 +575,94 @@ export default function Checkout() {
         }
       }
 
-      // Generate order ID
-      const orderNumber = generateOrderNumber();
-
+      const consentTimestamp = new Date().toISOString();
       const finalOrderAddress = {
         ...finalShippingAddress,
+        countryIso: selectedCountryIso,
         phone: fullPhone,
       };
 
-      if (isDryRunTestOrder) {
-        // Simulate real checkout processing without sending anything to DB or external APIs
-        await new Promise((resolve) => setTimeout(resolve, 450));
-      } else {
-        // Record order in Supabase orders_in_progress
-        await createOrderInProgress({
+      const recordedConsents = {
+        terms: {
+          accepted: true,
+          version: "1.0",
+          timestamp: consentTimestamp,
           userId: user?.id || null,
-          orderNumber,
-          currency,
-          items,
-          address: finalOrderAddress,
-          itemsSubtotal,
-          shippingCost: effectiveShipping,
-          finalTotal,
+        },
+        marketing: {
+          accepted: Boolean(marketingConsent),
+          version: "1.0",
+          timestamp: consentTimestamp,
+          source: "checkout",
+          wording:
+            "I would like to receive promotional emails and updates from Al-Warda. I understand that I can unsubscribe at any time.",
+        },
+      };
+
+      let confirmedOrder = null;
+      if (isDryRunTestOrder) {
+        await new Promise((resolve) => setTimeout(resolve, 450));
+        confirmedOrder = {
+          orderNumber: generateOrderNumber(),
+          paymentMethod,
+          paymentStatus: "payment_pending",
+          priceSnapshot: {
+            itemsSubtotal,
+            shippingCost: effectiveShipping,
+            couponDeduction: isFreeShipping ? baseShippingCost : couponDeduction,
+            finalTotal,
+          },
           coupon: appliedCoupon
             ? {
-                id: appliedCoupon.id,
                 code: appliedCoupon.code,
-                name: appliedCoupon.name || "",
-                deduction: isFreeShipping ? baseShippingCost : couponDeduction,
-                type: appliedCoupon.action?.type,
+                deductionEur: isFreeShipping ? baseShippingCost : couponDeduction,
+                isFreeShipping,
               }
             : null,
+        };
+      } else {
+        // Exclusive server-side order creation via POST /api/orders
+        confirmedOrder = await createOrderInProgress({
+          items,
+          address: finalOrderAddress,
+          deliveryMethodId: activeQuote?.methodId || deliveryMethodId || "",
+          paymentMethod,
+          consents: recordedConsents,
+          idempotencyKey: attemptKey,
+          coupon: appliedCoupon ? { code: appliedCoupon.code } : null,
         });
-
-        // Increment coupon usage count if coupon applied
-        if (appliedCoupon?.id && user?.id) {
-          try {
-            await redeemCoupon(appliedCoupon.id, user.id);
-          } catch (couponErr) {
-            console.warn("Could not redeem coupon:", couponErr);
-          }
-        }
       }
 
-      // Clear the cart
+      // Clear cart only after server confirms order creation
       await clearCart(user?.id);
+      submittedKeyRef.current = null;
 
-      // Record successful order
+      // Display server-confirmed totals & shipping (never trusting client totals)
+      const serverSnapshot = confirmedOrder?.priceSnapshot || {};
       setOrderComplete({
-        orderNumber,
+        orderNumber: confirmedOrder.orderNumber,
         isTest: isDryRunTestOrder,
+        paymentMethod: confirmedOrder.paymentMethod || paymentMethod,
+        paymentStatus: confirmedOrder.paymentStatus || "payment_pending",
+        consents: recordedConsents,
         items: [...items],
         address: finalOrderAddress,
-        itemsSubtotal,
-        shippingCost: effectiveShipping,
-        finalTotal,
-        coupon: appliedCoupon
+        itemsSubtotal: Number(serverSnapshot.itemsSubtotal ?? itemsSubtotal),
+        shippingCost: Number(serverSnapshot.shippingCost ?? effectiveShipping),
+        finalTotal: Number(serverSnapshot.finalTotal ?? finalTotal),
+        coupon: confirmedOrder.coupon
           ? {
-              code: appliedCoupon.code,
-              deduction: isFreeShipping ? baseShippingCost : couponDeduction,
-              isFreeShipping,
+              code: confirmedOrder.coupon.code,
+              deduction: confirmedOrder.coupon.deductionEur ?? 0,
+              isFreeShipping: Boolean(confirmedOrder.coupon.isFreeShipping),
             }
           : null,
         date: new Date(),
       });
       setItems([]);
     } catch (err) {
-      setError(err.message || "Failed to process payment");
+      // Keep attemptKey on retryable network error so retrying reuses the exact same idempotencyKey
+      setError(err.message || "Failed to submit order");
     } finally {
       setIsSubmitting(false);
     }
@@ -640,7 +677,13 @@ export default function Checkout() {
             <i className="ri-check-line" />
           </div>
           <h1 className="checkout__success-title">{t("checkout.successTitle")}</h1>
-          <p className="checkout__success-desc">{t("checkout.successDesc")}</p>
+          <p className="checkout__success-desc">
+            {orderComplete.paymentStatus === "payment_received"
+              ? "Your payment has been confirmed."
+              : orderComplete.paymentMethod === "cash_on_delivery"
+              ? "Your order has been received. Payment will be collected upon delivery, subject to the selected delivery service."
+              : "Your order has been received. Payment has not yet been confirmed."}
+          </p>
 
           <div className="checkout__order-meta">
             <div className="checkout__order-info-item">
@@ -1254,6 +1297,73 @@ export default function Checkout() {
                   </div>
                 </div>
 
+                {/* Payment method selection (honest availability — no unverified card gateway) */}
+                <div className="checkout__payment-methods">
+                  <span className="checkout__payment-heading">Payment method</span>
+                  <label className="checkout__payment-option">
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="cash_on_delivery"
+                      checked={paymentMethod === "cash_on_delivery"}
+                      onChange={() => setPaymentMethod("cash_on_delivery")}
+                    />
+                    <span>Cash on delivery</span>
+                  </label>
+                  <p className="checkout__payment-note">
+                    Online card payment is not currently enabled until a verified
+                    payment provider integration is active.
+                  </p>
+                </div>
+
+                {/* Separate legal consent controls (Section 4.10) */}
+                <div className="checkout__consents">
+                  <p className="checkout__privacy-notice">
+                    Please read our{" "}
+                    <Link to="/privacy-policy" className="checkout__legal-link">
+                      Privacy Policy
+                    </Link>{" "}
+                    to understand how we collect and use your personal data.
+                  </p>
+
+                  <label className="checkout__consent-row">
+                    <input
+                      type="checkbox"
+                      checked={termsAccepted}
+                      onChange={(e) => {
+                        setTermsAccepted(e.target.checked);
+                        if (e.target.checked) setConsentError("");
+                      }}
+                      required
+                    />
+                    <span>
+                      I have read and agree to the{" "}
+                      <Link to="/terms" className="checkout__legal-link">
+                        Terms and Conditions
+                      </Link>
+                      .
+                    </span>
+                  </label>
+
+                  <label className="checkout__consent-row">
+                    <input
+                      type="checkbox"
+                      checked={marketingConsent}
+                      onChange={(e) => setMarketingConsent(e.target.checked)}
+                    />
+                    <span>
+                      I would like to receive promotional emails and updates from
+                      Al-Warda. I understand that I can unsubscribe at any time.
+                    </span>
+                  </label>
+
+                  {consentError && (
+                    <div className="checkout__consent-error" role="alert">
+                      {consentError}
+                    </div>
+                  )}
+                </div>
+
                 {/* Developer-only Test Order checkbox */}
                 {isPrivileged(user) && (
                   <label className="checkout__test-order-toggle">
@@ -1270,15 +1380,15 @@ export default function Checkout() {
                   </label>
                 )}
 
-                {/* Pay button directly beneath the final price */}
+                {/* Final order button with clear payment obligation */}
                 <button
                   type="button"
                   className="button checkout__pay-btn"
-                  disabled={!hasValidAddress || isSubmitting}
+                  disabled={!hasValidAddress || !termsAccepted || isSubmitting}
                   onClick={handlePay}
                 >
                   <i className="ri-shield-check-line" />
-                  {isSubmitting ? t("checkout.paying") : t("checkout.pay")}
+                  {isSubmitting ? t("checkout.paying") : "Order with obligation to pay"}
                 </button>
               </div>
             </div>

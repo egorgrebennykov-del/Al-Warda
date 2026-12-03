@@ -1,6 +1,8 @@
 import { Link } from "react-router";
 import { isLoggedIn } from "../../../utils/auth";
 import { useLanguage } from "../../context/languageContext";
+import { openCookieSettings } from "../../utils/cookieConsent";
+import { STORE_CONTACT_CONFIG } from "../../data/contactConfig";
 import CriticalIcon from "../common/CriticalIcon";
 import "./Footer.css";
 
@@ -134,15 +136,23 @@ export default function Footer() {
           <div className="warda-footer__info">
             <span className="warda-footer__info-item">
               <CriticalIcon name="mail-line" />
-              <a href="mailto:alwardaparfumes@gmail.com">alwardaparfumes@gmail.com</a>
+              {STORE_CONTACT_CONFIG.isConfirmed ? (
+                <a href={`mailto:${STORE_CONTACT_CONFIG.email}`}>{STORE_CONTACT_CONFIG.email}</a>
+              ) : (
+                <Link to="/contact">{STORE_CONTACT_CONFIG.email}</Link>
+              )}
             </span>
             <span className="warda-footer__info-item">
               <CriticalIcon name="phone-line" />
-              <a href="tel:+359879405078">+359879405078</a>
+              {STORE_CONTACT_CONFIG.isConfirmed ? (
+                <a href={`tel:${STORE_CONTACT_CONFIG.phone}`}>{STORE_CONTACT_CONFIG.phone}</a>
+              ) : (
+                <Link to="/contact">{STORE_CONTACT_CONFIG.phone}</Link>
+              )}
             </span>
             <span className="warda-footer__info-item">
               <CriticalIcon name="map-pin-line" />
-              <span>ул. „Первая“, 8240 Несебр, Болгария</span>
+              <span>{STORE_CONTACT_CONFIG.postalAddress}</span>
             </span>
           </div>
 
@@ -151,14 +161,28 @@ export default function Footer() {
               {t("footer.acceptedPayments") || t("footer.payments")}
             </span>
             <div className="warda-footer__payment-icons">
-              <span className="warda-payment-pill">VISA</span>
-              <span className="warda-payment-pill">Mastercard</span>
-              <span className="warda-payment-pill">Apple Pay</span>
-              <span className="warda-payment-pill">Google Pay</span>
+              <span className="warda-payment-pill">Cash on delivery</span>
             </div>
           </div>
         </div>
       </div>
+
+      <nav className="footer__legal-bar container" aria-label="Legal and compliance links">
+        <Link to="/terms" className="footer__legal-link">Terms and Conditions</Link>
+        <Link to="/privacy-policy" className="footer__legal-link">Privacy Policy</Link>
+        <Link to="/cookie-policy" className="footer__legal-link">Cookie Policy</Link>
+        <Link to="/returns-refunds" className="footer__legal-link">Returns and Refunds</Link>
+        <Link to="/shipping" className="footer__legal-link">Shipping and Delivery</Link>
+        <Link to="/legal-information" className="footer__legal-link">Legal Information</Link>
+        <Link to="/contact" className="footer__legal-link">Contact</Link>
+        <button
+          type="button"
+          className="footer__legal-link footer__cookie-settings-btn"
+          onClick={openCookieSettings}
+        >
+          Cookie Settings
+        </button>
+      </nav>
 
       <div className="footer__bottom container">
         <span className="footer__copy">
