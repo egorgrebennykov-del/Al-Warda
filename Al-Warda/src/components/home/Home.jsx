@@ -569,9 +569,6 @@ export default function Home() {
         </>
       )}
 
-      {/* 6.5. PRE-LAUNCH NOTIFICATION FORM */}
-      <PreLaunchNotify />
-
       {/* 7. ANSWER-READY FAQ SECTION */}
       <div className="container">
         <SectionDivider

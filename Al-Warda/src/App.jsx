@@ -13,6 +13,7 @@ import Home from "./components/home/Home";
 import SmallAnnouncements from "./components/announcements/SmallAnnouncements";
 import CookieConsent from "./components/legal/CookieConsent";
 import { initConsentAwareTracking, trackPageView } from "./utils/tracking";
+import { captureUtmFromSearch } from "./utils/utmAttribution";
 import CriticalIcon from "./components/common/CriticalIcon";
 import { ensureRemixIcons } from "./utils/loadRemixIcons";
 import { isLoggedIn } from "../utils/auth";
@@ -309,9 +310,10 @@ function App() {
       isNoIndex ? "noindex, nofollow" : "index, follow",
     );
 
+    captureUtmFromSearch(location.search);
     initConsentAwareTracking();
     trackPageView(pathname);
-  }, [location.pathname]);
+  }, [location.pathname, location.search]);
 
   const hasSsrAnnouncementsRef = useRef(
     typeof window !== "undefined" &&

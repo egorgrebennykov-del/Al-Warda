@@ -382,7 +382,26 @@ export async function authorizeRestRequest(request, env) {
   }
 
   // 4. Orders table — legacy direct POST is BLOCKED for non-admins (must use POST /api/orders)
+  // In PRE_LAUNCH_MODE, order creation is blocked for ALL users including administrators.
   if (table === "orders_in_progress") {
+    if (
+      method === "POST" &&
+      String(env?.PRE_LAUNCH_MODE || "").toLowerCase() === "true"
+    ) {
+      return {
+        response: new Response(
+          JSON.stringify({
+            error:
+              "Al-Warda is currently in pre-launch testing and is not accepting orders or payments.",
+            code: "PRE_LAUNCH_ORDERS_DISABLED",
+          }),
+          {
+            status: 503,
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+          },
+        ),
+      };
+    }
     if (method === "GET" || method === "HEAD") {
       if (!session) return { response: jsonErr("Authentication required", 401) };
       if (!admin) {

@@ -8,7 +8,9 @@
  * Never invents seller/company data — preserves all [PLACEHOLDERS] verbatim.
  */
 
-const SITE_ORIGIN = "https://al-warda.egor-grebennykov.workers.dev";
+import { OPERATOR_CONFIG } from "../src/data/operatorConfig.js";
+
+const SITE_ORIGIN = OPERATOR_CONFIG.websiteUrl;
 
 const LEGAL_FOOTER_NAV = `
   <footer aria-label="Legal and compliance links">
@@ -34,14 +36,14 @@ const PRIVACY_POLICY_SSR = `
     <h2>1. Data controller</h2>
     <p>The controller responsible for personal data processed through the Al-Warda website is:</p>
     <ul>
-      <li><strong>Legal name:</strong> [FULL LEGAL NAME OF THE INDIVIDUAL OR COMPANY]</li>
-      <li><strong>Legal form:</strong> [LEGAL FORM, IF APPLICABLE]</li>
-      <li><strong>Registered/business address:</strong> [FULL POSTAL ADDRESS]</li>
-      <li><strong>Email:</strong> [OFFICIAL CONTACT EMAIL]</li>
-      <li><strong>Registration number:</strong> [COMPANY/TRADE REGISTER NUMBER, IF APPLICABLE]</li>
+      <li><strong>Legal name:</strong> ${OPERATOR_CONFIG.legalName}</li>
+      <li><strong>Legal form:</strong> ${OPERATOR_CONFIG.legalForm}</li>
+      <li><strong>Registered/business address:</strong> ${OPERATOR_CONFIG.postalAddress}</li>
+      <li><strong>Email:</strong> ${OPERATOR_CONFIG.contactEmail}</li>
+      <li><strong>Registration number:</strong> ${OPERATOR_CONFIG.registrationNumber}</li>
     </ul>
-    <p>For privacy-related questions or requests, contact us at [PRIVACY CONTACT EMAIL].</p>
-    <p><strong>Data Protection Officer:</strong> [DPO NAME AND CONTACT DETAILS, IF A DPO IS LEGALLY REQUIRED OR HAS BEEN APPOINTED]. If no DPO is required or appointed, this section should be removed.</p>
+    <p>For privacy-related questions or requests, contact us at ${OPERATOR_CONFIG.privacyEmail}.</p>
+    <p><strong>Data Protection Officer:</strong> ${OPERATOR_CONFIG.dpoDetails}</p>
 
     <h2>2. Personal data we process</h2>
     <p>Depending on how you use the website, we may process:</p>
@@ -74,38 +76,13 @@ const PRIVACY_POLICY_SSR = `
     <p>We will not use personal data for a materially different purpose without providing the information required by data protection law.</p>
 
     <h2>4. Recipients and service providers</h2>
-    <p>We may disclose personal data only where necessary and lawful, including to:</p>
-    <ul>
-      <li><strong>Website hosting and infrastructure providers:</strong> [ACTUAL PROVIDER NAME AND ROLE].</li>
-      <li><strong>Database and authentication providers:</strong> [ACTUAL PROVIDER NAME AND ROLE].</li>
-      <li><strong>Payment providers:</strong> [ACTUAL PROVIDER NAME AND ROLE, IF USED].</li>
-      <li><strong>Delivery and fulfilment providers:</strong> [ACTUAL PROVIDER NAME AND ROLE, IF USED].</li>
-      <li><strong>Email and customer-support providers:</strong> [ACTUAL PROVIDER NAME AND ROLE, IF USED].</li>
-      <li><strong>Professional advisers and public authorities:</strong> where necessary to comply with law or establish, exercise or defend legal claims.</li>
-    </ul>
-    <p>The actual providers used by this website are: [INSERT VERIFIED PROVIDER LIST AND WHAT DATA EACH RECEIVES].</p>
-    <p>We do not sell personal data.</p>
+    <p>We may disclose personal data only where necessary and lawful to the technical service providers integrated in the current application: Cloudflare (website hosting, edge routing, KV storage), Nhost (PostgreSQL/Hasura backend in eu-central-1), Resend (transactional email, where configured), and optional Google Gemini API (PII-redacted fragrance queries only, when enabled). Payment and delivery providers are not active during the pre-launch stage. We do not sell personal data.</p>
 
     <h2>5. International transfers</h2>
-    <p>Where a provider processes personal data outside the European Economic Area (EEA), we will use a lawful transfer mechanism where required, such as an applicable European Commission adequacy decision or appropriate safeguards under GDPR Articles 46–49.</p>
-    <p>Relevant countries, providers and safeguards: [LIST ACTUAL TRANSFERS AND SAFEGUARDS, OR STATE THAT NO SUCH TRANSFERS ARE MADE AFTER VERIFYING THIS].</p>
+    <p>Where a provider processes personal data outside the European Economic Area (EEA), we will use a lawful transfer mechanism where required, such as an applicable European Commission adequacy decision or appropriate safeguards under GDPR Articles 46–49. Exact provider transfer safeguards are subject to final DPA verification prior to commercial launch.</p>
 
     <h2>6. How long we keep personal data</h2>
-    <p>We retain personal data only for as long as necessary for the purpose for which it was collected, subject to statutory retention requirements.</p>
-    <table>
-      <thead>
-        <tr><th>Data category</th><th>Retention period or criteria</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>Customer account data</td><td>[ACTUAL PERIOD OR CRITERIA; e.g. until account deletion, subject to legal claims]</td></tr>
-        <tr><td>Order and accounting records</td><td>[PERIOD REQUIRED UNDER APPLICABLE BULGARIAN LAW]</td></tr>
-        <tr><td>Customer support messages</td><td>[ACTUAL PERIOD OR CRITERIA]</td></tr>
-        <tr><td>Security and server logs</td><td>[ACTUAL PERIOD]</td></tr>
-        <tr><td>Consent records, if any</td><td>[ACTUAL PERIOD]</td></tr>
-        <tr><td>Other data</td><td>[ACTUAL PERIOD OR CRITERIA]</td></tr>
-      </tbody>
-    </table>
-    <p>When data is no longer needed, it will be deleted or anonymised unless retention is required by law.</p>
+    <p>We retain personal data only for as long as necessary for the purpose for which it was collected, subject to statutory retention requirements. For pre-launch notifications: your email address and associated pre-launch registration data will be automatically deleted 30 days after submission, unless you unsubscribe earlier. Cookie consent preferences remain in your browser until changed or cleared. Future commercial retention periods are pending legal and accounting confirmation.</p>
 
     <h2>7. Your rights</h2>
     <p>Subject to the conditions and exceptions in the GDPR, you may have the right to:</p>
@@ -117,11 +94,11 @@ const PRIVACY_POLICY_SSR = `
       <li><strong>Data portability (Article 20):</strong> receive certain data you provided in a structured, commonly used and machine-readable format and, where technically feasible, have it transmitted to another controller.</li>
       <li><strong>Object (Article 21):</strong> object to processing based on legitimate interests. You have an absolute right to object to direct marketing processing.</li>
     </ul>
-    <p>To exercise a right, contact [PRIVACY CONTACT EMAIL]. We may need to verify your identity before responding. We will respond within the period required by the GDPR.</p>
+    <p>To exercise a right, contact alwardaperf@gmail.com. We may need to verify your identity before responding. We will respond within the period required by the GDPR.</p>
 
     <h2>8. Withdrawal of consent</h2>
     <p>Where processing is based on your consent, you may withdraw it at any time. Withdrawal does not affect the lawfulness of processing carried out before withdrawal.</p>
-    <p>To withdraw consent, use Cookie Settings or contact [PRIVACY CONTACT EMAIL].</p>
+    <p>To withdraw consent, use Cookie Settings or contact alwardaperf@gmail.com.</p>
 
     <h2>9. Right to lodge a complaint</h2>
     <p>You have the right to lodge a complaint with a competent data protection supervisory authority, in particular the authority in the EU Member State of your habitual residence, place of work, or place of the alleged infringement.</p>
@@ -132,12 +109,7 @@ const PRIVACY_POLICY_SSR = `
     <p>Whether the provision of personal data is a statutory or contractual requirement, or a requirement necessary to enter into a contract, depends on the feature you use. Providing your email for pre-launch notification or enquiries is voluntary, but if you do not provide it we cannot notify you or reply. For future commercial orders after launch, contact and delivery data will be a contractual and statutory requirement, and failure to provide it means we cannot complete the order. Optional cookies, analytics, and marketing are voluntary and refusing them has no consequence on browsing.</p>
 
     <h2>11. Automated decision-making and profiling</h2>
-    <p>[CHOOSE AND COMPLETE ONE OPTION]</p>
-    <ul>
-      <li><strong>Option A:</strong> We do not make decisions based solely on automated processing, including profiling, that produce legal effects concerning you or similarly significantly affect you within the meaning of Article 22 GDPR.</li>
-      <li><strong>Option B:</strong> We use the following automated decision-making or profiling: [DESCRIBE THE LOGIC, DATA USED, SIGNIFICANCE AND EXPECTED CONSEQUENCES, AND EXPLAIN AVAILABLE RIGHTS].</li>
-    </ul>
-    <p>Do not use Option A until you have checked the actual website, advertising, fraud-prevention and order-processing systems.</p>
+    <p>During the current pre-launch stage, we do not make decisions based solely on automated processing, including profiling, that produce legal effects concerning you or similarly significantly affect you within the meaning of Article 22 GDPR.</p>
 
     <h2>12. Security</h2>
     <p>We use appropriate technical and organisational measures designed to protect personal data against unauthorised access, alteration, disclosure, loss or destruction. No method of internet transmission or storage can be guaranteed to be completely secure.</p>
@@ -146,7 +118,7 @@ const PRIVACY_POLICY_SSR = `
     <p>We may update this Privacy Policy when our processing activities or legal requirements change. The latest version and its update date will be published on this page.</p>
 
     <h2>14. Contact</h2>
-    <p>For questions or requests concerning this Privacy Policy, contact: [LEGAL NAME], [POSTAL ADDRESS], [PRIVACY CONTACT EMAIL].</p>
+    <p>For questions or requests concerning this Privacy Policy, contact: [LEGAL NAME], [POSTAL ADDRESS], alwardaperf@gmail.com.</p>
     ${LEGAL_FOOTER_NAV}
   </main>
 `;
@@ -201,7 +173,7 @@ const COOKIE_POLICY_SSR = `
 
     <h2>7. Changes and contact</h2>
     <p>We may update this policy when the website's technologies change. The latest update date is shown at the top of this page.</p>
-    <p>Questions about this policy: [OFFICIAL CONTACT EMAIL].</p>
+    <p>Questions about this policy: alwardaperf@gmail.com.</p>
     ${LEGAL_FOOTER_NAV}
   </main>
 `;
@@ -215,28 +187,28 @@ const LEGAL_INFORMATION_SSR = `
     <h2>1. Website operator</h2>
     <p>This website, Al-Warda, is operated by:</p>
     <ul>
-      <li><strong>Full legal name / company name:</strong> [EXACT NAME AS SHOWN IN OFFICIAL DOCUMENTS]</li>
-      <li><strong>Legal form:</strong> [LEGAL FORM, IF APPLICABLE]</li>
-      <li><strong>Registered or establishment address:</strong> [FULL POSTAL ADDRESS: STREET, NUMBER, POSTCODE, CITY, COUNTRY]</li>
-      <li><strong>Email address:</strong> [OFFICIAL EMAIL ADDRESS]</li>
-      <li><strong>Telephone:</strong> [TELEPHONE NUMBER, IF YOU CHOOSE TO PROVIDE ONE]</li>
+      <li><strong>Full legal name / operator name:</strong> ${OPERATOR_CONFIG.legalName}</li>
+      <li><strong>Legal status:</strong> ${OPERATOR_CONFIG.legalForm}</li>
+      <li><strong>Postal address:</strong> ${OPERATOR_CONFIG.postalAddress}</li>
+      <li><strong>Email address:</strong> ${OPERATOR_CONFIG.contactEmail}</li>
+      <li><strong>Telephone:</strong> ${OPERATOR_CONFIG.phone}</li>
     </ul>
 
     <h2>2. Registration details</h2>
     <ul>
-      <li><strong>Register:</strong> [NAME OF THE OFFICIAL REGISTER, IF REGISTERED]</li>
-      <li><strong>Registration number:</strong> [OFFICIAL REGISTRATION NUMBER, IF APPLICABLE]</li>
+      <li><strong>Register:</strong> ${OPERATOR_CONFIG.commercialRegister}</li>
+      <li><strong>Registration number:</strong> ${OPERATOR_CONFIG.registrationNumber}</li>
     </ul>
 
     <h2>3. VAT information</h2>
     <ul>
-      <li><strong>VAT identification number:</strong> [VALID VAT ID, IF THE ACTIVITY IS SUBJECT TO VAT]</li>
+      <li><strong>VAT identification number:</strong> ${OPERATOR_CONFIG.vatNumber}</li>
     </ul>
-    <p>If the activity is not subject to VAT or no VAT identification number is legally applicable, do not insert a made-up number. Confirm the correct disclosure with a qualified Bulgarian accountant or lawyer.</p>
+    <p>Al-Warda is currently in its pre-launch demand-testing stage prior to company registration. No commercial sales, orders, or payments are currently accepted.</p>
 
     <h2>4. Responsible for website content</h2>
     <p>The website is operated by the person or entity identified above.</p>
-    <p>For questions about the website or its content, contact: [OFFICIAL EMAIL ADDRESS].</p>
+    <p>For questions about the website or its content, contact: ${OPERATOR_CONFIG.contactEmail}.</p>
 
     <h2>5. Prices and delivery</h2>
     <p>Where prices are displayed, the applicable taxes and delivery costs will be identified before the customer places an order, as required by applicable law. The final amount payable and any delivery charges will be shown during checkout before the order is submitted.</p>

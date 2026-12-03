@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { trackLead } from "../../utils/tracking";
+import { captureUtmFromSearch } from "../../utils/utmAttribution";
 import "./PreLaunchNotify.css";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -8,6 +9,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 export default function PreLaunchNotify() {
   const [mode, setMode] = useState("subscribe"); // "subscribe" | "unsubscribe"
   const [email, setEmail] = useState("");
+  const [honeypot, setHoneypot] = useState("");
   const [launchConsent, setLaunchConsent] = useState(false);
   const [newsletterConsent, setNewsletterConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -20,7 +22,7 @@ export default function PreLaunchNotify() {
     setSuccessMsg("");
 
     const trimmedEmail = email.trim().toLowerCase();
-    if (!EMAIL_RE.test(trimmedEmail)) {
+    if (!EMAIL_RE.test(trimmedEmail) || trimmedEmail.length > 254) {
       setErrorMsg("Please enter a valid email address.");
       return;
     }
@@ -38,25 +40,20 @@ export default function PreLaunchNotify() {
         mode === "subscribe"
           ? "/api/prelaunch/notify"
           : "/api/prelaunch/unsubscribe";
-      const params =
-        typeof window !== "undefined"
-          ? new URLSearchParams(window.location.search)
-          : new URLSearchParams();
-      const utm = {};
-      for (const k of ["utm_source", "utm_medium", "utm_campaign", "utm_content"]) {
-        const v = (params.get(k) || "").trim().slice(0, 64);
-        if (v) utm[k] = v;
-      }
+      const utm = captureUtmFromSearch(
+        typeof window !== "undefined" ? window.location.search : "",
+      );
 
       const payload =
         mode === "subscribe"
           ? {
               email: trimmedEmail,
+              website: honeypot,
               launchNotificationConsent: true,
               marketingNewsletterConsent: Boolean(newsletterConsent),
               utm: Object.keys(utm).length > 0 ? utm : undefined,
             }
-          : { email: trimmedEmail };
+          : { email: trimmedEmail, website: honeypot };
 
       const res = await fetch(endpoint, {
         method: "POST",
@@ -138,6 +135,28 @@ export default function PreLaunchNotify() {
         </div>
 
         <form className="warda-prelaunch__form" onSubmit={handleSubmit} noValidate>
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              left: "-9999px",
+              width: "1px",
+              height: "1px",
+              overflow: "hidden",
+            }}
+          >
+            <label htmlFor="warda-prelaunch-website">Website</label>
+            <input
+              id="warda-prelaunch-website"
+              name="website"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={honeypot}
+              onChange={(e) => setHoneypot(e.target.value)}
+            />
+          </div>
+
           <div className="warda-prelaunch__field">
             <label htmlFor="warda-prelaunch-email" className="warda-prelaunch__label">
               Email address
@@ -146,6 +165,7 @@ export default function PreLaunchNotify() {
               id="warda-prelaunch-email"
               type="email"
               required
+              maxLength={254}
               autoComplete="email"
               placeholder="you@example.com"
               className="warda-prelaunch__input"
@@ -165,8 +185,9 @@ export default function PreLaunchNotify() {
                 <span>
                   I consent to Al-Warda using my email address solely to send a
                   one-time notification when the online store officially launches
-                  (required). My email will be deleted within 30 days after the
-                  launch notice or immediately if I unsubscribe.
+                  (required). Your email address and associated pre-launch
+                  registration data will be automatically deleted 30 days after
+                  submission, unless you unsubscribe earlier.
                 </span>
               </label>
 

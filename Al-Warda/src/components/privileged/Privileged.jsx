@@ -6157,7 +6157,7 @@ export default function Privileged() {
                   <span className="privileged__muted">
                     (
                     {activeInquiry.interlocutors_info?.adminEmail ||
-                      "alwardaparfumes@gmail.com"}
+                      "alwardaperf@gmail.com"}
                     )
                   </span>
                 </div>

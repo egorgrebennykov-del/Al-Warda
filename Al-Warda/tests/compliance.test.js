@@ -1109,3 +1109,187 @@ test("Phase 5 & 7: Pre-launch notification API validates email & explicit consen
   );
   assert.ok(!footerSrc.includes("footer.allRightsReserved"));
 });
+
+import {
+  OPERATOR_CONFIG,
+  getMissingOperatorFields,
+  isOperatorIdentityConfirmed,
+} from "../src/data/operatorConfig.js";
+import {
+  _resetUtmStateForTests,
+  captureUtmFromSearch,
+  getStoredSessionUtm,
+} from "../src/utils/utmAttribution.js";
+
+test("Final Pre-Launch Remediation: centralized operatorConfig stays honest (unregistered) & in-memory UTM attribution never touches sessionStorage", () => {
+  // 1. Operator config does not invent details and flags missing operator fields
+  assert.equal(OPERATOR_CONFIG.isPreLaunchMode, false);
+  assert.equal(OPERATOR_CONFIG.isRegisteredCompany, false);
+  assert.equal(isOperatorIdentityConfirmed(OPERATOR_CONFIG), false);
+  assert.deepEqual(getMissingOperatorFields(OPERATOR_CONFIG), [
+    "legalName",
+    "postalAddress",
+  ]);
+  assert.equal(
+    isOperatorIdentityConfirmed({
+      legalName: "Example Operator",
+      postalAddress: "Main St 1, Sofia, Bulgaria",
+      contactEmail: "contact@example.com",
+      privacyEmail: "privacy@example.com",
+    }),
+    true,
+  );
+
+  // 2. In-memory UTM attribution survives SPA navigation, rejects unsafe values, never writes sessionStorage, and resets on full reload
+  const prevSS = globalThis.sessionStorage;
+  let ssWriteCalled = false;
+  globalThis.sessionStorage = {
+    getItem: () => null,
+    setItem: () => {
+      ssWriteCalled = true;
+    },
+    removeItem: () => {},
+  };
+  _resetUtmStateForTests();
+  try {
+    const landed = captureUtmFromSearch(
+      "?utm_source=instagram&utm_medium=paid_social&utm_campaign=bg_oud_01&utm_content=reel_1&utm_term=bad value@email.com",
+    );
+    assert.equal(ssWriteCalled, false, "utmAttribution must NEVER write to sessionStorage");
+    assert.equal(landed.utm_source, "instagram");
+    assert.equal(landed.utm_campaign, "bg_oud_01");
+    assert.equal(landed.utm_term, undefined, "Unsafe/PII-like UTM values must be rejected");
+
+    // Navigating to /perfume/khamrah (no query string) preserves in-memory UTMs
+    const afterNav = captureUtmFromSearch("");
+    assert.equal(afterNav.utm_source, "instagram");
+    assert.equal(afterNav.utm_campaign, "bg_oud_01");
+    assert.deepEqual(getStoredSessionUtm(), landed);
+
+    // Simulating full page reload resets in-memory state cleanly
+    _resetUtmStateForTests();
+    assert.deepEqual(getStoredSessionUtm(), {});
+  } finally {
+    globalThis.sessionStorage = prevSS;
+    _resetUtmStateForTests();
+  }
+});
+
+test("Audit Round 2: fail-closed KV (503), oversized email/body/honeypot rejection, admin order blocking in PRE_LAUNCH_MODE, and no retired Supabase fallback", async () => {
+  const secretEnv = { SESSION_SECRET: "test-hmac-secret-123", PRE_LAUNCH_MODE: "true" };
+
+  // 1. Missing PRELAUNCH_NOTIFY_KV returns 503 on both notify and unsubscribe (never 201/200)
+  const noKvNotify = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/prelaunch/notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "visitor@example.com", launchNotificationConsent: true }),
+    }),
+    secretEnv,
+    {},
+  );
+  assert.equal(noKvNotify.status, 503);
+
+  const noKvUnsub = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/prelaunch/unsubscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "visitor@example.com" }),
+    }),
+    secretEnv,
+    {},
+  );
+  assert.equal(noKvUnsub.status, 503);
+
+  // 2. Oversized email (> 254 chars) -> 400
+  const kvEnv = {
+    ...secretEnv,
+    PRELAUNCH_NOTIFY_KV: { put: async () => {}, delete: async () => {} },
+  };
+  const longEmail = `${"a".repeat(250)}@example.com`;
+  const longEmailRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/prelaunch/notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: longEmail, launchNotificationConsent: true }),
+    }),
+    kvEnv,
+    {},
+  );
+  assert.equal(longEmailRes.status, 400);
+
+  // 3. Oversized request body (> 4096 bytes) -> 413
+  const bigBodyRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/prelaunch/notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "visitor@example.com",
+        launchNotificationConsent: true,
+        padding: "x".repeat(5000),
+      }),
+    }),
+    kvEnv,
+    {},
+  );
+  assert.equal(bigBodyRes.status, 413);
+
+  // 4. Honeypot submission -> 400
+  const honeypotRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/prelaunch/notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "bot@example.com",
+        launchNotificationConsent: true,
+        website: "https://spam.example",
+      }),
+    }),
+    kvEnv,
+    {},
+  );
+  assert.equal(honeypotRes.status, 400);
+
+  // 5. PRE_LAUNCH_MODE blocks POST /api/rest/v1/orders_in_progress for anonymous, customer, AND admin
+  const adminToken = await signSessionToken(
+    { id: "admin-1", email: "admin@example.com", status: "privileged", roles: ["admin"] },
+    secretEnv,
+  );
+  const custToken = await signSessionToken(
+    { id: "user-1", email: "user@example.com", status: "user", roles: ["user"] },
+    secretEnv,
+  );
+  for (const [label, cookie] of [
+    ["anonymous", ""],
+    ["customer", `alwarda_session=${encodeURIComponent(custToken)}`],
+    ["admin", `alwarda_session=${encodeURIComponent(adminToken)}`],
+  ]) {
+    const res = await worker.fetch(
+      new Request("https://al-warda.egor-grebennykov.workers.dev/api/rest/v1/orders_in_progress", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(cookie ? { cookie } : {}),
+        },
+        body: JSON.stringify({ status: "pending", content: {} }),
+      }),
+      secretEnv,
+      {},
+    );
+    assert.equal(res.status, 503, `${label} must be blocked (503) from creating orders in PRE_LAUNCH_MODE`);
+  }
+
+  // 6. Retired Supabase fallback removed from utils/auth.js & retention wording aligned
+  const authSrc = fs.readFileSync(path.join(ROOT, "utils/auth.js"), "utf8");
+  assert.ok(!authSrc.includes("sb_publishable"), "Retired sb_publishable fallback must be removed from auth.js");
+  assert.ok(!authSrc.includes("supabase.co"), "Retired supabase.co URL must be removed from auth.js");
+
+  const prelaunchSrc = fs.readFileSync(
+    path.join(ROOT, "src/components/legal/PreLaunchNotify.jsx"),
+    "utf8",
+  );
+  assert.ok(
+    prelaunchSrc.includes("automatically deleted 30 days after"),
+    "PreLaunchNotify retention wording must state 30 days after submission",
+  );
+});

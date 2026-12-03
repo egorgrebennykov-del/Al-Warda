@@ -5,17 +5,8 @@ async function getBcrypt() {
   return mod.default || mod;
 }
 
-const SUPABASE_URL =
-  (typeof import.meta !== "undefined" && import.meta.env?.VITE_SUPABASE_URL) ||
-  "https://mfvenfrmlkxqgvdtedet.supabase.co";
 const TABLE_URL = restUrl("user");
-const KEY =
-  (typeof import.meta !== "undefined" &&
-    import.meta.env?.VITE_SUPABASE_ANON_KEY) ||
-  "sb_publishable_lTPiPLbRAqlq5B1PzAE1Vw_nN58DXgB";
 const headers = {
-  apikey: KEY,
-  Authorization: `Bearer ${KEY}`,
   "Content-Type": "application/json",
 };
 

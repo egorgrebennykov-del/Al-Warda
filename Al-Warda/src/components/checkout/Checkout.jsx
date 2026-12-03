@@ -38,11 +38,12 @@ import {
   BLAZO_TRACK_URL,
 } from "../../../utils/blazoDelivery.js";
 import PreLaunchNotify from "../legal/PreLaunchNotify";
+import PayPalCheckoutButtons from "./PayPalCheckoutButtons";
 import "./Checkout.css";
 
 const IS_PRE_LAUNCH_MODE =
   typeof import.meta !== "undefined" &&
-  import.meta.env?.VITE_PRE_LAUNCH_MODE !== "false";
+  import.meta.env?.VITE_PRE_LAUNCH_MODE === "true";
 
 function calculateShipping(address, options = {}) {
   if (!address) return 0;
@@ -228,6 +229,32 @@ export default function Checkout() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderComplete, setOrderComplete] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState("cash_on_delivery");
+  const [paypalConfig, setPaypalConfig] = useState({
+    enabled: false,
+    clientId: "",
+    environment: "sandbox",
+    currency: "EUR",
+  });
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/payments/paypal/config")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg) => {
+        if (active && cfg && typeof cfg === "object") {
+          setPaypalConfig({
+            enabled: Boolean(cfg.enabled && cfg.clientId),
+            clientId: String(cfg.clientId || ""),
+            environment: cfg.environment || "sandbox",
+            currency: cfg.currency || "EUR",
+          });
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [consentError, setConsentError] = useState("");
@@ -1329,7 +1356,7 @@ export default function Checkout() {
                   </div>
                 </div>
 
-                {/* Payment method selection (honest availability — no unverified card gateway) */}
+                {/* Payment method selection */}
                 <div className="checkout__payment-methods">
                   <span className="checkout__payment-heading">Payment method</span>
                   <label className="checkout__payment-option">
@@ -1342,10 +1369,20 @@ export default function Checkout() {
                     />
                     <span>Cash on delivery</span>
                   </label>
-                  <p className="checkout__payment-note">
-                    Online card payment is not currently enabled until a verified
-                    payment provider integration is active.
-                  </p>
+                  <label className="checkout__payment-option">
+                    <input
+                      type="radio"
+                      name="paymentMethod"
+                      value="paypal"
+                      disabled={!paypalConfig.enabled}
+                      checked={paymentMethod === "paypal"}
+                      onChange={() => setPaymentMethod("paypal")}
+                    />
+                    <span>
+                      PayPal (EUR){" "}
+                      {!paypalConfig.enabled ? "(Unavailable — Sandbox/Live not configured)" : ""}
+                    </span>
+                  </label>
                 </div>
 
                 {/* Separate legal consent controls (Section 4.10) */}
@@ -1412,16 +1449,85 @@ export default function Checkout() {
                   </label>
                 )}
 
-                {/* Final order button with clear payment obligation */}
-                <button
-                  type="button"
-                  className="button checkout__pay-btn"
-                  disabled={!hasValidAddress || !termsAccepted || isSubmitting}
-                  onClick={handlePay}
-                >
-                  <i className="ri-shield-check-line" />
-                  {isSubmitting ? t("checkout.paying") : "Order with obligation to pay"}
-                </button>
+                {/* Final order button or PayPal Checkout Buttons */}
+                {paymentMethod === "paypal" && paypalConfig.enabled ? (
+                  <PayPalCheckoutButtons
+                    clientId={paypalConfig.clientId}
+                    currency={paypalConfig.currency || "EUR"}
+                    disabled={!hasValidAddress || !termsAccepted || isSubmitting}
+                    buildOrderPayload={() => {
+                      const attemptKey =
+                        submittedKeyRef.current ||
+                        (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+                          ? crypto.randomUUID()
+                          : `pp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
+                      submittedKeyRef.current = attemptKey;
+                      const chosenAddr =
+                        selectedAddressId === "new"
+                          ? addressForm
+                          : savedAddresses.find((a) => String(a.id) === String(selectedAddressId)) || addressForm;
+                      return {
+                        items: items.map((i) => ({ id: i.id, quantity: Number(i.quantity) || 1 })),
+                        address: {
+                          ...chosenAddr,
+                          countryIso: selectedCountryIso,
+                          phone: phoneNumber,
+                        },
+                        deliveryMethodId: activeQuote?.methodId || deliveryMethodId || "",
+                        couponCode: appliedCoupon?.code || null,
+                        idempotencyKey: attemptKey,
+                        consents: {
+                          terms: { accepted: true, version: "1.0", acceptedAt: new Date().toISOString() },
+                          marketing: { accepted: Boolean(marketingConsent), updatedAt: new Date().toISOString() },
+                        },
+                      };
+                    }}
+                    onPaymentCaptured={async (capturedOrder) => {
+                      await clearCart(user?.id);
+                      submittedKeyRef.current = null;
+                      const serverSnapshot = capturedOrder?.priceSnapshot || {};
+                      setOrderComplete({
+                        orderNumber: capturedOrder.orderNumber,
+                        isTest: false,
+                        paymentMethod: "paypal",
+                        paymentStatus: capturedOrder.paymentStatus || "payment_received",
+                        paypal: capturedOrder.paypal || null,
+                        consents: capturedOrder.consents || null,
+                        items: [...items],
+                        address: capturedOrder.address || addressForm,
+                        itemsSubtotal: Number(serverSnapshot.itemsSubtotal ?? itemsSubtotal),
+                        shippingCost: Number(serverSnapshot.shippingCost ?? effectiveShipping),
+                        finalTotal: Number(serverSnapshot.finalTotal ?? finalTotal),
+                        coupon: capturedOrder.coupon
+                          ? {
+                              code: capturedOrder.coupon.code,
+                              deduction: capturedOrder.coupon.deductionEur ?? 0,
+                              isFreeShipping: Boolean(capturedOrder.coupon.isFreeShipping),
+                            }
+                          : null,
+                        date: new Date(),
+                      });
+                      setItems([]);
+                    }}
+                    onPaymentCancelled={() => {
+                      submittedKeyRef.current = null;
+                    }}
+                    onPaymentError={(msg) => {
+                      submittedKeyRef.current = null;
+                      setError(msg || "PayPal payment failed. Please try again.");
+                    }}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className="button checkout__pay-btn"
+                    disabled={!hasValidAddress || !termsAccepted || isSubmitting}
+                    onClick={handlePay}
+                  >
+                    <i className="ri-shield-check-line" />
+                    {isSubmitting ? t("checkout.paying") : "Order with obligation to pay"}
+                  </button>
+                )}
               </div>
             </div>
           )}

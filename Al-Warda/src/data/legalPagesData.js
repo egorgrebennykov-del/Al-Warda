@@ -128,7 +128,7 @@ export const MODEL_WITHDRAWAL_FORM_TEXT = `Model Withdrawal Form
 
 To: [FULL LEGAL SELLER NAME]
 Address: [SELLER POSTAL ADDRESS]
-Email: [RETURNS EMAIL]
+Email: alwardaperf@gmail.com
 
 I hereby give notice that I withdraw from my contract of sale of the following goods:
 

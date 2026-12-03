@@ -1,11 +1,13 @@
+import { OPERATOR_CONFIG, isOperatorIdentityConfirmed } from "./operatorConfig.js";
+
 /**
- * Single configurable source of business contact information across the entire storefront.
- * Placeholders MUST remain until official business registration details are confirmed by the owner.
+ * Storefront contact details derived from the single centralized OPERATOR_CONFIG.
+ * Placeholders remain until real operator contact details are confirmed.
  */
 export const STORE_CONTACT_CONFIG = {
-  isConfirmed: false,
-  email: "[OFFICIAL CUSTOMER SERVICE EMAIL]",
-  phone: "[PHONE NUMBER, IF AVAILABLE]",
-  postalAddress: "[POSTAL ADDRESS]",
-  workingHours: "[CONFIRMED WORKING HOURS]",
+  isConfirmed: isOperatorIdentityConfirmed(OPERATOR_CONFIG),
+  email: OPERATOR_CONFIG.contactEmail,
+  phone: OPERATOR_CONFIG.phone,
+  postalAddress: OPERATOR_CONFIG.postalAddress,
+  workingHours: OPERATOR_CONFIG.workingHours,
 };

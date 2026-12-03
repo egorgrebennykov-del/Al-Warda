@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "al-warda-staging",
+  "main": "server/worker.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "build": {
+    "command": "npm install --prefer-offline --no-audit --no-fund && VITE_PRE_LAUNCH_MODE=false npm run build"
+  },
+  "vars": {
+    "ENVIRONMENT": "staging",
+    "PRE_LAUNCH_MODE": "false",
+    "PAYPAL_ENVIRONMENT": "sandbox",
+    "DISABLE_EXTERNAL_TRANSLATE": "true",
+    "DISABLE_EXTERNAL_AI": "true",
+    "NHOST_GRAPHQL_URL": "<REPLACE_WITH_STAGING_NHOST_GRAPHQL_URL>"
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "run_worker_first": ["/*"]
+  }
+}

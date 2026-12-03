@@ -9,6 +9,12 @@ import { isGeneratedProductImage } from "../utils/generatedProductImage.js";
 import { pruneExpiredMessages } from "../utils/messageRetention.js";
 import { normalizeAnnouncement } from "../utils/announcements.js";
 import { injectLegalSsrIntoHtml } from "./legalSsrHtml.js";
+import {
+  getPayPalConfig,
+  createPayPalOrder,
+  capturePayPalOrder,
+  verifyPayPalWebhookSignature,
+} from "./paypalService.js";
 
 const SITE_ORIGIN = "https://al-warda.egor-grebennykov.workers.dev";
 
@@ -340,11 +346,12 @@ async function fetchInitialSmallAnnouncements(env) {
 
 const ENFORCED_CSP = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' https://www.paypal.com https://www.sandbox.paypal.com",
   "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
   "font-src 'self' https://cdnjs.cloudflare.com data:",
-  "img-src 'self' data: blob: https://raw.githubusercontent.com https://cdn.aromadeal.de https://aromadeal.de https://*.qogita.com",
-  "connect-src 'self' https://raw.githubusercontent.com",
+  "img-src 'self' data: blob: https://raw.githubusercontent.com https://cdn.aromadeal.de https://aromadeal.de https://*.qogita.com https://www.paypalobjects.com",
+  "connect-src 'self' https://raw.githubusercontent.com https://www.paypal.com https://www.sandbox.paypal.com https://api-m.paypal.com https://api-m.sandbox.paypal.com",
+  "frame-src 'self' https://www.paypal.com https://www.sandbox.paypal.com",
   "object-src 'none'",
   "base-uri 'self'",
   "frame-ancestors 'none'",
@@ -409,6 +416,7 @@ import {
 import { validateCouponForCart } from "../utils/coupons.js";
 
 const PROCESSED_ORDER_KEYS = new Map();
+const PAYPAL_ORDER_CACHE = new Map();
 import { handlePricingRequest } from "./pricingService.js";
 import { handleAromadealAdminRequest } from "./aromadealAdminService.js";
 
@@ -1394,12 +1402,39 @@ export default {
 
       if (method === "POST" && pathname === "/api/prelaunch/notify") {
         try {
-          const body = await request.json().catch(() => ({}));
-          const email = String(body?.email || "").trim().toLowerCase();
-          const launchConsent = body?.launchNotificationConsent === true;
-          const marketingConsent = body?.marketingNewsletterConsent === true;
+          const MAX_BODY_BYTES = 4096;
+          const contentLen = Number(request.headers.get("content-length") || 0);
+          if (Number.isFinite(contentLen) && contentLen > MAX_BODY_BYTES) {
+            return jsonResponse({ error: "Request body too large." }, 413);
+          }
+          const rawText = await request.text();
+          if (rawText.length > MAX_BODY_BYTES) {
+            return jsonResponse({ error: "Request body too large." }, 413);
+          }
+          let body = {};
+          try {
+            body = rawText ? JSON.parse(rawText) : {};
+          } catch {
+            return jsonResponse({ error: "Invalid JSON payload." }, 400);
+          }
+          if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return jsonResponse({ error: "Invalid request payload." }, 400);
+          }
 
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+          // Honeypot anti-abuse check
+          if (String(body.website || body.companyWebsite || "").trim().length > 0) {
+            return jsonResponse({ error: "Invalid submission." }, 400);
+          }
+
+          const email = String(body.email || "").trim().toLowerCase();
+          const launchConsent = body.launchNotificationConsent === true;
+          const marketingConsent = body.marketingNewsletterConsent === true;
+
+          if (
+            !email ||
+            email.length > 254 ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)
+          ) {
             return jsonResponse(
               { error: "Please provide a valid email address." },
               400,
@@ -1415,12 +1450,27 @@ export default {
             );
           }
 
+          // Fail closed: never return 201 if persistent KV storage is unavailable
+          if (
+            !env?.PRELAUNCH_NOTIFY_KV ||
+            typeof env.PRELAUNCH_NOTIFY_KV.put !== "function"
+          ) {
+            return jsonResponse(
+              {
+                error:
+                  "Launch notification storage is temporarily unavailable.",
+                code: "PRELAUNCH_STORAGE_UNAVAILABLE",
+              },
+              503,
+            );
+          }
+
           const nowMs = Date.now();
           const retentionDays = 30;
           const retentionSeconds = retentionDays * 24 * 60 * 60;
-          const rawUtm = body?.utm && typeof body.utm === "object" ? body.utm : {};
+          const rawUtm = body.utm && typeof body.utm === "object" ? body.utm : {};
           const cleanUtm = {};
-          for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content"]) {
+          for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content", "utm_term"]) {
             const val = String(rawUtm[key] || "").trim().slice(0, 64);
             if (val && /^[a-zA-Z0-9._-]+$/.test(val)) {
               cleanUtm[key] = val;
@@ -1437,11 +1487,20 @@ export default {
             utm: Object.keys(cleanUtm).length > 0 ? cleanUtm : undefined,
           };
 
-          if (env?.PRELAUNCH_NOTIFY_KV && typeof env.PRELAUNCH_NOTIFY_KV.put === "function") {
+          try {
             await env.PRELAUNCH_NOTIFY_KV.put(
               `prelaunch:${email}`,
               JSON.stringify(record),
               { expirationTtl: retentionSeconds },
+            );
+          } catch {
+            return jsonResponse(
+              {
+                error:
+                  "Launch notification storage is temporarily unavailable.",
+                code: "PRELAUNCH_STORAGE_UNAVAILABLE",
+              },
+              503,
             );
           }
 
@@ -1466,18 +1525,66 @@ export default {
 
       if (method === "POST" && pathname === "/api/prelaunch/unsubscribe") {
         try {
-          const body = await request.json().catch(() => ({}));
-          const email = String(body?.email || "").trim().toLowerCase();
+          const MAX_BODY_BYTES = 4096;
+          const contentLen = Number(request.headers.get("content-length") || 0);
+          if (Number.isFinite(contentLen) && contentLen > MAX_BODY_BYTES) {
+            return jsonResponse({ error: "Request body too large." }, 413);
+          }
+          const rawText = await request.text();
+          if (rawText.length > MAX_BODY_BYTES) {
+            return jsonResponse({ error: "Request body too large." }, 413);
+          }
+          let body = {};
+          try {
+            body = rawText ? JSON.parse(rawText) : {};
+          } catch {
+            return jsonResponse({ error: "Invalid JSON payload." }, 400);
+          }
+          if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return jsonResponse({ error: "Invalid request payload." }, 400);
+          }
+          if (String(body.website || body.companyWebsite || "").trim().length > 0) {
+            return jsonResponse({ error: "Invalid submission." }, 400);
+          }
 
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+          const email = String(body.email || "").trim().toLowerCase();
+          if (
+            !email ||
+            email.length > 254 ||
+            !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)
+          ) {
             return jsonResponse(
               { error: "Please provide a valid email address." },
               400,
             );
           }
 
-          if (env?.PRELAUNCH_NOTIFY_KV && typeof env.PRELAUNCH_NOTIFY_KV.delete === "function") {
+          // Fail closed: never claim deletion succeeded if storage is unavailable
+          if (
+            !env?.PRELAUNCH_NOTIFY_KV ||
+            typeof env.PRELAUNCH_NOTIFY_KV.delete !== "function"
+          ) {
+            return jsonResponse(
+              {
+                error:
+                  "Launch notification storage is temporarily unavailable.",
+                code: "PRELAUNCH_STORAGE_UNAVAILABLE",
+              },
+              503,
+            );
+          }
+
+          try {
             await env.PRELAUNCH_NOTIFY_KV.delete(`prelaunch:${email}`);
+          } catch {
+            return jsonResponse(
+              {
+                error:
+                  "Launch notification storage is temporarily unavailable.",
+                code: "PRELAUNCH_STORAGE_UNAVAILABLE",
+              },
+              503,
+            );
           }
 
           return jsonResponse(
@@ -1878,9 +1985,11 @@ export default {
                 obj: {
                   user_id: orderRecord.user_id,
                   status: "in_progress",
-                  idempotency_key: idempotencyKey || null,
-                  payload_hash: payloadFingerprint,
-                  content: orderRecord,
+                  content: {
+                    ...orderRecord,
+                    idempotencyKey: idempotencyKey || null,
+                    payloadHash: payloadFingerprint,
+                  },
                 },
               },
             }),
@@ -1900,6 +2009,667 @@ export default {
           return jsonResponse({ ok: true, order: orderRecord }, 201);
         } catch {
           return jsonResponse({ error: "Order creation failed" }, 500);
+        }
+      }
+
+      // PayPal Checkout: public non-secret configuration for frontend SDK
+      if (method === "GET" && pathname === "/api/payments/paypal/config") {
+        const cfg = getPayPalConfig(env);
+        const preLaunchBlocked =
+          String(env?.PRE_LAUNCH_MODE || "").toLowerCase() === "true";
+        return jsonResponse(
+          {
+            enabled: cfg.configured && !preLaunchBlocked,
+            configured: cfg.configured,
+            clientId: cfg.configured ? cfg.clientId : "",
+            environment: cfg.environment,
+            currency: "EUR",
+          },
+          200,
+        );
+      }
+
+      // PayPal Checkout: server-side order calculation, DB persistence (orders_in_progress), and PayPal Orders v2 creation
+      if (method === "POST" && pathname === "/api/payments/paypal/create-order") {
+        if (String(env?.PRE_LAUNCH_MODE || "").toLowerCase() === "true") {
+          return jsonResponse(
+            {
+              error:
+                "Al-Warda is currently in pre-launch testing and is not accepting orders or payments.",
+              code: "PRE_LAUNCH_ORDERS_DISABLED",
+            },
+            503,
+          );
+        }
+        try {
+          const ppCfg = getPayPalConfig(env);
+          if (!ppCfg.configured) {
+            return jsonResponse(
+              { error: "PayPal Checkout is not configured", code: "PAYPAL_NOT_CONFIGURED" },
+              503,
+            );
+          }
+
+          const session = await getVerifiedSession(request, env);
+          const body = await request.json().catch(() => null);
+          if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return jsonResponse({ error: "Invalid PayPal order request body" }, 400);
+          }
+          if (body.consents?.terms?.accepted !== true) {
+            return jsonResponse({ error: "Terms and Conditions acceptance is required" }, 400);
+          }
+          const rawItems = Array.isArray(body.items) ? body.items : [];
+          if (rawItems.length === 0 || rawItems.length > 50) {
+            return jsonResponse({ error: "Order must contain between 1 and 50 items" }, 400);
+          }
+          for (const it of rawItems) {
+            const qty = Number(it?.quantity);
+            if (!Number.isInteger(qty) || qty < 1 || qty > 50) {
+              return jsonResponse({ error: "Invalid item quantity" }, 400);
+            }
+          }
+
+          const idempotencyKey = String(body.idempotencyKey || "").trim();
+          const ownerScope = session ? String(session.uid) : "guest";
+          const scopedIdemKey = idempotencyKey ? `paypal:${ownerScope}:${idempotencyKey}` : "";
+          const payloadFingerprint = JSON.stringify({
+            items: rawItems.map((i) => ({ id: String(i.id), q: Number(i.quantity) })),
+            couponCode: body.couponCode ? String(body.couponCode).trim().toUpperCase() : null,
+            paymentMethod: "paypal",
+          });
+
+          if (scopedIdemKey && PROCESSED_ORDER_KEYS.has(scopedIdemKey)) {
+            const existing = PROCESSED_ORDER_KEYS.get(scopedIdemKey);
+            if (existing.pending) {
+              return jsonResponse({ error: "Concurrent duplicate PayPal order request in progress" }, 409);
+            }
+            if (existing.fingerprint !== payloadFingerprint) {
+              return jsonResponse(
+                { error: "Idempotency key reused with incompatible order contents" },
+                409,
+              );
+            }
+            return jsonResponse(
+              {
+                ok: true,
+                duplicate: true,
+                paypalOrderId: existing.order?.paypal?.orderId,
+                order: existing.order,
+              },
+              200,
+            );
+          }
+
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+          if (!graphqlUrl || !adminSecret) {
+            return jsonResponse({ error: "Order database unavailable" }, 503);
+          }
+
+          if (scopedIdemKey) {
+            PROCESSED_ORDER_KEYS.set(scopedIdemKey, { pending: true, fingerprint: payloadFingerprint });
+          }
+
+          const stockIds = rawItems
+            .map((i) => Number(String(i.id || "").replace(/^stock-/, "")))
+            .filter((n) => Number.isInteger(n) && n > 0);
+          if (stockIds.length !== rawItems.length) {
+            if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
+            return jsonResponse({ error: "All order items must reference valid database stock IDs" }, 400);
+          }
+
+          const stockRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-hasura-admin-secret": adminSecret,
+            },
+            body: JSON.stringify({
+              query: `query OrderStocks($ids: [Int!]!) {
+                stocks(where: { id: { _in: $ids } }) {
+                  id name price in_stock info
+                }
+              }`,
+              variables: { ids: stockIds },
+            }),
+          });
+          if (!stockRes.ok) {
+            if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
+            return jsonResponse({ error: "Could not verify product prices" }, 502);
+          }
+          const stockJson = await stockRes.json().catch(() => null);
+          const dbRows = stockJson?.data?.stocks || [];
+          const stockMap = new Map(dbRows.map((r) => [Number(r.id), r]));
+
+          let itemsSubtotal = 0;
+          const verifiedItems = [];
+          for (const item of rawItems) {
+            const sid = Number(String(item.id || "").replace(/^stock-/, ""));
+            const dbItem = stockMap.get(sid);
+            if (!dbItem || dbItem.in_stock === false || dbItem.info?.googleTrends?.hiddenFromSite) {
+              if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
+              return jsonResponse({ error: `Product ${sid} is unavailable or out of stock` }, 400);
+            }
+            const unitPrice = Number(dbItem.price);
+            if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+              if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
+              return jsonResponse({ error: `Product ${sid} has invalid catalog price` }, 400);
+            }
+            const qty = Number(item.quantity);
+            itemsSubtotal += unitPrice * qty;
+            verifiedItems.push({
+              id: sid,
+              name: dbItem.name,
+              quantity: qty,
+              unitPriceEur: Number(unitPrice.toFixed(2)),
+              lineTotalEur: Number((unitPrice * qty).toFixed(2)),
+            });
+          }
+          itemsSubtotal = Number(itemsSubtotal.toFixed(2));
+
+          const addr = body.address && typeof body.address === "object" ? body.address : {};
+          const shippingQuote = calculateBlazoShippingQuote({
+            country: addr.country || "",
+            countryIso: addr.countryIso || "",
+            city: addr.city || "",
+            street: addr.street || "",
+            methodId: body.deliveryMethodId || "",
+            subtotalEur: itemsSubtotal,
+          });
+          let shippingCost = Number((shippingQuote?.shippingCostEur ?? 0).toFixed(2));
+
+          let couponDeduction = 0;
+          let appliedCouponSnapshot = null;
+          if (body.couponCode) {
+            const cleanCode = String(body.couponCode).trim().toUpperCase();
+            const couponRes = await fetch(graphqlUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-hasura-admin-secret": adminSecret,
+              },
+              body: JSON.stringify({
+                query: `query LookupCoupon($code: String!) {
+                  coupons(where: { code: { _eq: $code } }, limit: 1) {
+                    id code name starts_at ends_at action
+                  }
+                }`,
+                variables: { code: cleanCode },
+              }),
+            });
+            const couponJson = couponRes.ok ? await couponRes.json().catch(() => null) : null;
+            const dbCoupon = couponJson?.data?.coupons?.[0] || null;
+            const validation = validateCouponForCart({
+              coupon: dbCoupon,
+              itemsSubtotal,
+              shippingCost,
+              user: session
+                ? { id: session.uid, status: session.status, roles: session.roles }
+                : null,
+              language: "en",
+            });
+            if (!validation.valid) {
+              if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
+              return jsonResponse({ error: validation.error || "Invalid coupon" }, 400);
+            }
+            if (validation.isFreeShipping) {
+              couponDeduction = shippingCost;
+              shippingCost = 0;
+            } else {
+              couponDeduction = Number((validation.deduction || 0).toFixed(2));
+            }
+            appliedCouponSnapshot = {
+              id: dbCoupon.id,
+              code: dbCoupon.code,
+              deductionEur: couponDeduction,
+              isFreeShipping: Boolean(validation.isFreeShipping),
+            };
+          }
+
+          const effectiveDiscount = appliedCouponSnapshot?.isFreeShipping ? 0 : couponDeduction;
+          const finalTotal = Number(Math.max(0, itemsSubtotal + shippingCost - effectiveDiscount).toFixed(2));
+          if (finalTotal <= 0) {
+            if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
+            return jsonResponse({ error: "PayPal order total must be greater than €0.00" }, 400);
+          }
+
+          const orderNumber = `AW-${Math.floor(100000 + Math.random() * 900000)}`;
+          const paypalOrder = await createPayPalOrder(env, {
+            orderNumber,
+            currency: "EUR",
+            itemsSubtotalEur: itemsSubtotal,
+            shippingCostEur: shippingCost,
+            couponDeductionEur: effectiveDiscount,
+            finalTotalEur: finalTotal,
+            items: verifiedItems,
+            requestId: scopedIdemKey || orderNumber,
+          });
+
+          const priceSnapshot = {
+            currency: "EUR",
+            itemsSubtotal,
+            shippingCost,
+            couponDeduction,
+            finalTotal,
+            calculatedAt: new Date().toISOString(),
+            immutable: true,
+          };
+
+          const orderRecord = {
+            orderNumber,
+            user_id: session ? session.uid : null,
+            status: "in_progress",
+            paymentMethod: "paypal",
+            paymentStatus: "payment_pending",
+            items: verifiedItems,
+            address: addr,
+            coupon: appliedCouponSnapshot,
+            priceSnapshot,
+            consents: body.consents,
+            idempotencyKey: idempotencyKey || null,
+            paypal: {
+              orderId: paypalOrder.paypalOrderId,
+              captureId: null,
+              status: paypalOrder.status || "CREATED",
+              environment: paypalOrder.environment,
+              createdAt: new Date().toISOString(),
+            },
+          };
+
+          const insertRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-hasura-admin-secret": adminSecret,
+            },
+            body: JSON.stringify({
+              query: `mutation InsertOrder($obj: orders_in_progress_insert_input!) {
+                insert_orders_in_progress_one(object: $obj) { id }
+              }`,
+              variables: {
+                obj: {
+                  user_id: orderRecord.user_id,
+                  status: "in_progress",
+                  content: {
+                    ...orderRecord,
+                    idempotencyKey: idempotencyKey || null,
+                    payloadHash: payloadFingerprint,
+                  },
+                },
+              },
+            }),
+          });
+          if (!insertRes.ok) {
+            if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
+            return jsonResponse({ error: "Could not persist PayPal order" }, 502);
+          }
+          const insertJson = await insertRes.json().catch(() => null);
+          const dbRowId = insertJson?.data?.insert_orders_in_progress_one?.id || null;
+          orderRecord.dbId = dbRowId;
+
+          PAYPAL_ORDER_CACHE.set(paypalOrder.paypalOrderId, {
+            dbRowId,
+            ownerUid: orderRecord.user_id,
+            order: orderRecord,
+          });
+          if (scopedIdemKey) {
+            PROCESSED_ORDER_KEYS.set(scopedIdemKey, {
+              pending: false,
+              fingerprint: payloadFingerprint,
+              order: orderRecord,
+            });
+          }
+
+          return jsonResponse(
+            {
+              ok: true,
+              paypalOrderId: paypalOrder.paypalOrderId,
+              order: orderRecord,
+            },
+            201,
+          );
+        } catch (err) {
+          return jsonResponse(
+            { error: err?.message || "PayPal order creation failed" },
+            502,
+          );
+        }
+      }
+
+      // PayPal Checkout: server-side payment capture & verification
+      if (method === "POST" && pathname === "/api/payments/paypal/capture-order") {
+        if (String(env?.PRE_LAUNCH_MODE || "").toLowerCase() === "true") {
+          return jsonResponse(
+            {
+              error:
+                "Al-Warda is currently in pre-launch testing and is not accepting orders or payments.",
+              code: "PRE_LAUNCH_ORDERS_DISABLED",
+            },
+            503,
+          );
+        }
+        try {
+          const ppCfg = getPayPalConfig(env);
+          if (!ppCfg.configured) {
+            return jsonResponse(
+              { error: "PayPal Checkout is not configured", code: "PAYPAL_NOT_CONFIGURED" },
+              503,
+            );
+          }
+          const session = await getVerifiedSession(request, env);
+          const body = await request.json().catch(() => null);
+          const paypalOrderId = String(body?.paypalOrderId || "").trim();
+          if (!paypalOrderId || !/^[A-Z0-9-]{8,64}$/i.test(paypalOrderId)) {
+            return jsonResponse({ error: "Invalid PayPal Order ID" }, 400);
+          }
+
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+          if (!graphqlUrl || !adminSecret) {
+            return jsonResponse({ error: "Order database unavailable" }, 503);
+          }
+
+          // Locate existing order in cache or Nhost orders_in_progress
+          let cached = PAYPAL_ORDER_CACHE.get(paypalOrderId) || null;
+          if (!cached) {
+            const lookupRes = await fetch(graphqlUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-hasura-admin-secret": adminSecret,
+              },
+              body: JSON.stringify({
+                query: `query FindPayPalOrder($contains: jsonb!) {
+                  orders_in_progress(where: { content: { _contains: $contains } }, limit: 1) {
+                    id user_id content
+                  }
+                }`,
+                variables: { contains: { paypal: { orderId: paypalOrderId } } },
+              }),
+            });
+            const lookupJson = lookupRes.ok ? await lookupRes.json().catch(() => null) : null;
+            const row = lookupJson?.data?.orders_in_progress?.[0] || null;
+            if (row) {
+              cached = { dbRowId: row.id, ownerUid: row.user_id, order: row.content };
+              PAYPAL_ORDER_CACHE.set(paypalOrderId, cached);
+            }
+          }
+
+          if (!cached?.order) {
+            return jsonResponse({ error: "Matching order not found for PayPal Order ID" }, 404);
+          }
+
+          if (cached.ownerUid && (!session || String(session.uid) !== String(cached.ownerUid))) {
+            return jsonResponse({ error: "Forbidden: order belongs to another customer" }, 403);
+          }
+
+          // Idempotency: if already captured & paid, return existing order without double capture
+          if (
+            cached.order.paymentStatus === "payment_received" &&
+            cached.order.paypal?.captureId
+          ) {
+            return jsonResponse({ ok: true, duplicate: true, order: cached.order }, 200);
+          }
+
+          const capture = await capturePayPalOrder(env, {
+            paypalOrderId,
+            requestId: `capture:${paypalOrderId}`,
+          });
+
+          const expectedTotal = Number(cached.order.priceSnapshot?.finalTotal || 0);
+          const expectedCurrency = String(cached.order.priceSnapshot?.currency || "EUR").toUpperCase();
+          const amountMatches =
+            capture.capturedAmount !== null &&
+            Math.abs(capture.capturedAmount - expectedTotal) < 0.01 &&
+            String(capture.capturedCurrency || "").toUpperCase() === expectedCurrency;
+
+          if (!capture.completed || !amountMatches) {
+            const failedOrder = {
+              ...cached.order,
+              paymentStatus: "payment_failed",
+              paypal: {
+                ...(cached.order.paypal || {}),
+                orderId: paypalOrderId,
+                captureId: capture.captureId || null,
+                status: capture.status || "FAILED",
+                failureReason: !capture.completed
+                  ? "Capture not completed by PayPal"
+                  : "Captured amount or currency mismatch",
+                updatedAt: new Date().toISOString(),
+              },
+            };
+            if (cached.dbRowId) {
+              await fetch(graphqlUrl, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "x-hasura-admin-secret": adminSecret,
+                },
+                body: JSON.stringify({
+                  query: `mutation UpdateOrderContent($id: uuid!, $content: jsonb!) {
+                    update_orders_in_progress_by_pk(pk_columns: { id: $id }, _set: { content: $content }) { id }
+                  }`,
+                  variables: { id: cached.dbRowId, content: failedOrder },
+                }),
+              }).catch(() => {});
+            }
+            PAYPAL_ORDER_CACHE.set(paypalOrderId, { ...cached, order: failedOrder });
+            return jsonResponse(
+              { error: "PayPal payment could not be verified as completed", order: failedOrder },
+              402,
+            );
+          }
+
+          const paidOrder = {
+            ...cached.order,
+            paymentStatus: "payment_received",
+            paypal: {
+              ...(cached.order.paypal || {}),
+              orderId: paypalOrderId,
+              captureId: capture.captureId,
+              status: "COMPLETED",
+              capturedAmount: capture.capturedAmount,
+              capturedCurrency: capture.capturedCurrency,
+              capturedAt: new Date().toISOString(),
+            },
+          };
+
+          if (cached.dbRowId) {
+            const updateRes = await fetch(graphqlUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-hasura-admin-secret": adminSecret,
+              },
+              body: JSON.stringify({
+                query: `mutation UpdateOrderContent($id: uuid!, $content: jsonb!) {
+                  update_orders_in_progress_by_pk(pk_columns: { id: $id }, _set: { content: $content }) { id }
+                }`,
+                variables: { id: cached.dbRowId, content: paidOrder },
+              }),
+            });
+            if (!updateRes.ok) {
+              return jsonResponse({ error: "Payment captured but failed to update order status" }, 502);
+            }
+          }
+
+          PAYPAL_ORDER_CACHE.set(paypalOrderId, { ...cached, order: paidOrder });
+          return jsonResponse({ ok: true, order: paidOrder }, 200);
+        } catch (err) {
+          return jsonResponse(
+            { error: err?.message || "PayPal payment capture failed" },
+            502,
+          );
+        }
+      }
+
+      // PayPal Checkout: cancel pending payment cleanly
+      if (method === "POST" && pathname === "/api/payments/paypal/cancel-order") {
+        try {
+          const session = await getVerifiedSession(request, env);
+          const body = await request.json().catch(() => null);
+          const paypalOrderId = String(body?.paypalOrderId || "").trim();
+          if (!paypalOrderId || !/^[A-Z0-9-]{8,64}$/i.test(paypalOrderId)) {
+            return jsonResponse({ error: "Invalid PayPal Order ID" }, 400);
+          }
+
+          const cached = PAYPAL_ORDER_CACHE.get(paypalOrderId) || null;
+          if (!cached?.order) {
+            return jsonResponse({ ok: true, status: "cancelled" }, 200);
+          }
+          if (cached.ownerUid && (!session || String(session.uid) !== String(cached.ownerUid))) {
+            return jsonResponse({ error: "Forbidden" }, 403);
+          }
+          // Never overwrite an already-paid order
+          if (cached.order.paymentStatus === "payment_received") {
+            return jsonResponse({ error: "Cannot cancel an already captured order" }, 409);
+          }
+
+          const cancelledOrder = {
+            ...cached.order,
+            paymentStatus: "cancellation",
+            paypal: {
+              ...(cached.order.paypal || {}),
+              status: "CANCELLED",
+              cancelledAt: new Date().toISOString(),
+            },
+          };
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+          if (cached.dbRowId && graphqlUrl && adminSecret) {
+            await fetch(graphqlUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-hasura-admin-secret": adminSecret,
+              },
+              body: JSON.stringify({
+                query: `mutation UpdateOrderContent($id: uuid!, $content: jsonb!) {
+                  update_orders_in_progress_by_pk(pk_columns: { id: $id }, _set: { content: $content }) { id }
+                }`,
+                variables: { id: cached.dbRowId, content: cancelledOrder },
+              }),
+            }).catch(() => {});
+          }
+          PAYPAL_ORDER_CACHE.set(paypalOrderId, { ...cached, order: cancelledOrder });
+          return jsonResponse({ ok: true, order: cancelledOrder }, 200);
+        } catch {
+          return jsonResponse({ error: "Could not cancel PayPal order" }, 500);
+        }
+      }
+
+      // PayPal Webhook: cryptographically verified, uses existing orders_in_progress.content JSONB (no new tables required)
+      if (method === "POST" && pathname === "/api/payments/paypal/webhook") {
+        try {
+          const webhookEvent = await request.json().catch(() => null);
+          if (!webhookEvent || typeof webhookEvent !== "object") {
+            return jsonResponse({ error: "Invalid webhook payload" }, 400);
+          }
+
+          const verification = await verifyPayPalWebhookSignature(env, {
+            headers: request.headers,
+            webhookEvent,
+          });
+          if (!verification.verified) {
+            return jsonResponse(
+              { error: "Invalid PayPal webhook signature", reason: verification.reason },
+              401,
+            );
+          }
+
+          const eventId = String(webhookEvent.id || "").trim();
+          const eventType = String(webhookEvent.event_type || "").toUpperCase();
+          const resource = webhookEvent.resource || {};
+          const paypalOrderId =
+            resource?.supplementary_data?.related_ids?.order_id ||
+            (eventType.startsWith("CHECKOUT.ORDER.") ? resource?.id : null);
+          const captureId = resource?.id || null;
+
+          if (paypalOrderId) {
+            const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+            let cached = PAYPAL_ORDER_CACHE.get(paypalOrderId) || null;
+            if (!cached && graphqlUrl && adminSecret) {
+              const lookupRes = await fetch(graphqlUrl, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "x-hasura-admin-secret": adminSecret,
+                },
+                body: JSON.stringify({
+                  query: `query FindPayPalOrder($contains: jsonb!) {
+                    orders_in_progress(where: { content: { _contains: $contains } }, limit: 1) {
+                      id user_id content
+                    }
+                  }`,
+                  variables: { contains: { paypal: { orderId: paypalOrderId } } },
+                }),
+              }).catch(() => null);
+              const lookupJson = lookupRes?.ok ? await lookupRes.json().catch(() => null) : null;
+              const row = lookupJson?.data?.orders_in_progress?.[0] || null;
+              if (row) {
+                cached = { dbRowId: row.id, ownerUid: row.user_id, order: row.content };
+              }
+            }
+
+            if (cached?.order) {
+              if (eventId && cached.order.paypal?.lastWebhookEventId === eventId) {
+                return jsonResponse({ ok: true, duplicate: true }, 200);
+              }
+              let nextPaymentStatus = cached.order.paymentStatus;
+              let nextPpStatus = cached.order.paypal?.status || "";
+
+              if (eventType === "PAYMENT.CAPTURE.COMPLETED") {
+                nextPaymentStatus = "payment_received";
+                nextPpStatus = "COMPLETED";
+              } else if (
+                eventType === "PAYMENT.CAPTURE.DENIED" ||
+                eventType === "PAYMENT.CAPTURE.DECLINED"
+              ) {
+                if (nextPaymentStatus !== "payment_received") {
+                  nextPaymentStatus = "payment_failed";
+                  nextPpStatus = "DECLINED";
+                }
+              } else if (
+                eventType === "PAYMENT.CAPTURE.REFUNDED" ||
+                eventType === "PAYMENT.CAPTURE.REVERSED"
+              ) {
+                nextPaymentStatus = "refund";
+                nextPpStatus = "REFUNDED";
+              }
+
+              const updatedOrder = {
+                ...cached.order,
+                paymentStatus: nextPaymentStatus,
+                paypal: {
+                  ...(cached.order.paypal || {}),
+                  orderId: paypalOrderId,
+                  captureId: cached.order.paypal?.captureId || captureId,
+                  status: nextPpStatus,
+                  lastWebhookEventId: eventId || null,
+                  lastWebhookEventType: eventType,
+                  updatedAt: new Date().toISOString(),
+                },
+              };
+
+              if (cached.dbRowId && graphqlUrl && adminSecret) {
+                await fetch(graphqlUrl, {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    "x-hasura-admin-secret": adminSecret,
+                  },
+                  body: JSON.stringify({
+                    query: `mutation UpdateOrderContent($id: uuid!, $content: jsonb!) {
+                      update_orders_in_progress_by_pk(pk_columns: { id: $id }, _set: { content: $content }) { id }
+                    }`,
+                    variables: { id: cached.dbRowId, content: updatedOrder },
+                  }),
+                }).catch(() => {});
+              }
+              PAYPAL_ORDER_CACHE.set(paypalOrderId, { ...cached, order: updatedOrder });
+            }
+          }
+
+          return jsonResponse({ ok: true, eventType }, 200);
+        } catch {
+          return jsonResponse({ error: "Webhook processing failed" }, 500);
         }
       }
 

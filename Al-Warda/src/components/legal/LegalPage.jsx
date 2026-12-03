@@ -4,6 +4,7 @@ import {
   LEGAL_PAGE_REGISTRY,
   MODEL_WITHDRAWAL_FORM_TEXT,
 } from "../../data/legalPagesData";
+import { OPERATOR_CONFIG } from "../../data/operatorConfig";
 import { openCookieSettings } from "../../utils/cookieConsent";
 import "./LegalPage.css";
 
@@ -72,7 +73,7 @@ function ModelWithdrawalFormBlock() {
 
 To: [FULL LEGAL SELLER NAME]
 Address: [SELLER POSTAL ADDRESS]
-Email: [RETURNS EMAIL]
+Email: alwardaperf@gmail.com
 
 I hereby give notice that I withdraw from my contract of sale of the following goods:
 
@@ -117,7 +118,7 @@ This form is optional. Customers may exercise their right of withdrawal through 
           <br />
           <strong>Address:</strong> [SELLER POSTAL ADDRESS]
           <br />
-          <strong>Email:</strong> [RETURNS EMAIL]
+          <strong>Email:</strong> alwardaperf@gmail.com
         </p>
         <p>
           I hereby give notice that I withdraw from my contract of sale of the
@@ -298,7 +299,7 @@ function TermsContent() {
           <br />
           <strong>Registered address:</strong> [REGISTERED ADDRESS]
           <br />
-          <strong>Email:</strong> [OFFICIAL CUSTOMER SERVICE EMAIL]
+          <strong>Email:</strong> alwardaperf@gmail.com
           <br />
           <strong>Telephone:</strong> [PHONE NUMBER, IF APPLICABLE]
         </p>
@@ -550,7 +551,7 @@ function TermsContent() {
       <h2>15. Contact</h2>
       <p>For questions about these Terms, contact:</p>
       <p>
-        [OFFICIAL CUSTOMER SERVICE EMAIL]
+        alwardaperf@gmail.com
         <br />
         [POSTAL ADDRESS]
       </p>
@@ -588,32 +589,30 @@ function PrivacyPolicyContent() {
       <div className="warda-legal-card">
         <ul>
           <li>
-            <strong>Legal name:</strong> [FULL LEGAL NAME OF THE INDIVIDUAL OR
-            COMPANY]
+            <strong>Legal name:</strong> {OPERATOR_CONFIG.legalName}
           </li>
           <li>
-            <strong>Legal form:</strong> [LEGAL FORM, IF APPLICABLE]
+            <strong>Legal form:</strong> {OPERATOR_CONFIG.legalForm}
           </li>
           <li>
-            <strong>Registered/business address:</strong> [FULL POSTAL ADDRESS]
+            <strong>Registered/business address:</strong>{" "}
+            {OPERATOR_CONFIG.postalAddress}
           </li>
           <li>
-            <strong>Email:</strong> [OFFICIAL CONTACT EMAIL]
+            <strong>Email:</strong> {OPERATOR_CONFIG.contactEmail}
           </li>
           <li>
-            <strong>Registration number:</strong> [COMPANY/TRADE REGISTER
-            NUMBER, IF APPLICABLE]
+            <strong>Registration number:</strong>{" "}
+            {OPERATOR_CONFIG.registrationNumber}
           </li>
         </ul>
       </div>
       <p>
-        For privacy-related questions or requests, contact us at [PRIVACY
-        CONTACT EMAIL].
+        For privacy-related questions or requests, contact us at{" "}
+        {OPERATOR_CONFIG.privacyEmail}.
       </p>
       <p>
-        <strong>Data Protection Officer:</strong> [DPO NAME AND CONTACT DETAILS,
-        IF A DPO IS LEGALLY REQUIRED OR HAS BEEN APPOINTED]. If no DPO is
-        required or appointed, this section should be removed.
+        <strong>Data Protection Officer:</strong> {OPERATOR_CONFIG.dpoDetails}
       </p>
 
       <h2>2. Personal data we process</h2>
@@ -717,28 +716,31 @@ function PrivacyPolicyContent() {
       <h2>4. Recipients and service providers</h2>
       <p>
         We may disclose personal data only where necessary and lawful, including
-        to:
+        to the following technical service providers integrated in the current
+        application:
       </p>
       <ul>
         <li>
-          <strong>Website hosting and infrastructure providers:</strong> [ACTUAL
-          PROVIDER NAME AND ROLE].
+          <strong>Website hosting, edge proxy &amp; KV storage:</strong>{" "}
+          Cloudflare (serves the website, API edge routing, session revocation,
+          and pre-launch notification storage).
         </li>
         <li>
-          <strong>Database and authentication providers:</strong> [ACTUAL
-          PROVIDER NAME AND ROLE].
+          <strong>Database &amp; backend infrastructure:</strong> Nhost
+          (PostgreSQL / Hasura in <code>eu-central-1</code>).
         </li>
         <li>
-          <strong>Payment providers:</strong> [ACTUAL PROVIDER NAME AND ROLE, IF
-          USED].
+          <strong>Transactional email delivery:</strong> Resend (for support and
+          GDPR request correspondence, where configured).
         </li>
         <li>
-          <strong>Delivery and fulfilment providers:</strong> [ACTUAL PROVIDER
-          NAME AND ROLE, IF USED].
+          <strong>Optional AI fragrance assistant:</strong> Google Gemini API
+          (receives only PII-redacted fragrance queries when enabled; can be
+          disabled via <code>DISABLE_EXTERNAL_AI</code>).
         </li>
         <li>
-          <strong>Email and customer-support providers:</strong> [ACTUAL
-          PROVIDER NAME AND ROLE, IF USED].
+          <strong>Payment &amp; delivery providers:</strong> Not active during
+          the pre-launch stage (no commercial orders or payments are accepted).
         </li>
         <li>
           <strong>Professional advisers and public authorities:</strong> where
@@ -746,10 +748,6 @@ function PrivacyPolicyContent() {
           claims.
         </li>
       </ul>
-      <p>
-        The actual providers used by this website are: [INSERT VERIFIED PROVIDER
-        LIST AND WHAT DATA EACH RECEIVES].
-      </p>
       <p>We do not sell personal data.</p>
 
       <h2>5. International transfers</h2>
@@ -780,31 +778,35 @@ function PrivacyPolicyContent() {
           </thead>
           <tbody>
             <tr>
-              <td>Customer account data</td>
+              <td>Pre-launch notification email &amp; campaign UTM attribution</td>
               <td>
-                [ACTUAL PERIOD OR CRITERIA; e.g. until account deletion, subject
-                to legal claims]
+                Your email address and associated pre-launch registration data
+                will be automatically deleted 30 days after submission, unless
+                you unsubscribe earlier.
               </td>
             </tr>
             <tr>
-              <td>Order and accounting records</td>
-              <td>[PERIOD REQUIRED UNDER APPLICABLE BULGARIAN LAW]</td>
+              <td>Customer account data</td>
+              <td>
+                [AWAITING LEGAL REVIEW — e.g. until account deletion, subject to
+                legal claims]
+              </td>
+            </tr>
+            <tr>
+              <td>Order and accounting records (future commercial stage only)</td>
+              <td>[AWAITING ACCOUNTANT CONFIRMATION UNDER BULGARIAN LAW]</td>
             </tr>
             <tr>
               <td>Customer support messages</td>
-              <td>[ACTUAL PERIOD OR CRITERIA]</td>
+              <td>[AWAITING LEGAL REVIEW]</td>
             </tr>
             <tr>
               <td>Security and server logs</td>
-              <td>[ACTUAL PERIOD]</td>
+              <td>[AWAITING CLOUDFLARE LOG RETENTION CONFIRMATION]</td>
             </tr>
             <tr>
-              <td>Consent records, if any</td>
-              <td>[ACTUAL PERIOD]</td>
-            </tr>
-            <tr>
-              <td>Other data</td>
-              <td>[ACTUAL PERIOD OR CRITERIA]</td>
+              <td>Cookie consent preferences</td>
+              <td>Stored in your browser until you change or clear them.</td>
             </tr>
           </tbody>
         </table>
@@ -849,7 +851,7 @@ function PrivacyPolicyContent() {
         </li>
       </ul>
       <p>
-        To exercise a right, contact [PRIVACY CONTACT EMAIL]. We may need to
+        To exercise a right, contact alwardaperf@gmail.com. We may need to
         verify your identity before responding. We will respond within the
         period required by the GDPR.
       </p>
@@ -869,7 +871,7 @@ function PrivacyPolicyContent() {
         >
           Cookie Settings
         </button>{" "}
-        or contact [PRIVACY CONTACT EMAIL].
+        or contact alwardaperf@gmail.com.
       </p>
 
       <h2>9. Right to lodge a complaint</h2>
@@ -932,23 +934,13 @@ function PrivacyPolicyContent() {
       </ul>
 
       <h2>11. Automated decision-making and profiling</h2>
-      <p>[CHOOSE AND COMPLETE ONE OPTION]</p>
-      <ul>
-        <li>
-          <strong>Option A:</strong> We do not make decisions based solely on
-          automated processing, including profiling, that produce legal effects
-          concerning you or similarly significantly affect you within the
-          meaning of Article 22 GDPR.
-        </li>
-        <li>
-          <strong>Option B:</strong> We use the following automated
-          decision-making or profiling: [DESCRIBE THE LOGIC, DATA USED,
-          SIGNIFICANCE AND EXPECTED CONSEQUENCES, AND EXPLAIN AVAILABLE RIGHTS].
-        </li>
-      </ul>
       <p>
-        Do not use Option A until you have checked the actual website,
-        advertising, fraud-prevention and order-processing systems.
+        During the current pre-launch stage, we do not make decisions based
+        solely on automated processing, including profiling, that produce legal
+        effects concerning you or similarly significantly affect you within the
+        meaning of Article 22 GDPR. If such processing is ever introduced in the
+        future, we will update this policy before activation with the
+        information required by Article 13(2)(f) GDPR.
       </p>
 
       <h2>12. Security</h2>
@@ -973,7 +965,7 @@ function PrivacyPolicyContent() {
         <br />
         [POSTAL ADDRESS]
         <br />
-        [PRIVACY CONTACT EMAIL]
+        alwardaperf@gmail.com
       </p>
     </>
   );
@@ -1131,7 +1123,7 @@ function CookiePolicyContent() {
         We may update this policy when the website&apos;s technologies change.
         The latest update date is shown at the top of this page.
       </p>
-      <p>Questions about this policy: [OFFICIAL CONTACT EMAIL].</p>
+      <p>Questions about this policy: alwardaperf@gmail.com.</p>
     </>
   );
 }
@@ -1162,7 +1154,7 @@ function ReturnsRefundsContent() {
       </p>
       <p>Contact:</p>
       <p>
-        [RETURNS EMAIL]
+        alwardaperf@gmail.com
         <br />
         [RETURN POSTAL ADDRESS]
       </p>
@@ -1250,7 +1242,7 @@ function ReturnsRefundsContent() {
 
       <h2>7. How to contact us</h2>
       <p>
-        Email: [RETURNS EMAIL]
+        Email: alwardaperf@gmail.com
         <br />
         Postal address: [RETURN POSTAL ADDRESS]
       </p>
@@ -1364,7 +1356,7 @@ function ShippingContent() {
       <h2>9. Contact</h2>
       <p>For delivery questions:</p>
       <p>
-        [CUSTOMER SERVICE EMAIL]
+        alwardaperf@gmail.com
         <br />
         [PHONE NUMBER, IF AVAILABLE]
       </p>
@@ -1384,22 +1376,20 @@ function LegalInformationContent() {
       <div className="warda-legal-card">
         <ul>
           <li>
-            <strong>Full legal name / company name:</strong> [EXACT NAME AS
-            SHOWN IN OFFICIAL DOCUMENTS]
+            <strong>Full legal name / operator name:</strong>{" "}
+            {OPERATOR_CONFIG.legalName}
           </li>
           <li>
-            <strong>Legal form:</strong> [LEGAL FORM, IF APPLICABLE]
+            <strong>Legal status:</strong> {OPERATOR_CONFIG.legalForm}
           </li>
           <li>
-            <strong>Registered or establishment address:</strong> [FULL POSTAL
-            ADDRESS: STREET, NUMBER, POSTCODE, CITY, COUNTRY]
+            <strong>Postal address:</strong> {OPERATOR_CONFIG.postalAddress}
           </li>
           <li>
-            <strong>Email address:</strong> [OFFICIAL EMAIL ADDRESS]
+            <strong>Email address:</strong> {OPERATOR_CONFIG.contactEmail}
           </li>
           <li>
-            <strong>Telephone:</strong> [TELEPHONE NUMBER, IF YOU CHOOSE TO
-            PROVIDE ONE]
+            <strong>Telephone:</strong> {OPERATOR_CONFIG.phone}
           </li>
         </ul>
       </div>
@@ -1407,33 +1397,32 @@ function LegalInformationContent() {
       <h2>2. Registration details</h2>
       <ul>
         <li>
-          <strong>Register:</strong> [NAME OF THE OFFICIAL REGISTER, IF
-          REGISTERED]
+          <strong>Register:</strong> {OPERATOR_CONFIG.commercialRegister}
         </li>
         <li>
-          <strong>Registration number:</strong> [OFFICIAL REGISTRATION NUMBER,
-          IF APPLICABLE]
+          <strong>Registration number:</strong>{" "}
+          {OPERATOR_CONFIG.registrationNumber}
         </li>
       </ul>
 
       <h2>3. VAT information</h2>
       <ul>
         <li>
-          <strong>VAT identification number:</strong> [VALID VAT ID, IF THE
-          ACTIVITY IS SUBJECT TO VAT]
+          <strong>VAT identification number:</strong> {OPERATOR_CONFIG.vatNumber}
         </li>
       </ul>
       <p>
-        If the activity is not subject to VAT or no VAT identification number is
-        legally applicable, do not insert a made-up number. Confirm the correct
-        disclosure with a qualified Bulgarian accountant or lawyer.
+        Al-Warda is currently in its pre-launch demand-testing stage prior to
+        company registration. No commercial sales, orders, or payments are
+        currently accepted. Official company registration and VAT details (if
+        applicable) will be published here before any commercial sales begin.
       </p>
 
       <h2>4. Responsible for website content</h2>
       <p>The website is operated by the person or entity identified above.</p>
       <p>
-        For questions about the website or its content, contact: [OFFICIAL EMAIL
-        ADDRESS].
+        For questions about the website or its content, contact:{" "}
+        {OPERATOR_CONFIG.contactEmail}.
       </p>
 
       <h2>5. Prices and delivery</h2>
@@ -1476,7 +1465,7 @@ function ContactLegalContent() {
       </p>
       <div className="warda-legal-card">
         <p>
-          <strong>Email:</strong> [OFFICIAL CUSTOMER SERVICE EMAIL]
+          <strong>Email:</strong> alwardaperf@gmail.com
           <br />
           <strong>Telephone:</strong> [PHONE NUMBER, IF AVAILABLE]
           <br />

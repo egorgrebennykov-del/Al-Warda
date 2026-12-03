@@ -5,11 +5,15 @@
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
   "build": {
-    "command": "npm install --prefer-offline --no-audit --no-fund && npm run build",
+    "command": "npm install --prefer-offline --no-audit --no-fund && VITE_PRE_LAUNCH_MODE=false npm run build",
   },
   "vars": {
+    "ENVIRONMENT": "production",
+    "PRE_LAUNCH_MODE": "false",
+    "PAYPAL_ENVIRONMENT": "live",
+    "DISABLE_EXTERNAL_TRANSLATE": "true",
+    "DISABLE_EXTERNAL_AI": "true",
     "NHOST_GRAPHQL_URL": "https://jopiirogydgupiwqiwac.graphql.eu-central-1.nhost.run/v1",
-    "PRE_LAUNCH_MODE": "true",
   },
   "triggers": {
     "crons": ["0 3 * * *"],

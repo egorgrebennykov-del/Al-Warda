@@ -1,0 +1,184 @@
+import { useEffect, useRef, useState } from "react";
+
+const PAYPAL_SDK_SCRIPT_ID = "warda-paypal-js-sdk";
+
+function loadPayPalSdk(clientId, currency = "EUR") {
+  if (typeof window === "undefined" || !clientId) {
+    return Promise.reject(new Error("PayPal Client ID is missing"));
+  }
+  if (window.paypal && typeof window.paypal.Buttons === "function") {
+    return Promise.resolve(window.paypal);
+  }
+  return new Promise((resolve, reject) => {
+    const existing = document.getElementById(PAYPAL_SDK_SCRIPT_ID);
+    if (existing) {
+      existing.addEventListener("load", () => resolve(window.paypal), { once: true });
+      existing.addEventListener("error", () => reject(new Error("Failed to load PayPal SDK")), { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.id = PAYPAL_SDK_SCRIPT_ID;
+    script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=${encodeURIComponent(currency)}&intent=capture`;
+    script.async = true;
+    script.onload = () => {
+      if (window.paypal && typeof window.paypal.Buttons === "function") {
+        resolve(window.paypal);
+      } else {
+        reject(new Error("PayPal SDK loaded without Buttons API"));
+      }
+    };
+    script.onerror = () => reject(new Error("Could not load PayPal Checkout SDK"));
+    document.head.appendChild(script);
+  });
+}
+
+export default function PayPalCheckoutButtons({
+  clientId,
+  currency = "EUR",
+  disabled = false,
+  buildOrderPayload,
+  onPaymentCaptured,
+  onPaymentCancelled,
+  onPaymentError,
+}) {
+  const containerRef = useRef(null);
+  const [sdkError, setSdkError] = useState("");
+  const [loadingSdk, setLoadingSdk] = useState(true);
+  const [statusMessage, setStatusMessage] = useState("");
+  const latestPropsRef = useRef({
+    buildOrderPayload,
+    onPaymentCaptured,
+    onPaymentCancelled,
+    onPaymentError,
+  });
+  latestPropsRef.current = {
+    buildOrderPayload,
+    onPaymentCaptured,
+    onPaymentCancelled,
+    onPaymentError,
+  };
+
+  useEffect(() => {
+    if (!clientId || disabled) return undefined;
+    let cancelled = false;
+    let buttonsInstance = null;
+    setLoadingSdk(true);
+    setSdkError("");
+
+    loadPayPalSdk(clientId, currency)
+      .then((paypal) => {
+        if (cancelled || !containerRef.current) return;
+        setLoadingSdk(false);
+        containerRef.current.innerHTML = "";
+
+        buttonsInstance = paypal.Buttons({
+          style: {
+            layout: "vertical",
+            color: "gold",
+            shape: "rect",
+            label: "paypal",
+          },
+          createOrder: async () => {
+            setStatusMessage("");
+            const payload = latestPropsRef.current.buildOrderPayload();
+            const res = await fetch("/api/payments/paypal/create-order", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            });
+            const data = await res.json().catch(() => null);
+            if (!res.ok || !data?.paypalOrderId) {
+              const msg = data?.error || "Could not initialize PayPal order";
+              setStatusMessage(msg);
+              throw new Error(msg);
+            }
+            return data.paypalOrderId;
+          },
+          onApprove: async (data) => {
+            setStatusMessage("Confirming your PayPal payment...");
+            const res = await fetch("/api/payments/paypal/capture-order", {
+              method: "POST",
+              credentials: "same-origin",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ paypalOrderId: data.orderID }),
+            });
+            const captureData = await res.json().catch(() => null);
+            if (!res.ok || !captureData?.order || captureData.order.paymentStatus !== "payment_received") {
+              const msg = captureData?.error || "Payment capture could not be verified. You can retry safely.";
+              setStatusMessage(msg);
+              latestPropsRef.current.onPaymentError?.(msg);
+              return;
+            }
+            setStatusMessage("");
+            latestPropsRef.current.onPaymentCaptured?.(captureData.order);
+          },
+          onCancel: async (data) => {
+            setStatusMessage("PayPal payment was cancelled. Your cart is preserved — you can retry anytime.");
+            if (data?.orderID) {
+              fetch("/api/payments/paypal/cancel-order", {
+                method: "POST",
+                credentials: "same-origin",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ paypalOrderId: data.orderID }),
+              }).catch(() => {});
+            }
+            latestPropsRef.current.onPaymentCancelled?.(data?.orderID || null);
+          },
+          onError: (err) => {
+            const msg = err?.message || "PayPal encountered an error. Please try again.";
+            setStatusMessage(msg);
+            latestPropsRef.current.onPaymentError?.(msg);
+          },
+        });
+
+        if (buttonsInstance.isEligible()) {
+          buttonsInstance.render(containerRef.current);
+        } else {
+          setSdkError("PayPal Checkout is not eligible in this browser.");
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setLoadingSdk(false);
+          setSdkError(err?.message || "Could not load PayPal Checkout.");
+        }
+      });
+
+    return () => {
+      cancelled = true;
+      if (buttonsInstance && typeof buttonsInstance.close === "function") {
+        buttonsInstance.close().catch(() => {});
+      }
+    };
+  }, [clientId, currency, disabled]);
+
+  if (disabled) {
+    return (
+      <p className="checkout__payment-note">
+        Please complete your delivery address and accept the Terms and Conditions to continue with PayPal.
+      </p>
+    );
+  }
+
+  return (
+    <div className="checkout__paypal-wrap" style={{ marginTop: "0.75rem" }}>
+      {loadingSdk && (
+        <p className="checkout__payment-note" role="status">
+          Loading PayPal Checkout (EUR)...
+        </p>
+      )}
+      {sdkError && (
+        <div className="checkout__consent-error" role="alert">
+          {sdkError}
+        </div>
+      )}
+      {statusMessage && (
+        <p className="checkout__payment-note" role="status">
+          {statusMessage}
+        </p>
+      )}
+      <div ref={containerRef} />
+    </div>
+  );
+}

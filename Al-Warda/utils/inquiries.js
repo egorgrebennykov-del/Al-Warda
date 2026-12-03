@@ -91,7 +91,7 @@ export async function getCandidateAdmins() {
       id: "warda_admin_default",
       firstName: "Администратор",
       lastName: "Al-Warda",
-      email: "alwardaparfumes@gmail.com",
+      email: "alwardaperf@gmail.com",
     },
   ];
 }
@@ -100,7 +100,7 @@ const DEFAULT_ADMIN_FALLBACK = {
   id: "warda_admin_default",
   firstName: "Администратор",
   lastName: "Al-Warda",
-  email: "alwardaparfumes@gmail.com",
+  email: "alwardaperf@gmail.com",
 };
 
 const inFlightInquiryCreations = new Map();

@@ -46,12 +46,14 @@ async function enrichOrderItemsWithAromadeal(items = []) {
 export const ORDER_PAYMENT_STATUSES = {
   PENDING: "payment_pending",
   RECEIVED: "payment_received",
+  FAILED: "payment_failed",
   REFUNDED: "refund",
   CANCELLED: "cancellation",
 };
 
 export const ORDER_PAYMENT_METHODS = {
   CASH_ON_DELIVERY: "cash_on_delivery",
+  PAYPAL: "paypal",
   CARD: "card_payment",
   POSTAL_MONEY_TRANSFER: "postal_money_transfer",
 };
