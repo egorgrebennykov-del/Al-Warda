@@ -856,4 +856,47 @@ test("Accessibility & GEO/SEO: no nested interactive cards, visible text in aria
   const llmsText = await llmsRes.text();
   assert.ok(llmsText.includes("# Al-Warda Parfumes"));
   assert.ok(llmsText.includes("/privacy-policy"));
+
+  // 5. Worker serves SSR legal HTML for /privacy-policy, /cookie-policy, and /legal-information
+  const ssrAssetsEnv = {
+    ASSETS: {
+      fetch: async () =>
+        new Response(indexHtml, {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        }),
+    },
+  };
+  const privRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/privacy-policy"),
+    ssrAssetsEnv,
+    {},
+  );
+  const privHtml = await privRes.text();
+  assert.equal(privRes.status, 200);
+  assert.ok(privHtml.includes("<h1>Privacy Policy</h1>"));
+  assert.ok(privHtml.includes("Article 15"));
+  assert.ok(privHtml.includes("Article 21"));
+  assert.ok(privHtml.includes("cpdp.bg"));
+
+  const cookRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/cookie-policy"),
+    ssrAssetsEnv,
+    {},
+  );
+  const cookHtml = await cookRes.text();
+  assert.equal(cookRes.status, 200);
+  assert.ok(cookHtml.includes("<h1>Cookie Policy</h1>"));
+  assert.ok(cookHtml.includes("alwarda_session"));
+  assert.ok(cookHtml.includes("Cookie Settings"));
+
+  const legRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/legal-information"),
+    ssrAssetsEnv,
+    {},
+  );
+  const legHtml = await legRes.text();
+  assert.equal(legRes.status, 200);
+  assert.ok(legHtml.includes("<h1>Legal Information</h1>"));
+  assert.ok(legHtml.includes("VAT identification number"));
 });

@@ -8,6 +8,7 @@ import {
 import { isGeneratedProductImage } from "../utils/generatedProductImage.js";
 import { pruneExpiredMessages } from "../utils/messageRetention.js";
 import { normalizeAnnouncement } from "../utils/announcements.js";
+import { injectLegalSsrIntoHtml } from "./legalSsrHtml.js";
 
 const SITE_ORIGIN = "https://al-warda.egor-grebennykov.workers.dev";
 
@@ -1909,6 +1910,8 @@ export default {
             } else if (product === null && nhostCfg.graphqlUrl && nhostCfg.adminSecret) {
               finalStatus = 404;
             }
+          } else {
+            htmlBody = injectLegalSsrIntoHtml(htmlBody, pathname);
           }
 
           if (finalStatus === 200) {
