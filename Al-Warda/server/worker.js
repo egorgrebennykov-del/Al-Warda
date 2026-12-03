@@ -107,7 +107,7 @@ function resolveNhostConfig(env) {
       env?.NHOST_GRAPHQL_URL ||
         workerEnv?.NHOST_GRAPHQL_URL ||
         globalThis.process?.env?.NHOST_GRAPHQL_URL ||
-        "",
+        "https://jopiirogydgupiwqiwac.graphql.eu-central-1.nhost.run/v1",
     ).trim(),
     adminSecret: String(
       env?.NHOST_ADMIN_SECRET ||
