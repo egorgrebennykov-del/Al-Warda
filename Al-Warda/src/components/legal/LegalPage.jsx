@@ -552,33 +552,35 @@ function PrivacyPolicyContent() {
 
       <h2>1. Data Controller</h2>
       <p>
-        The controller responsible for personal data processed through this
+        The controller responsible for processing personal data through this
         website is:
       </p>
       <div className="warda-legal-card">
         <ul>
           <li>
-            <strong>Legal name:</strong> [FULL LEGAL NAME]
+            <strong>Legal name:</strong> [FULL LEGAL NAME OR REGISTERED COMPANY
+            NAME]
           </li>
           <li>
-            <strong>Legal form:</strong> [SOLE TRADER / COMPANY / OTHER]
+            <strong>Trading name:</strong> Al-Warda Parfumes
           </li>
           <li>
-            <strong>Registered address:</strong> [FULL REGISTERED ADDRESS]
+            <strong>Legal form:</strong> [LEGAL FORM]
           </li>
           <li>
-            <strong>Country of establishment:</strong> [COUNTRY]
+            <strong>Registered postal address:</strong> [STREET, NUMBER,
+            POSTCODE, CITY, COUNTRY]
           </li>
           <li>
-            <strong>Company registration number:</strong> [REGISTRATION NUMBER,
-            IF APPLICABLE]
+            <strong>Registration number:</strong> [REGISTRATION NUMBER, IF
+            APPLICABLE]
           </li>
           <li>
             <strong>VAT identification number:</strong> [VAT NUMBER, IF
             REGISTERED]
           </li>
           <li>
-            <strong>Email:</strong> [PRIVACY CONTACT EMAIL]
+            <strong>Email address:</strong> [OFFICIAL CONTACT EMAIL]
           </li>
           <li>
             <strong>Website:</strong>{" "}
@@ -593,227 +595,385 @@ function PrivacyPolicyContent() {
         </ul>
       </div>
       <p>
-        For privacy-related enquiries, contact us using the email address above.
+        For privacy-related enquiries, contact: [PRIVACY CONTACT EMAIL].
       </p>
 
-      <h2>2. Personal Data We Collect</h2>
+      <h2>2. Data Protection Officer</h2>
+      <p>
+        [IF A DATA PROTECTION OFFICER HAS BEEN APPOINTED: PROVIDE THEIR CONTACT
+        DETAILS.]
+      </p>
+      <p>
+        [IF NO DATA PROTECTION OFFICER IS REQUIRED OR APPOINTED: NO DATA
+        PROTECTION OFFICER HAS BEEN DESIGNATED. PRIVACY REQUESTS CAN BE SENT TO
+        THE CONTACT ADDRESS IN SECTION 1.]
+      </p>
+
+      <h2>3. Personal Data We Collect</h2>
       <p>Depending on how you use the website, we may process:</p>
       <ul>
         <li>Identity information, including first and last name.</li>
         <li>
           Contact information, including email address and telephone number.
         </li>
+        <li>Account information and authentication identifiers.</li>
+        <li>Delivery and billing addresses.</li>
         <li>
-          Account information, including account identifiers and authentication
-          information.
-        </li>
-        <li>Delivery and billing information, including addresses.</li>
-        <li>
-          Order information, including purchased products, quantities and order
-          history.
+          Order information, including products purchased and order history.
         </li>
         <li>Customer communications and enquiries.</li>
         <li>
-          Technical information, including IP addresses, device information,
-          security logs and website usage information, where collected.
+          Technical information, including IP addresses, device information and
+          security logs, where collected.
         </li>
         <li>
-          Preferences, including language, currency and display settings.
+          Website preferences, including language, currency and display
+          settings.
+        </li>
+        <li>
+          Shopping-cart information and other information necessary to provide
+          requested website functionality.
         </li>
       </ul>
       <p>
-        We do not intentionally collect personal information that is unnecessary
-        for the purposes described in this policy.
+        We collect only information that is relevant to the purposes described
+        in this policy.
       </p>
 
-      <h2>3. Why We Process Your Information</h2>
-      <p>
-        We process personal information for the following purposes:
-      </p>
+      <h2>4. Purposes and Legal Bases of Processing</h2>
+      <p>We process personal data for the following purposes:</p>
 
+      <h3>4.1 Account registration and management</h3>
       <p>
-        <strong>Account registration and management</strong>
-      </p>
-      <p>
-        To create and maintain customer accounts, authenticate users and provide
-        account functionality.
+        Purpose: Creating customer accounts, authenticating users and
+        maintaining account functionality.
       </p>
       <p>
         Legal basis: GDPR Article 6(1)(b), where processing is necessary to
-        provide the requested account service.
+        provide the account service requested by the customer.
       </p>
 
+      <h3>4.2 Order processing and delivery</h3>
       <p>
-        <strong>Orders and customer transactions</strong>
+        Purpose: Receiving and processing orders, arranging delivery,
+        communicating about purchases and managing returns.
       </p>
       <p>
-        To process purchases, communicate about orders, arrange delivery, manage
-        returns and provide customer support.
-      </p>
-      <p>Legal basis: GDPR Article 6(1)(b).</p>
-
-      <p>
-        <strong>Payments and accounting</strong>
-      </p>
-      <p>
-        To process transactions, maintain appropriate financial records and
-        comply with applicable tax and accounting obligations.
-      </p>
-      <p>
-        Legal bases: GDPR Article 6(1)(b) and Article 6(1)(c), as applicable.
+        Legal basis: GDPR Article 6(1)(b), performance of a contract or steps
+        taken at the customer&apos;s request before entering into a contract.
       </p>
 
+      <h3>4.3 Payments and accounting</h3>
       <p>
-        <strong>Customer support</strong>
+        Purpose: Processing payments, maintaining transaction records and
+        complying with tax and accounting obligations.
       </p>
-      <p>To respond to questions, complaints and requests.</p>
+      <p>Legal bases:</p>
+      <ul>
+        <li>
+          Article 6(1)(b), where processing is necessary to complete a purchase.
+        </li>
+        <li>
+          Article 6(1)(c), where processing is necessary to comply with a legal
+          obligation.
+        </li>
+      </ul>
+
+      <h3>4.4 Customer support</h3>
       <p>
-        Legal basis: GDPR Article 6(1)(b) or Article 6(1)(f), depending on the
-        enquiry.
+        Purpose: Responding to enquiries, complaints and customer requests.
+      </p>
+      <p>
+        Legal basis: Article 6(1)(b) or Article 6(1)(f), depending on the nature
+        of the enquiry.
       </p>
 
+      <h3>4.5 Website security and operation</h3>
       <p>
-        <strong>Website security and operation</strong>
+        Purpose: Preventing fraud, protecting accounts, maintaining
+        infrastructure and investigating security incidents.
       </p>
       <p>
-        To protect the website, prevent abuse, maintain technical functionality
-        and investigate security incidents.
-      </p>
-      <p>
-        Legal basis: GDPR Article 6(1)(f), where applicable. Our legitimate
-        interests include website security, fraud prevention and reliable
-        service operation.
+        Legal basis: Article 6(1)(f), legitimate interests in maintaining a
+        secure and reliable service, where applicable.
       </p>
 
+      <h3>4.6 Marketing</h3>
       <p>
-        <strong>Marketing communications</strong>
+        Purpose: Sending promotional communications, where this functionality is
+        introduced and lawfully used.
       </p>
-      <p>
-        We may send promotional communications only where a valid legal basis
-        exists, including consent where required.
-      </p>
-      <p>Legal basis: GDPR Article 6(1)(a), where consent is required.</p>
-      <p>You may withdraw your consent at any time.</p>
+      <p>Legal basis: Article 6(1)(a), consent, where consent is required.</p>
+      <p>Consent may be withdrawn at any time.</p>
 
-      <h2>4. Data Recipients and Service Providers</h2>
+      <h2>5. Recipients and Service Providers</h2>
       <p>
-        Depending on the functionality used, personal information may be
-        processed by technical service providers acting on our behalf.
+        Personal information may be disclosed to service providers where
+        necessary to operate the website and provide its services.
       </p>
-      <p>Our current application code includes integrations with:</p>
+      <p>
+        The application includes integrations with the following services:
+      </p>
       <ul>
         <li>Cloudflare — website hosting and infrastructure.</li>
-        <li>Nhost — application backend and database services.</li>
+        <li>Nhost — backend, database and application services.</li>
         <li>Resend — transactional email delivery.</li>
         <li>
           Google services — certain AI-assisted and translation functionality.
         </li>
       </ul>
       <p>
-        The exact services receiving personal data, their processing locations
-        and their contractual roles must be confirmed before publication.
+        The actual services receiving personal information, the categories of
+        data involved and their contractual roles must be confirmed against the
+        live configuration.
       </p>
-      <p>We do not sell personal data to third parties.</p>
-
-      <h2>5. International Data Transfers</h2>
       <p>
-        Some service providers may process information outside the European
+        Depending on the circumstances, providers may act as processors or
+        independent controllers.
+      </p>
+      <p>
+        Personal data may also be disclosed to public authorities where
+        disclosure is required by law.
+      </p>
+      <p>We do not sell personal data.</p>
+
+      <h2>6. International Transfers</h2>
+      <p>
+        Some service providers may process personal data outside the European
         Economic Area.
       </p>
       <p>
-        Where personal data are transferred internationally, we will ensure that
-        an appropriate GDPR transfer mechanism applies, such as an adequacy
-        decision or Standard Contractual Clauses, together with any necessary
-        supplementary safeguards.
+        Where an international transfer takes place, we will ensure that an
+        appropriate GDPR transfer mechanism applies, including:
       </p>
-      <p>
-        Information about applicable safeguards can be requested using our
-        privacy contact email.
-      </p>
-
-      <h2>6. Data Retention</h2>
-      <p>
-        We retain personal information only for as long as necessary for the
-        purposes for which it was collected.
-      </p>
-      <p>Our retention periods are:</p>
       <ul>
-        <li>Customer accounts: [RETENTION PERIOD OR CRITERIA].</li>
-        <li>
-          Order and accounting records: [APPLICABLE STATUTORY RETENTION PERIOD].
-        </li>
-        <li>Customer enquiries: [RETENTION PERIOD].</li>
-        <li>
-          Marketing preferences: Until consent is withdrawn or the data are no
-          longer required.
-        </li>
-        <li>Security and technical logs: [ACTUAL RETENTION PERIOD].</li>
+        <li>An applicable European Commission adequacy decision;</li>
+        <li>Standard Contractual Clauses; or</li>
+        <li>Another lawful transfer mechanism under Chapter V GDPR.</li>
       </ul>
       <p>
-        When information is no longer required, it will be securely deleted or
-        anonymised, subject to applicable legal obligations.
+        Information about applicable safeguards can be requested from [PRIVACY
+        CONTACT EMAIL].
       </p>
 
-      <h2>7. Your GDPR Rights</h2>
-      <p>Subject to applicable legal conditions, you have the right to:</p>
-      <ul>
-        <li>Access your personal information.</li>
-        <li>Correct inaccurate or incomplete information.</li>
-        <li>Request erasure of your personal information.</li>
-        <li>Request restriction of processing.</li>
-        <li>Receive certain personal information in a portable format.</li>
-        <li>Object to processing based on legitimate interests.</li>
-        <li>
-          Withdraw consent at any time where processing relies on consent.
-        </li>
-        <li>
-          Lodge a complaint with a competent data protection supervisory
-          authority.
-        </li>
-      </ul>
-      <p>To exercise your rights, email [PRIVACY CONTACT EMAIL].</p>
+      <h2>7. Data Retention</h2>
       <p>
-        We may request information necessary to verify your identity before
-        responding.
+        Personal data are retained only for as long as necessary for the
+        purposes for which they were collected.
+      </p>
+      <p>The retention periods or criteria are:</p>
+      <div className="warda-legal-table-wrap">
+        <table className="warda-legal-table">
+          <thead>
+            <tr>
+              <th>Data category</th>
+              <th>Retention</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Customer account information</td>
+              <td>[PERIOD OR CRITERIA]</td>
+            </tr>
+            <tr>
+              <td>Order and transaction records</td>
+              <td>[APPLICABLE STATUTORY PERIOD]</td>
+            </tr>
+            <tr>
+              <td>Customer support communications</td>
+              <td>[PERIOD]</td>
+            </tr>
+            <tr>
+              <td>Security logs</td>
+              <td>[PERIOD]</td>
+            </tr>
+            <tr>
+              <td>Marketing consent records</td>
+              <td>[PERIOD NECESSARY TO DOCUMENT CONSENT AND COMPLIANCE]</td>
+            </tr>
+            <tr>
+              <td>Browser preferences</td>
+              <td>[ACTUAL STORAGE DURATION]</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Where data must be retained to comply with legal obligations or
+        establish, exercise or defend legal claims, they may be retained for the
+        applicable period.
+      </p>
+      <p>
+        After the relevant retention period, information will be deleted or
+        anonymised where appropriate.
       </p>
 
-      <h2>8. Data Security</h2>
+      <h2>8. Your Rights Under the GDPR</h2>
+      <p>Subject to applicable legal conditions, you have the following rights:</p>
+
+      <h3>Right of access — Article 15</h3>
+      <p>
+        You may request confirmation of whether we process your personal data
+        and obtain a copy of that information.
+      </p>
+
+      <h3>Right to rectification — Article 16</h3>
+      <p>
+        You may request correction of inaccurate or incomplete personal
+        information.
+      </p>
+
+      <h3>Right to erasure — Article 17</h3>
+      <p>
+        You may request deletion of your personal information where the legal
+        conditions for erasure are satisfied.
+      </p>
+
+      <h3>Right to restriction — Article 18</h3>
+      <p>
+        You may request restriction of processing in circumstances provided by
+        the GDPR.
+      </p>
+
+      <h3>Right to data portability — Article 20</h3>
+      <p>
+        Where the legal conditions apply, you may receive personal data you
+        provided to us in a structured, commonly used and machine-readable
+        format and request their transmission to another controller.
+      </p>
+
+      <h3>Right to object — Article 21</h3>
+      <p>
+        You may object to processing based on legitimate interests, on grounds
+        relating to your particular situation.
+      </p>
+      <p>
+        You have an unconditional right to object to direct marketing
+        processing.
+      </p>
+
+      <h3>Right to withdraw consent — Article 7(3)</h3>
+      <p>
+        Where processing is based on consent, you may withdraw that consent at
+        any time.
+      </p>
+      <p>
+        Withdrawal does not affect the lawfulness of processing carried out
+        before withdrawal.
+      </p>
+
+      <h3>How to exercise your rights</h3>
+      <p>Send your request to:</p>
+      <p>[PRIVACY CONTACT EMAIL]</p>
+      <p>
+        We will respond within the time limits established by the GDPR, normally
+        within one month of receiving the request. This period may be extended
+        in circumstances permitted by law.
+      </p>
+      <p>
+        We may request additional information where necessary to verify your
+        identity.
+      </p>
+
+      <h2>9. Right to Lodge a Complaint</h2>
+      <p>
+        You have the right to lodge a complaint with a competent data protection
+        supervisory authority, particularly in the EU Member State where you
+        live, work or where an alleged infringement occurred.
+      </p>
+      <p>
+        If the controller is established in Bulgaria, the supervisory authority
+        is:
+      </p>
+      <div className="warda-legal-card">
+        <p>
+          <strong>Commission for Personal Data Protection (CPDP / КЗЛД)</strong>
+          <br />
+          Website:{" "}
+          <a
+            href="https://www.cpdp.bg/"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            https://www.cpdp.bg/
+          </a>
+          <br />
+          Address: [VERIFY CURRENT OFFICIAL AUTHORITY ADDRESS BEFORE
+          PUBLICATION]
+        </p>
+      </div>
+
+      <h2>10. Whether Providing Data Is Mandatory</h2>
+      <p>
+        Certain personal information is necessary to create an account, process
+        an order, arrange delivery or respond to a request.
+      </p>
+      <p>
+        If you do not provide the information required for a particular service,
+        we may be unable to provide that service or complete the requested
+        transaction.
+      </p>
+      <p>
+        Other information, such as optional preferences or marketing consent, is
+        voluntary.
+      </p>
+      <p>
+        Where consent is requested, refusing consent will not affect services
+        that do not depend on that consent.
+      </p>
+
+      <h2>11. Automated Decision-Making and Profiling</h2>
+      <p>
+        [VERIFY THE LIVE APPLICATION BEFORE SELECTING THE APPLICABLE STATEMENT.]
+      </p>
+      <p>
+        If no automated decision-making or profiling within the meaning of
+        Article 22 GDPR takes place:
+      </p>
+      <p>
+        We do not make decisions concerning customers based solely on automated
+        processing, including profiling, that produce legal effects or similarly
+        significantly affect them.
+      </p>
+      <p>
+        If such processing is introduced, we will provide the information
+        required by Article 13(2)(f), including meaningful information about the
+        logic involved and the significance and envisaged consequences.
+      </p>
+
+      <h2>12. Data Security</h2>
       <p>
         We implement appropriate technical and organisational measures to
-        protect personal information against unauthorised access, alteration,
-        disclosure or destruction.
+        protect personal data against unauthorised access, alteration,
+        disclosure, loss or destruction.
       </p>
-      <p>
-        No internet transmission or storage system can be guaranteed to be
-        completely secure.
-      </p>
+      <p>No internet-based service can guarantee absolute security.</p>
 
-      <h2>9. Children&apos;s Information</h2>
+      <h2>13. Children&apos;s Information</h2>
       <p>
         Our services are not intentionally directed towards children who cannot
         independently provide valid consent under applicable law.
       </p>
       <p>
-        If we become aware that personal information has been collected
-        unlawfully from a child, we will take appropriate steps to address it.
+        If we discover that personal data have been collected unlawfully from a
+        child, we will take appropriate steps to address the situation.
       </p>
 
-      <h2>10. Changes to This Policy</h2>
+      <h2>14. Changes to This Policy</h2>
       <p>
         We may update this Privacy Policy to reflect changes in our services,
         technical systems or legal obligations.
       </p>
       <p>
-        The latest version will always be published on this page with its
-        revision date.
+        The latest version and its revision date will be available on this page.
       </p>
 
-      <h2>11. Contact</h2>
-      <p>For privacy questions or requests:</p>
+      <h2>15. Contact</h2>
+      <p>For questions concerning this policy or your personal data:</p>
       <p>
         [FULL LEGAL NAME]
         <br />
-        [REGISTERED ADDRESS]
+        [REGISTERED POSTAL ADDRESS]
         <br />
         [PRIVACY CONTACT EMAIL]
       </p>
@@ -825,73 +985,118 @@ function CookiePolicyContent() {
   return (
     <>
       <p>
-        <strong>Version:</strong> 1.0
-        <br />
-        <strong>Last updated:</strong> [DATE]
+        <strong>Last updated:</strong> 3 December 2026
       </p>
 
-      <h2>1. What are cookies?</h2>
+      <h2>1. What Are Cookies and Similar Technologies?</h2>
       <p>
-        Cookies are small text files or similar technologies that may be stored
-        on your device when you visit a website.
+        Cookies are small text files stored on your device when you visit a
+        website.
       </p>
       <p>
-        They can help a website operate, remember preferences, maintain sessions
-        or measure website usage.
+        Websites may also use similar technologies, including local storage and
+        session storage, to remember preferences, maintain sessions and provide
+        requested functionality.
       </p>
 
-      <h2>2. How we use cookies</h2>
-      <p>Al-Warda may use the following categories of technologies:</p>
-
+      <h2>2. Cookies Used by Al-Warda</h2>
       <p>
-        <strong>Strictly necessary technologies</strong>
+        The application code currently identifies the following first-party
+        cookies:
       </p>
-      <p>These are used for essential website functions, such as:</p>
+      <div className="warda-legal-table-wrap">
+        <table className="warda-legal-table">
+          <thead>
+            <tr>
+              <th>Cookie name</th>
+              <th>Provider</th>
+              <th>Purpose</th>
+              <th>Duration</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>alwarda_session</code></td>
+              <td>Al-Warda Parfumes</td>
+              <td>Account authentication and user session identification (HttpOnly)</td>
+              <td>7 days</td>
+            </tr>
+            <tr>
+              <td><code>alwarda_theme</code></td>
+              <td>Al-Warda Parfumes</td>
+              <td>Stores the selected website appearance</td>
+              <td>365 days</td>
+            </tr>
+            <tr>
+              <td><code>warda_currency</code></td>
+              <td>Al-Warda Parfumes</td>
+              <td>Stores the selected currency preference</td>
+              <td>365 days</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        These durations reflect the application code inspected on 3 December
+        2026.
+      </p>
+      <p>
+        The actual production inventory must be checked periodically, including
+        cookies created by authentication, backend services and third-party
+        integrations.
+      </p>
+
+      <h2>3. Other Browser Storage</h2>
+      <p>
+        The website also uses browser storage for application functionality.
+      </p>
+      <p>This may include:</p>
       <ul>
-        <li>Maintaining secure sessions.</li>
-        <li>Protecting website security.</li>
-        <li>Supporting essential shopping cart functionality.</li>
-        <li>Remembering cookie preferences.</li>
-        <li>Enabling essential account and checkout functions.</li>
+        <li>Shopping-cart information.</li>
+        <li>User interface preferences.</li>
+        <li>Currency and language preferences.</li>
+        <li>Temporary application state.</li>
+        <li>Technical caching.</li>
       </ul>
       <p>
-        These technologies do not require consent where they are strictly
-        necessary to provide a service explicitly requested by the user or to
-        transmit a communication.
+        Browser storage is not always technically classified as a cookie, but
+        technologies that access or store information on a user&apos;s device
+        may fall within Article 5(3) of the ePrivacy Directive.
       </p>
 
+      <h2>4. Third-Party Technologies</h2>
       <p>
-        <strong>Analytics technologies</strong>
+        The automated scan dated 3 December 2026 reported no detected
+        advertising or analytics trackers.
       </p>
       <p>
-        These may help us understand how visitors use the website and identify
-        technical problems.
+        This finding does not guarantee that no third-party cookies or similar
+        storage technologies are present in every browser or under every
+        application configuration.
       </p>
       <p>
-        They will only be activated where the required legal basis and consent
-        conditions are satisfied.
-      </p>
-
-      <p>
-        <strong>Marketing technologies</strong>
-      </p>
-      <p>
-        These may be used to measure advertising performance or provide relevant
-        marketing.
-      </p>
-      <p>
-        They will only be activated where the required legal basis and consent
-        conditions are satisfied.
+        Where third-party storage technologies are introduced, their providers,
+        purposes and durations will be documented here.
       </p>
 
-      <h2>3. Managing cookie preferences</h2>
+      <h2>5. Consent and Legal Requirements</h2>
       <p>
-        When you first visit the website, you can choose whether to accept or
-        reject optional cookies.
+        Technologies strictly necessary to provide a service explicitly
+        requested by a visitor may qualify for an exemption from prior consent.
       </p>
-      <p>You may also configure individual cookie categories.</p>
       <p>
-        You can change your preferences at any time by using the{" "}
+        Other technologies covered by Article 5(3) of the ePrivacy Directive
+        must not be used until valid consent has been obtained.
+      </p>
+      <p>
+        Where consent is required, it must be freely given, specific, informed
+        and unambiguous.
+      </p>
+
+      <h2>6. Managing and Withdrawing Consent</h2>
+      <p>
+        Where the website uses technologies requiring consent, visitors can
+        change or withdraw their consent at any time using the{" "}
         <button
           type="button"
           className="warda-legal-inline-link"
@@ -899,38 +1104,47 @@ function CookiePolicyContent() {
         >
           Cookie Settings
         </button>{" "}
-        link available on the website.
+        control (also available in the footer on every page).
       </p>
+      <p>Withdrawing consent must be as easy as giving it.</p>
       <p>
-        Rejecting optional cookies must not prevent access to ordinary shopping
-        functionality.
+        Withdrawal does not affect processing that took place lawfully before
+        withdrawal.
       </p>
 
-      <h2>4. Third-party technologies</h2>
-      <p>Some technologies may be provided by third parties.</p>
+      <h2>7. Browser Settings</h2>
+      <p>You can also manage cookies through your browser settings.</p>
+      <p>Most modern browsers allow you to:</p>
+      <ul>
+        <li>View stored cookies.</li>
+        <li>Delete individual cookies.</li>
+        <li>Delete all cookies.</li>
+        <li>Block third-party cookies.</li>
+        <li>Block selected websites from storing cookies.</li>
+        <li>Configure automatic deletion when the browser closes.</li>
+      </ul>
       <p>
-        The actual third-party providers, purposes, cookie names and retention
-        periods must be listed in the website&apos;s cookie inventory.
-      </p>
-      <p>
-        We will not claim to use a specific analytics or marketing provider
-        unless that provider is actually present and enabled.
-      </p>
-
-      <h2>5. Consent and withdrawal</h2>
-      <p>
-        Where consent is required, optional cookies and similar technologies
-        will not be activated before valid consent has been obtained.
-      </p>
-      <p>You can withdraw or change your consent at any time.</p>
-      <p>
-        Withdrawing consent does not affect the lawfulness of processing
-        performed before withdrawal.
+        Please note that blocking strictly necessary cookies may affect account
+        authentication, shopping-cart functionality or other requested services.
       </p>
 
-      <h2>6. Contact</h2>
-      <p>For questions about cookies and privacy:</p>
-      <p>[PRIVACY CONTACT EMAIL]</p>
+      <h2>8. Changes to This Policy</h2>
+      <p>
+        We may update this policy when the website introduces new functionality
+        or changes its use of cookies and similar technologies.
+      </p>
+      <p>
+        The latest version will be published on this page with its revision
+        date.
+      </p>
+
+      <h2>9. Contact</h2>
+      <p>For questions concerning cookies and similar technologies:</p>
+      <p>
+        [FULL LEGAL NAME]
+        <br />
+        [CONTACT EMAIL]
+      </p>
     </>
   );
 }
@@ -1174,38 +1388,113 @@ function ShippingContent() {
 function LegalInformationContent() {
   return (
     <>
-      <div className="warda-legal-card">
-        <p>
-          <strong>Website:</strong> Al-Warda
-          <br />
-          <strong>Website address:</strong>{" "}
-          https://al-warda.egor-grebennykov.workers.dev
-        </p>
-        <p>
-          <strong>Legal seller name:</strong> [FULL LEGAL NAME]
-          <br />
-          <strong>Legal form:</strong> [LEGAL FORM]
-          <br />
-          <strong>Company registration number:</strong> [EIK, IF APPLICABLE]
-          <br />
-          <strong>VAT identification number:</strong> [VAT NUMBER, IF
-          APPLICABLE]
-          <br />
-          <strong>Registered office:</strong> [REGISTERED ADDRESS]
-          <br />
-          <strong>Correspondence address:</strong> [POSTAL ADDRESS]
-          <br />
-          <strong>Customer service email:</strong> [EMAIL]
-          <br />
-          <strong>Telephone:</strong> [PHONE]
-          <br />
-          <strong>Country of establishment:</strong> Bulgaria
-        </p>
-      </div>
-      <p>The website is operated by the legal seller identified above.</p>
       <p>
-        This page must not be published as final until the seller&apos;s
-        identity and required information have been verified.
+        <strong>Last updated:</strong> 3 December 2026
+      </p>
+
+      <h2>1. Website Operator</h2>
+      <p>This website is operated by:</p>
+      <div className="warda-legal-card">
+        <ul>
+          <li>
+            <strong>Full legal name / company name:</strong> [FULL OFFICIAL
+            LEGAL NAME]
+          </li>
+          <li>
+            <strong>Trading name:</strong> Al-Warda Parfumes
+          </li>
+          <li>
+            <strong>Legal form:</strong> [LEGAL FORM]
+          </li>
+          <li>
+            <strong>Registered postal address:</strong> [STREET AND NUMBER,
+            POSTCODE, CITY, COUNTRY]
+          </li>
+          <li>
+            <strong>Country of establishment:</strong> [COUNTRY]
+          </li>
+          <li>
+            <strong>Commercial register:</strong> [REGISTER NAME, IF APPLICABLE]
+          </li>
+          <li>
+            <strong>Registration number:</strong> [OFFICIAL REGISTRATION NUMBER,
+            IF APPLICABLE]
+          </li>
+          <li>
+            <strong>VAT identification number:</strong> [VAT NUMBER, IF
+            APPLICABLE]
+          </li>
+        </ul>
+      </div>
+
+      <h2>2. Contact Details</h2>
+      <p>The operator can be contacted directly using:</p>
+      <ul>
+        <li>
+          <strong>Email:</strong> [OFFICIAL BUSINESS EMAIL]
+        </li>
+        <li>
+          <strong>Telephone:</strong> [BUSINESS TELEPHONE, IF APPLICABLE]
+        </li>
+        <li>
+          <strong>Postal address:</strong> [FULL POSTAL ADDRESS]
+        </li>
+      </ul>
+
+      <h2>3. Website</h2>
+      <p>
+        <a
+          href="https://al-warda.egor-grebennykov.workers.dev"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          https://al-warda.egor-grebennykov.workers.dev
+        </a>
+      </p>
+
+      <h2>4. Nature of the Website</h2>
+      <p>
+        Al-Warda Parfumes is an online fragrance business offering [ACCURATE
+        DESCRIPTION OF PRODUCTS AND SERVICES].
+      </p>
+
+      <h2>5. Intellectual Property</h2>
+      <p>
+        Unless otherwise indicated, original content published on this website,
+        including text, graphics, design and original visual materials, is
+        protected by applicable intellectual property legislation.
+      </p>
+      <p>
+        Third-party trademarks, product names and brand identities remain the
+        property of their respective owners.
+      </p>
+
+      <h2>6. External Links</h2>
+      <p>This website may contain links to third-party websites.</p>
+      <p>
+        The operator is not responsible for the independent content or privacy
+        practices of external websites.
+      </p>
+
+      <h2>7. Applicable Law</h2>
+      <p>
+        The website operates subject to applicable European Union legislation
+        and the mandatory national laws applicable to the operator and its
+        customers.
+      </p>
+      <p>
+        Nothing in this notice excludes consumer rights that cannot legally be
+        excluded.
+      </p>
+
+      <h2>8. Legal Correspondence</h2>
+      <p>Legal correspondence may be sent to:</p>
+      <p>
+        [FULL LEGAL NAME]
+        <br />
+        [FULL POSTAL ADDRESS]
+        <br />
+        [OFFICIAL BUSINESS EMAIL]
       </p>
     </>
   );
