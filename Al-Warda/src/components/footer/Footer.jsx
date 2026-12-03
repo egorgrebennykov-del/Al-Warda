@@ -186,7 +186,7 @@ export default function Footer() {
 
       <div className="footer__bottom container">
         <span className="footer__copy">
-          © {new Date().getFullYear()} Al-Warda Parfumes. {t("footer.allRightsReserved") || t("footer.allRights")}
+          © {new Date().getFullYear()} Al-Warda Parfumes. {t("footer.allRights")}
         </span>
         <span className="footer__tagline">
           ✦ Timeless Arabian Luxury Fragrances ✦

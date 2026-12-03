@@ -900,3 +900,212 @@ test("Accessibility & GEO/SEO: no nested interactive cards, visible text in aria
   assert.ok(legHtml.includes("<h1>Legal Information</h1>"));
   assert.ok(legHtml.includes("VAT identification number"));
 });
+
+import {
+  _resetTrackingStateForTests,
+  sanitizeTrackingPayload,
+  syncTrackingWithConsent,
+  trackLead,
+  trackPageView,
+  trackSearch,
+  trackViewContent,
+} from "../src/utils/tracking.js";
+
+test("Phase 3 & 4: Consent-gated Meta Pixel & GA4 never load before consent, respect custom/withdraw, dedupe, and strip PII", () => {
+  const prevLS = globalThis.localStorage;
+  const prevWindow = globalThis.window;
+  const prevDoc = globalThis.document;
+
+  globalThis.localStorage = createMockStorage();
+  const injectedScripts = [];
+  globalThis.document = {
+    getElementById: (id) => injectedScripts.find((s) => s.id === id) || null,
+    createElement: () => ({}),
+    head: { appendChild: (s) => injectedScripts.push(s) },
+  };
+  globalThis.window = {
+    addEventListener: () => {},
+    dispatchEvent: () => {},
+  };
+  _resetTrackingStateForTests();
+
+  const cfg = {
+    VITE_META_PIXEL_ID: "TEST_PIXEL_123",
+    VITE_GA4_MEASUREMENT_ID: "G-TEST12345",
+  };
+
+  try {
+    // 1. First visit (no consent): nothing loads or fires
+    assert.deepEqual(syncTrackingWithConsent(cfg), {
+      marketingActive: false,
+      analyticsActive: false,
+    });
+    assert.equal(injectedScripts.length, 0);
+    assert.equal(trackPageView("/", cfg), false);
+
+    // 2. Reject optional: still nothing loads
+    rejectOptionalCookies();
+    assert.equal(trackPageView("/featured", cfg), false);
+    assert.equal(injectedScripts.length, 0);
+
+    // 3. Custom preferences (analytics only): GA4 loads, Meta Pixel stays blocked
+    saveCookieConsent({ analytics: true, marketing: false, decision: "custom" });
+    assert.deepEqual(syncTrackingWithConsent(cfg), {
+      marketingActive: false,
+      analyticsActive: true,
+    });
+    assert.equal(injectedScripts.some((s) => s.id === "warda-ga4-script"), true);
+    assert.equal(injectedScripts.some((s) => s.id === "warda-meta-pixel-script"), false);
+
+    // 4. Accept all: Meta Pixel also loads; events fire & deduplicate
+    acceptAllCookies();
+    assert.equal(trackPageView("/sets", cfg), true);
+    assert.equal(trackPageView("/sets", cfg), false, "Duplicate rapid PageView must be deduplicated");
+    assert.equal(trackSearch("oud vanilla", cfg), true);
+    assert.equal(
+      trackViewContent({ contentId: "42", contentName: "Khamrah", value: 45 }, cfg),
+      true,
+    );
+    assert.equal(trackLead({ source: "prelaunch_launch_notification" }, cfg), true);
+    assert.equal(trackLead({ source: "prelaunch_launch_notification" }, cfg), false, "Duplicate Lead must be deduplicated");
+
+    // 5. PII sanitization strips emails, phones, names, addresses
+    const clean = sanitizeTrackingPayload({
+      content_name: "Lattafa Khamrah",
+      email: "user@example.com",
+      phone: "+359879405078",
+      firstName: "Ivan",
+      search_string: "contact me at user@example.com",
+      value: 50,
+    });
+    assert.equal(clean.email, undefined);
+    assert.equal(clean.phone, undefined);
+    assert.equal(clean.firstName, undefined);
+    assert.equal(clean.search_string, undefined);
+    assert.equal(clean.content_name, "Lattafa Khamrah");
+    assert.equal(clean.value, 50);
+
+    // 6. Withdraw consent: revokes Meta consent & disables GA4
+    rejectOptionalCookies();
+    assert.deepEqual(syncTrackingWithConsent(cfg), {
+      marketingActive: false,
+      analyticsActive: false,
+    });
+    assert.equal(globalThis.window["ga-disable-G-TEST12345"], true);
+    assert.ok(
+      globalThis.window.fbq.queue.some(
+        (args) => args[0] === "consent" && args[1] === "revoke",
+      ),
+      "Meta Pixel must receive consent revoke on withdrawal",
+    );
+    assert.equal(trackPageView("/about", cfg), false);
+  } finally {
+    globalThis.localStorage = prevLS;
+    globalThis.window = prevWindow;
+    globalThis.document = prevDoc;
+    _resetTrackingStateForTests();
+  }
+});
+
+test("Phase 5 & 7: Pre-launch notification API validates email & explicit consent, enforces 30-day KV TTL, captures UTM, blocks orders in PRE_LAUNCH_MODE, and suppresses TEST banner", async () => {
+  const kvStore = new Map();
+  let lastTtl = null;
+  const env = {
+    PRE_LAUNCH_MODE: "true",
+    PRELAUNCH_NOTIFY_KV: {
+      put: async (k, v, opts) => {
+        kvStore.set(k, v);
+        lastTtl = opts?.expirationTtl ?? null;
+      },
+      delete: async (k) => kvStore.delete(k),
+    },
+  };
+
+  // POST /api/orders is hard-blocked (503) in PRE_LAUNCH_MODE
+  const blockedOrderRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/orders", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ items: [{ id: 1, quantity: 1 }] }),
+    }),
+    env,
+    {},
+  );
+  assert.equal(blockedOrderRes.status, 503);
+  const blockedOrderJson = await blockedOrderRes.json();
+  assert.equal(blockedOrderJson.code, "PRE_LAUNCH_ORDERS_DISABLED");
+
+  // Invalid email rejected (400)
+  const badEmailRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/prelaunch/notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "not-an-email", launchNotificationConsent: true }),
+    }),
+    env,
+    {},
+  );
+  assert.equal(badEmailRes.status, 400);
+
+  // Missing explicit consent rejected (400)
+  const noConsentRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/prelaunch/notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "visitor@example.com", launchNotificationConsent: false }),
+    }),
+    env,
+    {},
+  );
+  assert.equal(noConsentRes.status, 400);
+
+  // Valid launch-only notification succeeds (201) with 30-day KV TTL and clean UTM capture
+  const okRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/prelaunch/notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        email: "visitor@example.com",
+        launchNotificationConsent: true,
+        marketingNewsletterConsent: false,
+        utm: { utm_source: "instagram", utm_medium: "paid_social", utm_campaign: "bg_demand_test_1" },
+      }),
+    }),
+    env,
+    {},
+  );
+  assert.equal(okRes.status, 201);
+  const okJson = await okRes.json();
+  assert.equal(okJson.ok, true);
+  assert.equal(okJson.isOrder, false);
+  assert.equal(okJson.marketingNewsletterConsent, false);
+  assert.equal(okJson.retentionDays, 30);
+  assert.equal(lastTtl, 30 * 24 * 60 * 60);
+  assert.equal(okJson.utm?.utm_source, "instagram");
+  assert.equal(kvStore.has("prelaunch:visitor@example.com"), true);
+
+  // Unsubscribe removes email from KV (200)
+  const unsubRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/prelaunch/unsubscribe", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "visitor@example.com" }),
+    }),
+    env,
+    {},
+  );
+  assert.equal(unsubRes.status, 200);
+  assert.equal(kvStore.has("prelaunch:visitor@example.com"), false);
+
+  // TEST 100% promo banner filter & Footer i18n key fix
+  const annSrc = fs.readFileSync(
+    path.join(ROOT, "src/components/announcements/SmallAnnouncements.jsx"),
+    "utf8",
+  );
+  assert.ok(annSrc.includes("isBlockedTestPromoAnnouncement"));
+  const footerSrc = fs.readFileSync(
+    path.join(ROOT, "src/components/footer/Footer.jsx"),
+    "utf8",
+  );
+  assert.ok(!footerSrc.includes("footer.allRightsReserved"));
+});

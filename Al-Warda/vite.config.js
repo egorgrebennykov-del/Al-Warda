@@ -103,7 +103,8 @@ function inlineEntryCss() {
           if (!chunk || chunk.type !== "asset" || typeof chunk.source !== "string") {
             return match;
           }
-          delete ctx.bundle[assetKey];
+          // Keep ctx.bundle[assetKey] emitted in dist/assets/ so Vite lazy-chunk preload
+          // references never 404 with text/plain MIME errors, while still inlining critical CSS.
           return `<style>${chunk.source}</style>`;
         },
       );

@@ -6,6 +6,25 @@ import "./SmallAnnouncements.css";
 
 const DISMISSED_KEY = "warda_dismissed_announcements";
 
+const TEST_PROMO_BANNER_RE = /\bTEST\b.*(?:100%|промокод|скидк|promo|discount)|(?:100%|промокод|скидк|promo|discount).*\bTEST\b/i;
+
+function isBlockedTestPromoAnnouncement(item) {
+  if (!item || typeof item !== "object") return false;
+  const texts = [
+    item.text,
+    item.text_ru,
+    item.text_en,
+    item.text_bg,
+    item.text_ro,
+    item.text_hu,
+    item.text_el,
+    item.ru?.text,
+    item.en?.text,
+    item.bg?.text,
+  ].filter(Boolean);
+  return texts.some((t) => TEST_PROMO_BANNER_RE.test(String(t)));
+}
+
 export default function SmallAnnouncements({ items = [] }) {
   const { language, t } = useLanguage();
   const [dismissedIds, setDismissedIds] = useState(() => {
@@ -28,7 +47,11 @@ export default function SmallAnnouncements({ items = [] }) {
   };
 
   const visibleItems = items.filter(
-    (item) => item && item.type === "small" && !dismissedIds.includes(item.id)
+    (item) =>
+      item &&
+      item.type === "small" &&
+      !dismissedIds.includes(item.id) &&
+      !isBlockedTestPromoAnnouncement(item)
   );
 
   if (visibleItems.length === 0) return null;

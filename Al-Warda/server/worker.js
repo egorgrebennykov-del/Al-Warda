@@ -1392,6 +1392,107 @@ export default {
         return new Response(res.body, { status: 200, headers });
       }
 
+      if (method === "POST" && pathname === "/api/prelaunch/notify") {
+        try {
+          const body = await request.json().catch(() => ({}));
+          const email = String(body?.email || "").trim().toLowerCase();
+          const launchConsent = body?.launchNotificationConsent === true;
+          const marketingConsent = body?.marketingNewsletterConsent === true;
+
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+            return jsonResponse(
+              { error: "Please provide a valid email address." },
+              400,
+            );
+          }
+          if (!launchConsent) {
+            return jsonResponse(
+              {
+                error:
+                  "Explicit consent is required for the one-time launch notification.",
+              },
+              400,
+            );
+          }
+
+          const nowMs = Date.now();
+          const retentionDays = 30;
+          const retentionSeconds = retentionDays * 24 * 60 * 60;
+          const rawUtm = body?.utm && typeof body.utm === "object" ? body.utm : {};
+          const cleanUtm = {};
+          for (const key of ["utm_source", "utm_medium", "utm_campaign", "utm_content"]) {
+            const val = String(rawUtm[key] || "").trim().slice(0, 64);
+            if (val && /^[a-zA-Z0-9._-]+$/.test(val)) {
+              cleanUtm[key] = val;
+            }
+          }
+
+          const record = {
+            email,
+            launchNotificationConsent: true,
+            marketingNewsletterConsent: marketingConsent,
+            consentedAt: new Date(nowMs).toISOString(),
+            expiresAt: new Date(nowMs + retentionSeconds * 1000).toISOString(),
+            retentionDays,
+            utm: Object.keys(cleanUtm).length > 0 ? cleanUtm : undefined,
+          };
+
+          if (env?.PRELAUNCH_NOTIFY_KV && typeof env.PRELAUNCH_NOTIFY_KV.put === "function") {
+            await env.PRELAUNCH_NOTIFY_KV.put(
+              `prelaunch:${email}`,
+              JSON.stringify(record),
+              { expirationTtl: retentionSeconds },
+            );
+          }
+
+          return jsonResponse(
+            {
+              ok: true,
+              status: "subscribed_prelaunch_only",
+              isOrder: false,
+              launchNotificationConsent: true,
+              marketingNewsletterConsent: marketingConsent,
+              consentedAt: record.consentedAt,
+              expiresAt: record.expiresAt,
+              retentionDays,
+              utm: record.utm || null,
+            },
+            201,
+          );
+        } catch {
+          return jsonResponse({ error: "Could not process request." }, 500);
+        }
+      }
+
+      if (method === "POST" && pathname === "/api/prelaunch/unsubscribe") {
+        try {
+          const body = await request.json().catch(() => ({}));
+          const email = String(body?.email || "").trim().toLowerCase();
+
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+            return jsonResponse(
+              { error: "Please provide a valid email address." },
+              400,
+            );
+          }
+
+          if (env?.PRELAUNCH_NOTIFY_KV && typeof env.PRELAUNCH_NOTIFY_KV.delete === "function") {
+            await env.PRELAUNCH_NOTIFY_KV.delete(`prelaunch:${email}`);
+          }
+
+          return jsonResponse(
+            {
+              ok: true,
+              status: "unsubscribed",
+              unsubscribedAt: new Date().toISOString(),
+            },
+            200,
+          );
+        } catch {
+          return jsonResponse({ error: "Could not process unsubscribe request." }, 500);
+        }
+      }
+
       if (method === "POST" && pathname === "/api/gdpr/request") {
         try {
           const body = await request.json().catch(() => ({}));
@@ -1509,6 +1610,16 @@ export default {
       }
 
       if (method === "POST" && pathname === "/api/orders") {
+        if (String(env?.PRE_LAUNCH_MODE || "").toLowerCase() === "true") {
+          return jsonResponse(
+            {
+              error:
+                "Al-Warda is currently in pre-launch testing and is not accepting orders or payments.",
+              code: "PRE_LAUNCH_ORDERS_DISABLED",
+            },
+            503,
+          );
+        }
         try {
           const session = await getVerifiedSession(request, env);
           const body = await request.json().catch(() => null);

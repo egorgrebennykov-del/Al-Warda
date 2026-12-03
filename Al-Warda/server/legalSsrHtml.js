@@ -29,6 +29,7 @@ const PRIVACY_POLICY_SSR = `
     <h1>Privacy Policy</h1>
     <p><strong>Publication status:</strong> Awaiting business information (Draft)</p>
     <p><strong>Last updated:</strong> 3 December 2026</p>
+    <p><strong>Current Operational Stage (Pre-Launch / Testing):</strong> Al-Warda is currently in a pre-launch and demand-measurement stage prior to company registration. No commercial orders or payments are currently accepted. Sections describing orders, delivery, and accounting records apply only once commercial operations officially commence after company registration.</p>
 
     <h2>1. Data controller</h2>
     <p>The controller responsible for personal data processed through the Al-Warda website is:</p>
@@ -127,9 +128,8 @@ const PRIVACY_POLICY_SSR = `
     <p>If the controller is established in Bulgaria, the supervisory authority is: Commission for Personal Data Protection (CPDP / КЗЛД), Website: <a href="https://cpdp.bg/">https://cpdp.bg/</a>. Address and current contact details: see the authority's official website.</p>
     <p>You may also contact us first, although this does not limit your right to complain to a supervisory authority.</p>
 
-    <h2>10. Whether providing data is required</h2>
-    <p>Some data is necessary to create an account, process an order, arrange delivery or meet legal obligations. If you do not provide the required information, we may be unable to provide the relevant service or complete the requested transaction.</p>
-    <p>Other information is optional. We will identify optional fields where they are collected.</p>
+    <h2>10. Whether providing data is required (GDPR Article 13(2)(e))</h2>
+    <p>Whether the provision of personal data is a statutory or contractual requirement, or a requirement necessary to enter into a contract, depends on the feature you use. Providing your email for pre-launch notification or enquiries is voluntary, but if you do not provide it we cannot notify you or reply. For future commercial orders after launch, contact and delivery data will be a contractual and statutory requirement, and failure to provide it means we cannot complete the order. Optional cookies, analytics, and marketing are voluntary and refusing them has no consequence on browsing.</p>
 
     <h2>11. Automated decision-making and profiling</h2>
     <p>[CHOOSE AND COMPLETE ONE OPTION]</p>

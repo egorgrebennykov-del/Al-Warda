@@ -9,6 +9,7 @@
   },
   "vars": {
     "NHOST_GRAPHQL_URL": "https://jopiirogydgupiwqiwac.graphql.eu-central-1.nhost.run/v1",
+    "PRE_LAUNCH_MODE": "true",
   },
   "triggers": {
     "crons": ["0 3 * * *"],

@@ -258,6 +258,21 @@ This form is optional. Customers may exercise their right of withdrawal through 
 function TermsContent() {
   return (
     <>
+      <div className="warda-legal-card" role="note">
+        <p>
+          <strong>Pre-Launch &amp; Testing Notice:</strong> Al-Warda is
+          currently in its pre-launch and demand-measurement stage. The business
+          entity has <strong>not yet been registered</strong>, and{" "}
+          <strong>
+            no commercial orders, contracts of sale, or payments are currently
+            being accepted
+          </strong>{" "}
+          through this website. Submitting a pre-launch notification email is
+          not a purchase or order. The commercial terms below are draft terms
+          prepared for review prior to future commercial launch.
+        </p>
+      </div>
+
       <p>
         <strong>Version:</strong> 1.0
         <br />
@@ -549,6 +564,21 @@ function PrivacyPolicyContent() {
       <p>
         <strong>Last updated:</strong> 3 December 2026
       </p>
+
+      <div className="warda-legal-card" role="note">
+        <p>
+          <strong>Current Operational Stage (Pre-Launch / Testing):</strong>{" "}
+          Al-Warda is currently in a pre-launch and demand-measurement stage
+          prior to company registration.{" "}
+          <strong>No commercial orders or payments are currently accepted.</strong>{" "}
+          During this pre-launch stage, personal data is processed only for
+          essential website operation, voluntary pre-launch launch-notification
+          requests, direct enquiries, and — only where you grant explicit opt-in
+          consent — optional analytics or marketing technologies. Sections
+          describing orders, delivery, and accounting records apply only once
+          commercial operations officially commence after company registration.
+        </p>
+      </div>
 
       <h2>1. Data controller</h2>
       <p>
@@ -875,17 +905,31 @@ function PrivacyPolicyContent() {
         to complain to a supervisory authority.
       </p>
 
-      <h2>10. Whether providing data is required</h2>
+      <h2>10. Whether providing data is required (GDPR Article 13(2)(e))</h2>
       <p>
-        Some data is necessary to create an account, process an order, arrange
-        delivery or meet legal obligations. If you do not provide the required
-        information, we may be unable to provide the relevant service or
-        complete the requested transaction.
+        Whether the provision of personal data is a statutory or contractual
+        requirement, or a requirement necessary to enter into a contract,
+        depends on the feature you use:
       </p>
-      <p>
-        Other information is optional. We will identify optional fields where
-        they are collected.
-      </p>
+      <ul>
+        <li>
+          <strong>Pre-launch notification &amp; enquiries:</strong> providing
+          your email address is voluntary, but required if you want us to send a
+          one-time launch notification or reply to your enquiry. If you do not
+          provide it, we cannot send the notification or respond.
+        </li>
+        <li>
+          <strong>Future commercial orders (once launched):</strong> providing
+          name, contact, and delivery details will be a contractual and
+          statutory (tax/accounting) requirement. Failure to provide required
+          fields means we cannot complete the order or arrange delivery.
+        </li>
+        <li>
+          <strong>Optional cookies, analytics, and marketing:</strong> entirely
+          voluntary. Refusing consent has no negative consequence on browsing
+          the website.
+        </li>
+      </ul>
 
       <h2>11. Automated decision-making and profiling</h2>
       <p>[CHOOSE AND COMPLETE ONE OPTION]</p>

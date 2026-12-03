@@ -37,7 +37,12 @@ import {
   calculateBlazoShippingQuote,
   BLAZO_TRACK_URL,
 } from "../../../utils/blazoDelivery.js";
+import PreLaunchNotify from "../legal/PreLaunchNotify";
 import "./Checkout.css";
+
+const IS_PRE_LAUNCH_MODE =
+  typeof import.meta !== "undefined" &&
+  import.meta.env?.VITE_PRE_LAUNCH_MODE !== "false";
 
 function calculateShipping(address, options = {}) {
   if (!address) return 0;
@@ -73,6 +78,33 @@ export default function Checkout() {
   const { user, isLoggedIn: loggedIn } = useAuth();
   const confirm = useConfirm();
   const navigate = useNavigate();
+
+  if (IS_PRE_LAUNCH_MODE) {
+    return (
+      <main className="checkout-page container" style={{ paddingTop: "6.5rem", paddingBottom: "4rem" }}>
+        <section
+          className="warda-legal-card"
+          role="status"
+          style={{ maxWidth: "760px", margin: "0 auto 2rem", textAlign: "center", padding: "2rem" }}
+        >
+          <h1 style={{ fontFamily: "var(--second-font, serif)", color: "#f3dfb3", marginBottom: "0.75rem" }}>
+            Pre-Launch Testing — Orders Unavailable
+          </h1>
+          <p style={{ color: "#d6c8b6", lineHeight: 1.65, marginBottom: "1rem" }}>
+            Al-Warda is currently in its pre-launch demand-testing stage.{" "}
+            <strong>Commercial orders, checkout, and payments are not currently being accepted.</strong>
+          </p>
+          <p style={{ color: "#bfb2a2", fontSize: "0.9rem", marginBottom: "1.25rem" }}>
+            Register below to receive a one-time notification when our store officially launches.
+          </p>
+          <Link to="/featured" className="warda-btn">
+            Explore Fragrance Catalog
+          </Link>
+        </section>
+        <PreLaunchNotify />
+      </main>
+    );
+  }
 
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(loggedIn);

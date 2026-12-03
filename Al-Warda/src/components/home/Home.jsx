@@ -19,6 +19,7 @@ import { fetchActiveAnnouncements } from "../../../utils/announcements";
 import PerfumeCardMedia from "../common/PerfumeCardMedia";
 import QogitaPriceBadge from "../common/QogitaPriceBadge";
 import CriticalIcon from "../common/CriticalIcon";
+import PreLaunchNotify from "../legal/PreLaunchNotify";
 import "./Home.css";
 import "../common/ProductCardImages.css";
 
@@ -567,6 +568,9 @@ export default function Home() {
           </section>
         </>
       )}
+
+      {/* 6.5. PRE-LAUNCH NOTIFICATION FORM */}
+      <PreLaunchNotify />
 
       {/* 7. ANSWER-READY FAQ SECTION */}
       <div className="container">
