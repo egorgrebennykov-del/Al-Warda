@@ -1977,7 +1977,6 @@ export default {
             return jsonResponse({ error: stockLookup.error }, stockLookup.status || 400);
           }
           const { itemsSubtotal, verifiedItems } = stockLookup;
-          itemsSubtotal = Number(itemsSubtotal.toFixed(2));
 
           // Server-side shipping calculation
           const addr = body.address && typeof body.address === "object" ? body.address : {};
