@@ -6,14 +6,14 @@
 :root {
   --header-height: 3.5rem;
 
-  --first-color: #d4af37;
-  --primary-gold: #c5a059;
-  --gold-light: #e8d08d;
-  --gold-dark: #8c6e2d;
-  --gold-border: rgba(197, 160, 89, 0.4);
-  --title-color: #f7ede2;
-  --text-color: #c2b59b;
-  --border-color: rgba(197, 160, 89, 0.3);
+  --first-color: #e2be4e;
+  --primary-gold: #d4af52;
+  --gold-light: #f3dc98;
+  --gold-dark: #9c7a32;
+  --gold-border: rgba(212, 175, 82, 0.48);
+  --title-color: #fbf3e8;
+  --text-color: #dfd3be;
+  --border-color: rgba(212, 175, 82, 0.34);
   --white-color: hsl(0, 0%, 100%);
   --body-color: #080605;
   --container-color: #0e0b08;

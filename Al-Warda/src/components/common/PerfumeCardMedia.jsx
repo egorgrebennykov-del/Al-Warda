@@ -64,12 +64,10 @@ export default function PerfumeCardMedia({
           activeSrc,
         )
       : null;
-  const cardOptimizedSrc = generatedMatch
-    ? `${generatedMatch[1]}-card.webp${generatedMatch[3] || ""}`
-    : activeSrc;
   const fullWebpSrc = generatedMatch
     ? `${generatedMatch[1]}.webp${generatedMatch[3] || ""}`
     : null;
+  const cardOptimizedSrc = fullWebpSrc || activeSrc;
 
   const measureFlacon = useCallback((imgEl) => {
     if (!imgEl) return;
@@ -213,12 +211,6 @@ export default function PerfumeCardMedia({
           <img
             ref={imgRef}
             src={cardOptimizedSrc}
-            srcSet={
-              fullWebpSrc
-                ? `${cardOptimizedSrc} 480w, ${fullWebpSrc} 1024w`
-                : undefined
-            }
-            sizes={fullWebpSrc ? "(max-width: 640px) 220px, 288px" : undefined}
             alt={alt}
             crossOrigin={overrideSrc ? "anonymous" : undefined}
             className="warda-perfume-card__img"
