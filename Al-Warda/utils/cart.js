@@ -53,18 +53,20 @@ function notifyCartUpdate() {
 
 let isMergingGuestCart = false;
 async function syncGuestCartToRemote(userId) {
-  if (isMergingGuestCart || !isValidUuid(userId)) return;
+  if (isMergingGuestCart || !isValidUuid(userId)) return false;
   const guestItems = getGuestCart();
-  if (!Array.isArray(guestItems) || guestItems.length === 0) return;
+  if (!Array.isArray(guestItems) || guestItems.length === 0) return false;
 
   isMergingGuestCart = true;
   try {
     for (const item of guestItems) {
-      await addToCart(item, userId, item.quantity || 1);
+      await addToCart(item, userId, item.quantity || 1, { remoteOnly: true });
     }
     saveGuestCart([]);
+    return true;
   } catch (err) {
-    console.warn("Could not sync guest cart to remote:", err);
+    console.warn("Could not sync guest cart to remote (keeping local items):", err);
+    return false;
   } finally {
     isMergingGuestCart = false;
   }
@@ -79,25 +81,34 @@ export async function getCart(userIdInput) {
     return getGuestCart();
   }
 
-  // Attempt to sync any guest cart items if user is logged in
-  await syncGuestCartToRemote(userId);
-
   try {
     const params = new URLSearchParams({
       select: "id,link,price,user_id,image,title,quantity,shop,created_at",
       user_id: `eq.${userId}`,
       order: "id.desc",
     });
-    const res = await fetch(`${TABLE_URL}?${params}`, { headers });
+    const res = await fetch(`${TABLE_URL}?${params}`, {
+      headers,
+      credentials: "include",
+    });
     if (res.ok) {
-      const rows = await res.json();
-      if (Array.isArray(rows)) {
-        return rows.map((row) => ({
-          ...row,
-          perfume_id: row.link
-            ? String(row.link).replace(/^\/book\//, "")
-            : row.title || row.id,
-        }));
+      const merged = await syncGuestCartToRemote(userId);
+      const finalRes = merged
+        ? await fetch(`${TABLE_URL}?${params}`, {
+            headers,
+            credentials: "include",
+          })
+        : res;
+      if (finalRes.ok) {
+        const rows = await finalRes.json();
+        if (Array.isArray(rows)) {
+          return rows.map((row) => ({
+            ...row,
+            perfume_id: row.link
+              ? String(row.link).replace(/^\/book\//, "")
+              : row.title || row.id,
+          }));
+        }
       }
     }
   } catch (e) {
@@ -219,7 +230,7 @@ export async function addToCart(perfume, arg2, arg3, arg4 = {}) {
     return targetItem;
   }
 
-  // Remote Cart (Supabase)
+  // Remote Cart (Nhost / Hasura)
   try {
     const checkParams = new URLSearchParams({
       select: "id,quantity,link,title,price,image",
@@ -227,7 +238,13 @@ export async function addToCart(perfume, arg2, arg3, arg4 = {}) {
       link: `eq.${link}`,
       limit: "1",
     });
-    const checkRes = await fetch(`${TABLE_URL}?${checkParams}`, { headers });
+    const checkRes = await fetch(`${TABLE_URL}?${checkParams}`, {
+      headers,
+      credentials: "include",
+    });
+    if (checkRes.status === 401 || checkRes.status === 403) {
+      throw new Error(`Cart auth failed: ${checkRes.status}`);
+    }
     const existing = checkRes.ok ? await checkRes.json() : null;
 
     let targetItem;
@@ -239,6 +256,7 @@ export async function addToCart(perfume, arg2, arg3, arg4 = {}) {
         {
           method: "PATCH",
           headers: { ...headers, Prefer: "return=representation" },
+          credentials: "include",
           body: JSON.stringify({ quantity: newQty }),
         },
       );
@@ -253,6 +271,7 @@ export async function addToCart(perfume, arg2, arg3, arg4 = {}) {
       const postRes = await fetch(TABLE_URL, {
         method: "POST",
         headers: { ...headers, Prefer: "return=representation" },
+        credentials: "include",
         body: JSON.stringify({
           user_id: userId,
           title,
@@ -281,6 +300,9 @@ export async function addToCart(perfume, arg2, arg3, arg4 = {}) {
     notifyCartUpdate();
     return targetItem;
   } catch (err) {
+    if (arg4?.remoteOnly) {
+      throw err;
+    }
     console.warn(
       "Could not write to remote cart, saving to local guest cart fallback:",
       err,
