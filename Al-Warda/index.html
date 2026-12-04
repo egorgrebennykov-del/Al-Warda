@@ -161,14 +161,14 @@
         align-items: center;
         justify-content: center;
         gap: 1.25rem;
-        background-color: #0b0806;
+        background-color: #080605;
         color: #f7ede2;
         font-family: 'Cinzel', 'Playfair Display', Georgia, serif;
       }
       .warda-boot-loader__ring-wrap {
         position: relative;
-        width: 90px;
-        height: 90px;
+        width: 112px;
+        height: 112px;
         display: flex;
         align-items: center;
         justify-content: center;
@@ -177,8 +177,8 @@
         position: absolute;
         inset: 0;
         border-radius: 50%;
-        border: 2px solid rgba(212, 175, 55, 0.2);
-        border-top-color: #d4af37;
+        border: 2px solid rgba(226, 190, 78, 0.2);
+        border-top-color: #e2be4e;
         animation: wardaBootSpin 1s cubic-bezier(0.5, 0.15, 0.5, 0.85) infinite;
       }
       @font-face {
@@ -206,46 +206,32 @@
         line-gap-override: 0%;
       }
       .warda-boot-loader__logo {
-        width: 58px;
-        height: 58px;
-        object-fit: contain;
+        width: 84px;
+        height: 84px;
+        border-radius: 50%;
+        object-fit: cover;
         background: transparent;
-        mix-blend-mode: screen;
-        filter: drop-shadow(0 0 8px rgba(212, 175, 55, 0.45));
+        mix-blend-mode: lighten;
+        -webkit-mask-image: radial-gradient(circle, #000 54%, transparent 74%);
+        mask-image: radial-gradient(circle, #000 54%, transparent 74%);
+        filter: drop-shadow(0 0 12px rgba(226, 190, 78, 0.45));
         animation: wardaBootPulse 2s ease-in-out infinite;
       }
       .warda-boot-loader__title {
-        font-size: 1.25rem;
+        font-size: 1.35rem;
         font-weight: 600;
-        letter-spacing: 0.25em;
+        letter-spacing: 0.28em;
         text-transform: uppercase;
-        color: #d4af37;
+        color: #e2be4e;
         margin: 0;
       }
       .warda-boot-loader__subtitle {
-        font-size: 0.75rem;
-        letter-spacing: 0.2em;
+        font-size: 0.78rem;
+        letter-spacing: 0.22em;
         text-transform: uppercase;
-        color: #a89882;
+        color: #c8b89d;
         margin: -0.85rem 0 0;
         font-family: 'Montserrat', sans-serif;
-      }
-      .warda-boot-loader__bar {
-        width: 140px;
-        height: 2px;
-        background: rgba(212, 175, 55, 0.2);
-        overflow: hidden;
-        position: relative;
-      }
-      .warda-boot-loader__bar::after {
-        content: "";
-        position: absolute;
-        top: 0;
-        left: -45%;
-        width: 45%;
-        height: 100%;
-        background: #d4af37;
-        animation: wardaBootSlide 1.3s ease-in-out infinite;
       }
       @keyframes wardaBootSpin {
         to {
@@ -255,19 +241,11 @@
       @keyframes wardaBootPulse {
         0%, 100% {
           transform: scale(1);
-          opacity: 0.9;
+          opacity: 0.92;
         }
         50% {
-          transform: scale(1.06);
+          transform: scale(1.05);
           opacity: 1;
-        }
-      }
-      @keyframes wardaBootSlide {
-        0% {
-          transform: translateX(-100%);
-        }
-        100% {
-          transform: translateX(320%);
         }
       }
     </style>
@@ -281,17 +259,16 @@
         <div class="warda-boot-loader__ring-wrap">
           <div class="warda-boot-loader__ring"></div>
           <img
-            src="/assets/img/al-warda-header-logo-mobile.webp"
+            src="/assets/img/al-warda-header-logo.webp"
             alt="Al-Warda"
             class="warda-boot-loader__logo"
-            width="58"
-            height="58"
+            width="84"
+            height="84"
             decoding="async"
           />
         </div>
         <p class="warda-boot-loader__title">Al-Warda</p>
         <span class="warda-boot-loader__subtitle">Parfumes</span>
-        <div class="warda-boot-loader__bar"></div>
       </div>
       <main class="warda-ssr-fallback" style="max-width:960px;margin:0 auto;padding:2rem;color:#f7ede2;">
         <h1>Al-Warda Parfumes — Authentic Arabian &amp; Niche Luxury Fragrances</h1>
