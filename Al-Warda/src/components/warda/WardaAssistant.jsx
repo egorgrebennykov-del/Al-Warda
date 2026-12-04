@@ -598,16 +598,19 @@ export default function WardaAssistant() {
       };
 
       let data = null;
-      const { processWardaChat } = await import(
-        "../../../server/wardaAssistantService"
-      );
-      data = await processWardaChat({
-        ...payload,
-        onStatus: (status) => {
-          setLoadingStatus(status);
-          setEmotion(status === "searching" ? "thinking" : "speaking");
-        },
+      setLoadingStatus("searching");
+      setEmotion("thinking");
+      const chatRes = await fetch("/api/warda-chat", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
       });
+      if (!chatRes.ok) {
+        const errBody = await chatRes.json().catch(() => null);
+        throw new Error(errBody?.error || `Assistant HTTP ${chatRes.status}`);
+      }
+      data = await chatRes.json();
 
       // Handle navigation action if requested
       if (data?.action?.type === "navigate" && data.action.url) {
