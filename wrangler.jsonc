@@ -17,6 +17,12 @@
     "VITE_SUPABASE_URL": "https://mfvenfrmlkxqgvdtedet.supabase.co",
     "VITE_SUPABASE_ANON_KEY": "sb_publishable_lTPiPLbRAqlq5B1PzAE1Vw_nN58DXgB"
   },
+  "kv_namespaces": [
+    {
+      "binding": "SESSION_REVOCATION_KV",
+      "id": "db4be6c97eee490493c56f9dbb03ff55"
+    }
+  ],
   "triggers": {
     "crons": ["0 3 * * *"]
   },

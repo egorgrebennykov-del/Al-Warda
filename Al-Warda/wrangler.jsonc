@@ -15,6 +15,12 @@
     "DISABLE_EXTERNAL_AI": "true",
     "NHOST_GRAPHQL_URL": "https://jopiirogydgupiwqiwac.graphql.eu-central-1.nhost.run/v1",
   },
+  "kv_namespaces": [
+    {
+      "binding": "SESSION_REVOCATION_KV",
+      "id": "db4be6c97eee490493c56f9dbb03ff55",
+    },
+  ],
   "triggers": {
     "crons": ["0 3 * * *"],
   },
