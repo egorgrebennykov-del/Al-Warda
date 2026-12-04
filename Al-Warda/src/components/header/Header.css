@@ -405,9 +405,9 @@
   .warda-nav__item .nav__link {
     width: 100%;
     justify-content: flex-start;
-    padding: 1rem 1rem;
-    font-size: 1.05rem;
-    letter-spacing: 0.1em;
+    padding: 0.78rem 0.95rem;
+    font-size: 0.88rem;
+    letter-spacing: 0.08em;
     border-radius: 10px;
     border-bottom: 1px solid rgba(212, 175, 82, 0.1);
     color: #f3e8d8;
@@ -449,15 +449,15 @@
     gap: 0.45rem;
   }
   .warda-mobile-prefs__pill {
-    padding: 0.5rem 0.85rem;
+    padding: 0.4rem 0.72rem;
     border-radius: 999px;
     border: 1px solid rgba(212, 175, 82, 0.28);
     background: rgba(255, 255, 255, 0.03);
     color: #e6d9c8;
     font-family: var(--body-font, "Montserrat", sans-serif);
-    font-size: 0.82rem;
+    font-size: 0.76rem;
     font-weight: 600;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.05em;
     cursor: pointer;
     transition: background 0.2s, border-color 0.2s, color 0.2s;
   }
