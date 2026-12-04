@@ -228,7 +228,7 @@ export default function Checkout() {
   // Order completion & compliance consent state
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderComplete, setOrderComplete] = useState(null);
-  const [paymentMethod, setPaymentMethod] = useState("cash_on_delivery");
+  const [paymentMethod, setPaymentMethod] = useState("paypal");
   const [paypalConfig, setPaypalConfig] = useState({
     enabled: false,
     clientId: "",
@@ -1366,49 +1366,6 @@ export default function Checkout() {
                   </div>
                 </div>
 
-                {/* Payment method selection */}
-                {(() => {
-                  const isAdminTestMode = isPrivileged(user) && isTestOrder;
-                  const activePayPalEnabled = isAdminTestMode
-                    ? Boolean(paypalConfig.sandbox?.enabled)
-                    : Boolean(paypalConfig.enabled);
-                  return (
-                    <div className="checkout__payment-methods">
-                      <span className="checkout__payment-heading">Payment method</span>
-                      <label className="checkout__payment-option">
-                        <input
-                          type="radio"
-                          name="paymentMethod"
-                          value="cash_on_delivery"
-                          checked={paymentMethod === "cash_on_delivery"}
-                          onChange={() => setPaymentMethod("cash_on_delivery")}
-                        />
-                        <span>Cash on delivery</span>
-                      </label>
-                      <label className="checkout__payment-option">
-                        <input
-                          type="radio"
-                          name="paymentMethod"
-                          value="paypal"
-                          disabled={!activePayPalEnabled}
-                          checked={paymentMethod === "paypal"}
-                          onChange={() => setPaymentMethod("paypal")}
-                        />
-                        <span>
-                          PayPal (EUR){" "}
-                          {isAdminTestMode && activePayPalEnabled
-                            ? "(Sandbox Test)"
-                            : !activePayPalEnabled
-                              ? isPrivileged(user) && paypalConfig.sandbox?.enabled
-                                ? "(Live not configured — check Test for Sandbox)"
-                                : "(Unavailable — Live not configured)"
-                              : ""}
-                        </span>
-                      </label>
-                    </div>
-                  );
-                })()}
-
                 {/* Separate legal consent controls (Section 4.10) */}
                 <div className="checkout__consents">
                   <p className="checkout__privacy-notice">
@@ -1464,13 +1421,8 @@ export default function Checkout() {
                       type="checkbox"
                       checked={isTestOrder}
                       onChange={(e) => {
-                        const checked = e.target.checked;
-                        setIsTestOrder(checked);
-                        if (checked && paypalConfig.sandbox?.enabled) {
-                          setPaymentMethod("paypal");
-                        } else if (!checked && !paypalConfig.enabled && paymentMethod === "paypal") {
-                          setPaymentMethod("cash_on_delivery");
-                        }
+                        setIsTestOrder(e.target.checked);
+                        setPaymentMethod("paypal");
                       }}
                     />
                     <span>
