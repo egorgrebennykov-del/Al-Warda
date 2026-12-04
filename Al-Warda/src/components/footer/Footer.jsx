@@ -168,19 +168,19 @@ export default function Footer() {
       </div>
 
       <nav className="footer__legal-bar container" aria-label="Legal and compliance links">
-        <Link to="/terms" className="footer__legal-link">Terms and Conditions</Link>
-        <Link to="/privacy-policy" className="footer__legal-link">Privacy Policy</Link>
-        <Link to="/cookie-policy" className="footer__legal-link">Cookie Policy</Link>
-        <Link to="/returns-refunds" className="footer__legal-link">Returns and Refunds</Link>
-        <Link to="/shipping" className="footer__legal-link">Shipping and Delivery</Link>
-        <Link to="/legal-information" className="footer__legal-link">Legal Information</Link>
-        <Link to="/contact" className="footer__legal-link">Contact</Link>
+        <Link to="/terms" className="footer__legal-link">{t("footer.terms", "Terms and Conditions")}</Link>
+        <Link to="/privacy-policy" className="footer__legal-link">{t("footer.privacyPolicy", "Privacy Policy")}</Link>
+        <Link to="/cookie-policy" className="footer__legal-link">{t("footer.cookiePolicy", "Cookie Policy")}</Link>
+        <Link to="/returns-refunds" className="footer__legal-link">{t("footer.returnsRefunds", "Returns and Refunds")}</Link>
+        <Link to="/shipping" className="footer__legal-link">{t("footer.shippingDelivery", "Shipping and Delivery")}</Link>
+        <Link to="/legal-information" className="footer__legal-link">{t("footer.legalInfo", "Legal Information")}</Link>
+        <Link to="/contact" className="footer__legal-link">{t("footer.contact", "Contact")}</Link>
         <button
           type="button"
           className="footer__legal-link footer__cookie-settings-btn"
           onClick={openCookieSettings}
         >
-          Cookie Settings
+          {t("footer.cookieSettings", "Cookie Settings")}
         </button>
       </nav>
 

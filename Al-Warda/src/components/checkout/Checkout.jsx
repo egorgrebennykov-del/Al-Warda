@@ -750,10 +750,10 @@ export default function Checkout() {
           <h1 className="checkout__success-title">{t("checkout.successTitle")}</h1>
           <p className="checkout__success-desc">
             {orderComplete.paymentStatus === "payment_received"
-              ? "Your payment has been confirmed."
+              ? t("checkout.paymentConfirmed", "Your payment has been confirmed.")
               : orderComplete.paymentMethod === "cash_on_delivery"
               ? "Your order has been received. Payment will be collected upon delivery, subject to the selected delivery service."
-              : "Your order has been received. Payment has not yet been confirmed."}
+              : t("checkout.paymentPending", "Your order has been received. Payment has not yet been confirmed.")}
           </p>
 
           <div className="checkout__order-meta">
@@ -1371,11 +1371,11 @@ export default function Checkout() {
                 {/* Separate legal consent controls (Section 4.10) */}
                 <div className="checkout__consents">
                   <p className="checkout__privacy-notice">
-                    Please read our{" "}
+                    {t("checkout.privacyPrefix", "Please read our")}{" "}
                     <Link to="/privacy-policy" className="checkout__legal-link">
-                      Privacy Policy
+                      {t("footer.privacyPolicy", "Privacy Policy")}
                     </Link>{" "}
-                    to understand how we collect and use your personal data.
+                    {t("checkout.privacySuffix", "to understand how we collect and use your personal data.")}
                   </p>
 
                   <label className="checkout__consent-row">
@@ -1389,9 +1389,9 @@ export default function Checkout() {
                       required
                     />
                     <span>
-                      I have read and agree to the{" "}
+                      {t("checkout.termsPrefix", "I have read and agree to the")}{" "}
                       <Link to="/terms" className="checkout__legal-link">
-                        Terms and Conditions
+                        {t("footer.terms", "Terms and Conditions")}
                       </Link>
                       .
                     </span>
@@ -1404,8 +1404,10 @@ export default function Checkout() {
                       onChange={(e) => setMarketingConsent(e.target.checked)}
                     />
                     <span>
-                      I would like to receive promotional emails and updates from
-                      Al-Warda. I understand that I can unsubscribe at any time.
+                      {t(
+                        "checkout.marketingConsent",
+                        "I would like to receive promotional emails and updates from Al-Warda. I understand that I can unsubscribe at any time.",
+                      )}
                     </span>
                   </label>
 

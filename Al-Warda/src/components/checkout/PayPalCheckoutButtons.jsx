@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { useLanguage } from "../../context/LanguageContext";
 
 const PAYPAL_SDK_SCRIPT_ID = "warda-paypal-js-sdk";
 
@@ -79,6 +80,7 @@ export default function PayPalCheckoutButtons({
   onPaymentCancelled,
   onPaymentError,
 }) {
+  const { t } = useLanguage();
   const sdkLocale = resolvePayPalSdkLocale(language);
   const containerRef = useRef(null);
   const [sdkError, setSdkError] = useState("");
@@ -135,7 +137,7 @@ export default function PayPalCheckoutButtons({
             return data.paypalOrderId;
           },
           onApprove: async (data) => {
-            setStatusMessage("Confirming your PayPal payment...");
+            setStatusMessage(t("checkout.paypalConfirming", "Confirming your PayPal payment..."));
             const res = await fetch("/api/payments/paypal/capture-order", {
               method: "POST",
               credentials: "same-origin",
@@ -153,7 +155,12 @@ export default function PayPalCheckoutButtons({
             latestPropsRef.current.onPaymentCaptured?.(captureData.order);
           },
           onCancel: async (data) => {
-            setStatusMessage("PayPal payment was cancelled. Your cart is preserved — you can retry anytime.");
+            setStatusMessage(
+              t(
+                "checkout.paypalCancelled",
+                "PayPal payment was cancelled. Your cart is preserved — you can retry anytime.",
+              ),
+            );
             if (data?.orderID) {
               fetch("/api/payments/paypal/cancel-order", {
                 method: "POST",
@@ -195,7 +202,10 @@ export default function PayPalCheckoutButtons({
   if (disabled) {
     return (
       <p className="checkout__payment-note">
-        Please complete your delivery address and accept the Terms and Conditions to continue with PayPal.
+        {t(
+          "checkout.paypalDisabledHint",
+          "Please complete your delivery address and accept the Terms and Conditions to continue with PayPal.",
+        )}
       </p>
     );
   }
@@ -204,7 +214,7 @@ export default function PayPalCheckoutButtons({
     <div className="checkout__paypal-wrap" style={{ marginTop: "0.75rem" }}>
       {loadingSdk && (
         <p className="checkout__payment-note" role="status">
-          Loading PayPal Checkout (EUR)...
+          {t("checkout.paypalLoading", "Loading PayPal Checkout (EUR)...")}
         </p>
       )}
       {sdkError && (
