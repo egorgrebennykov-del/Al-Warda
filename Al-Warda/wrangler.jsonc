@@ -4,6 +4,7 @@
   "main": "server/worker.js",
   "compatibility_date": "2026-10-01",
   "compatibility_flags": ["nodejs_compat"],
+  "keep_vars": true,
   "build": {
     "command": "npm install --prefer-offline --no-audit --no-fund && npm run build",
   },
