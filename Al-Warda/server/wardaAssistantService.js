@@ -380,7 +380,7 @@ async function fetchLiveCatalogFromNhost() {
           price: retailPrice,
           currency: r.currency || "EUR",
           image: r.image || "",
-          url: r.slug ? `/perfume/${r.slug}` : `/book/${r.id}`,
+          url: getPerfumeUrl({ id: r.id, name: r.name || r.title || "" }),
           gender: info.genderEn || info.gender || "Unisex",
           notesSummary: info.notesSummary || info.notesSummaryEn || "",
           topNotes,
