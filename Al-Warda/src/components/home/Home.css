@@ -661,11 +661,14 @@
     text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
   }
   .warda-btn--hero {
-    padding: 1rem 2rem;
-    font-size: 0.95rem;
-    letter-spacing: 0.16em;
-    gap: 0.7rem;
-    white-space: nowrap;
+    padding: 0.9rem 1.35rem;
+    font-size: clamp(0.76rem, 3.2vw, 0.9rem);
+    letter-spacing: 0.1em;
+    gap: 0.55rem;
+    max-width: calc(100vw - 3rem);
+    box-sizing: border-box;
+    white-space: normal;
+    text-align: center;
   }
   .warda-hero__img {
     width: 100%;
