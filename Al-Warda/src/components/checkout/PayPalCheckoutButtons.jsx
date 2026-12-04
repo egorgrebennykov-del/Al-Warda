@@ -145,7 +145,10 @@ export default function PayPalCheckoutButtons({
               body: JSON.stringify({ paypalOrderId: data.orderID }),
             });
             const captureData = await res.json().catch(() => null);
-            if (!res.ok || !captureData?.order || captureData.order.paymentStatus !== "payment_received") {
+            const isAcceptedStatus =
+              captureData?.order?.paymentStatus === "payment_received" ||
+              captureData?.order?.paymentStatus === "payment_pending";
+            if (!res.ok || !captureData?.order || !isAcceptedStatus) {
               const msg = captureData?.error || "Payment capture could not be verified. You can retry safely.";
               setStatusMessage(msg);
               latestPropsRef.current.onPaymentError?.(msg);

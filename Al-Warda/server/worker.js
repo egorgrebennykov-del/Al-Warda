@@ -2580,7 +2580,12 @@ export default {
             Math.abs(capture.capturedAmount - expectedTotal) < 0.01 &&
             String(capture.capturedCurrency || "").toUpperCase() === expectedCurrency;
 
-          if (!capture.completed || !amountMatches) {
+          const isPendingValidCapture =
+            capture.status === "PENDING" &&
+            Boolean(capture.captureId) &&
+            amountMatches;
+
+          if ((!capture.completed && !isPendingValidCapture) || !amountMatches) {
             const failedOrder = {
               ...cached.order,
               paymentStatus: "payment_failed",
@@ -2619,12 +2624,12 @@ export default {
 
           const paidOrder = {
             ...cached.order,
-            paymentStatus: "payment_received",
+            paymentStatus: capture.completed ? "payment_received" : "payment_pending",
             paypal: {
               ...(cached.order.paypal || {}),
               orderId: paypalOrderId,
               captureId: capture.captureId,
-              status: "COMPLETED",
+              status: capture.completed ? "COMPLETED" : "PENDING",
               capturedAmount: capture.capturedAmount,
               capturedCurrency: capture.capturedCurrency,
               capturedAt: new Date().toISOString(),
