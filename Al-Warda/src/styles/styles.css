@@ -1407,10 +1407,10 @@ html, body {
     padding-bottom: calc(var(--mobile-tabbar-height) + 1.25rem + env(safe-area-inset-bottom));
   }
 
-  /* Assistant: smaller launcher, no greeting bubble covering content */
+  /* Assistant: keep full-size launcher, hide greeting bubble on small screens */
   .warda-trigger-btn {
-    width: 54px;
-    height: 54px;
+    width: 72px;
+    height: 72px;
   }
 
   .warda-trigger-bubble {
