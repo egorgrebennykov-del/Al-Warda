@@ -9,7 +9,8 @@
  */
 
 export const RESEND_API_URL = "https://api.resend.com/emails";
-export const DEFAULT_RESEND_FROM = "Al-Warda Parfumes <onboarding@resend.dev>";
+export const DEFAULT_RESEND_FROM = "Al-Warda Parfumes <alwardaperf@gmail.com>";
+export const TEST_RESEND_FROM = "Al-Warda Parfumes <onboarding@resend.dev>";
 export const DEFAULT_RESEND_REPLY_TO = "alwardaperf@gmail.com";
 export const TEST_RESEND_RECIPIENT = "delivered@resend.dev";
 
@@ -62,7 +63,7 @@ export function getResendApiKey(env) {
 }
 
 export function getResendFromAddress(env, { testMode = false } = {}) {
-  if (testMode) return DEFAULT_RESEND_FROM;
+  if (testMode) return TEST_RESEND_FROM;
   const configured = String(
     env?.RESEND_FROM || globalThis.process?.env?.RESEND_FROM || "",
   ).trim();
