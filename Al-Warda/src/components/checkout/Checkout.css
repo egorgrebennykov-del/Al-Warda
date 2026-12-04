@@ -762,7 +762,11 @@
 }
 
 .checkout__final-price {
-  font-size: var(--h2-font-size);
+  font-family: var(--body-font, "Montserrat", sans-serif);
+  font-size: 1.5rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  font-variant-numeric: lining-nums tabular-nums;
   color: var(--first-color);
 }
 
