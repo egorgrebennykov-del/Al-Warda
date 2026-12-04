@@ -6,40 +6,40 @@ import { useState, useEffect } from "react";
 export const CANONICAL_EMOTION_MAP = {
   // Greetings & Welcome (signature waving pose)
   greeting: "greeting",
-  welcoming: "welcoming",
+  welcoming: "greeting",
 
   // Warmth, Joy & Delight
   happy: "happy",
   smiling: "happy",
-  friendly: "friendly",
+  friendly: "happy",
   blushing: "blushing",
-  shy: "shy",
+  shy: "blushing",
   laughing: "laughing",
   laughting: "laughing",
-  success: "success",
+  success: "laughing",
 
   // Conversation, Explanation & Fragrance Notes
   speaking: "speaking",
-  confident: "confident",
-  curious: "curious",
+  confident: "speaking",
+  curious: "speaking",
 
   // Reflection & Searching
   thinking: "thinking",
-  loading: "loading",
+  loading: "concerned",
 
   // Wonder & Surprise
   surprised: "surprised",
-  confused: "confused",
+  confused: "surprised",
 
   // Calm & Attentive Listening
   neutral: "neutral",
-  messageRead: "messageRead",
+  messageRead: "neutral",
 
   // Empathy, Support & Alerts
   concerned: "concerned",
-  reassuring: "reassuring",
-  sad: "sad",
-  error: "error",
+  reassuring: "concerned",
+  sad: "blushing",
+  error: "surprised",
 };
 
 export function getCanonicalEmotion(emotion) {
@@ -64,8 +64,8 @@ export default function WardaCharacter({
   }, [cleanEmotion]);
 
   const imageSrc = imgError
-    ? "/assets/img/warda_assistant/greeting.png"
-    : `/assets/img/warda_assistant/${cleanEmotion}.png`;
+    ? "/assets/img/warda_assistant/greeting.webp"
+    : `/assets/img/warda_assistant/${cleanEmotion}.webp`;
 
   return (
     <div
@@ -80,27 +80,21 @@ export default function WardaCharacter({
       aria-label={alt}
     >
       <div className="warda-character__aura" aria-hidden="true" />
-      <picture>
-        <source
-          srcSet={`/assets/img/warda_assistant/${cleanEmotion}.webp`}
-          type="image/webp"
-        />
-        <img
-          src={imageSrc}
-          alt={alt}
-          className="warda-character__image"
-          loading="lazy"
-          decoding="async"
-          onError={(e) => {
-            if (!e.target.src.includes("greeting.png")) {
-              e.target.src = "/assets/img/warda_assistant/greeting.png";
-            } else {
-              setImgError(true);
-            }
-          }}
-          draggable={false}
-        />
-      </picture>
+      <img
+        src={imageSrc}
+        alt={alt}
+        className="warda-character__image"
+        loading="lazy"
+        decoding="async"
+        onError={(e) => {
+          if (!e.target.src.includes("greeting.webp")) {
+            e.target.src = "/assets/img/warda_assistant/greeting.webp";
+          } else {
+            setImgError(true);
+          }
+        }}
+        draggable={false}
+      />
     </div>
   );
 }
