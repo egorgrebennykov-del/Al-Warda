@@ -365,26 +365,6 @@ export default function Checkout() {
     };
   }, [loggedIn, user?.id]);
 
-  if (!loggedIn) {
-    return (
-      <section className="checkout section container">
-        <div className="checkout__guest">
-          <i className="ri-shopping-bag-3-line checkout__guest-icon" />
-          <h1 className="checkout__title">{t("checkout.title")}</h1>
-          <p>{t("cart.guestDesc")}</p>
-          <div className="checkout__actions">
-            <Link className="button" to="/login?redirect=%2Fcheckout">
-              {t("auth.loginBtn")}
-            </Link>
-            <Link className="checkout__signup" to="/sign-up?redirect=%2Fcheckout">
-              {t("auth.signUpBtn")}
-            </Link>
-          </div>
-        </div>
-      </section>
-    );
-  }
-
   // Calculate items subtotal
   const itemsSubtotal = items.reduce((acc, book) => {
     const qty = Math.max(1, Number(book.quantity) || 1);
@@ -425,6 +405,7 @@ export default function Checkout() {
   );
 
   useEffect(() => {
+    if (!loggedIn) return;
     let cancelled = false;
     const payload = {
       country: currentAddress?.country || "",
@@ -450,6 +431,7 @@ export default function Checkout() {
       cancelled = true;
     };
   }, [
+    loggedIn,
     currentAddress?.country,
     currentAddress?.city,
     currentAddress?.street,
@@ -478,6 +460,26 @@ export default function Checkout() {
       language,
     });
   }, [appliedCoupon, itemsSubtotal, baseShippingCost, user, language]);
+
+  if (!loggedIn) {
+    return (
+      <section className="checkout section container">
+        <div className="checkout__guest">
+          <i className="ri-shopping-bag-3-line checkout__guest-icon" />
+          <h1 className="checkout__title">{t("checkout.title")}</h1>
+          <p>{t("cart.guestDesc")}</p>
+          <div className="checkout__actions">
+            <Link className="button" to="/login?redirect=%2Fcheckout">
+              {t("auth.loginBtn")}
+            </Link>
+            <Link className="checkout__signup" to="/sign-up?redirect=%2Fcheckout">
+              {t("auth.signUpBtn")}
+            </Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
 
   const isFreeShipping = Boolean(
     couponValidation?.valid && couponValidation?.isFreeShipping,
