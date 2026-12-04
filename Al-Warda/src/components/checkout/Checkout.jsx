@@ -232,22 +232,28 @@ export default function Checkout() {
   const [paypalConfig, setPaypalConfig] = useState({
     enabled: false,
     clientId: "",
-    environment: "sandbox",
+    environment: "live",
     currency: "EUR",
+    sandbox: { enabled: false, clientId: "" },
   });
 
   useEffect(() => {
     let active = true;
-    fetch("/api/payments/paypal/config")
+    fetch("/api/payments/paypal/config", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : null))
       .then((cfg) => {
         if (active && cfg && typeof cfg === "object") {
           const isEnabled = Boolean(cfg.enabled && cfg.clientId);
+          const sandboxEnabled = Boolean(cfg.sandbox?.enabled && cfg.sandbox?.clientId);
           setPaypalConfig({
             enabled: isEnabled,
             clientId: String(cfg.clientId || ""),
-            environment: cfg.environment || "sandbox",
+            environment: cfg.environment || "live",
             currency: cfg.currency || "EUR",
+            sandbox: {
+              enabled: sandboxEnabled,
+              clientId: String(cfg.sandbox?.clientId || ""),
+            },
           });
           if (isEnabled) {
             setPaymentMethod("paypal");
@@ -258,7 +264,7 @@ export default function Checkout() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [user?.id]);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [marketingConsent, setMarketingConsent] = useState(false);
   const [consentError, setConsentError] = useState("");
@@ -1361,33 +1367,47 @@ export default function Checkout() {
                 </div>
 
                 {/* Payment method selection */}
-                <div className="checkout__payment-methods">
-                  <span className="checkout__payment-heading">Payment method</span>
-                  <label className="checkout__payment-option">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="cash_on_delivery"
-                      checked={paymentMethod === "cash_on_delivery"}
-                      onChange={() => setPaymentMethod("cash_on_delivery")}
-                    />
-                    <span>Cash on delivery</span>
-                  </label>
-                  <label className="checkout__payment-option">
-                    <input
-                      type="radio"
-                      name="paymentMethod"
-                      value="paypal"
-                      disabled={!paypalConfig.enabled}
-                      checked={paymentMethod === "paypal"}
-                      onChange={() => setPaymentMethod("paypal")}
-                    />
-                    <span>
-                      PayPal (EUR){" "}
-                      {!paypalConfig.enabled ? "(Unavailable — Sandbox/Live not configured)" : ""}
-                    </span>
-                  </label>
-                </div>
+                {(() => {
+                  const isAdminTestMode = isPrivileged(user) && isTestOrder;
+                  const activePayPalEnabled = isAdminTestMode
+                    ? Boolean(paypalConfig.sandbox?.enabled)
+                    : Boolean(paypalConfig.enabled);
+                  return (
+                    <div className="checkout__payment-methods">
+                      <span className="checkout__payment-heading">Payment method</span>
+                      <label className="checkout__payment-option">
+                        <input
+                          type="radio"
+                          name="paymentMethod"
+                          value="cash_on_delivery"
+                          checked={paymentMethod === "cash_on_delivery"}
+                          onChange={() => setPaymentMethod("cash_on_delivery")}
+                        />
+                        <span>Cash on delivery</span>
+                      </label>
+                      <label className="checkout__payment-option">
+                        <input
+                          type="radio"
+                          name="paymentMethod"
+                          value="paypal"
+                          disabled={!activePayPalEnabled}
+                          checked={paymentMethod === "paypal"}
+                          onChange={() => setPaymentMethod("paypal")}
+                        />
+                        <span>
+                          PayPal (EUR){" "}
+                          {isAdminTestMode && activePayPalEnabled
+                            ? "(Sandbox Test)"
+                            : !activePayPalEnabled
+                              ? isPrivileged(user) && paypalConfig.sandbox?.enabled
+                                ? "(Live not configured — check Test for Sandbox)"
+                                : "(Unavailable — Live not configured)"
+                              : ""}
+                        </span>
+                      </label>
+                    </div>
+                  );
+                })()}
 
                 {/* Separate legal consent controls (Section 4.10) */}
                 <div className="checkout__consents">
@@ -1443,85 +1463,108 @@ export default function Checkout() {
                     <input
                       type="checkbox"
                       checked={isTestOrder}
-                      onChange={(e) => setIsTestOrder(e.target.checked)}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setIsTestOrder(checked);
+                        if (checked && paypalConfig.sandbox?.enabled) {
+                          setPaymentMethod("paypal");
+                        } else if (!checked && !paypalConfig.enabled && paymentMethod === "paypal") {
+                          setPaymentMethod("cash_on_delivery");
+                        }
+                      }}
                     />
                     <span>
                       {language === "ru"
-                        ? "Тест (не отправлять заказ, имитировать оформление)"
-                        : "Test (do not submit order, simulate checkout)"}
+                        ? paypalConfig.sandbox?.enabled
+                          ? "Тест (PayPal Sandbox — ненастоящая оплата)"
+                          : "Тест (не отправлять заказ, имитировать оформление)"
+                        : paypalConfig.sandbox?.enabled
+                          ? "Test (PayPal Sandbox — test payment, no real charge)"
+                          : "Test (do not submit order, simulate checkout)"}
                     </span>
                   </label>
                 )}
 
                 {/* Final order button or PayPal Checkout Buttons */}
-                {paymentMethod === "paypal" && paypalConfig.enabled && !(isPrivileged(user) && isTestOrder) ? (
-                  <PayPalCheckoutButtons
-                    clientId={paypalConfig.clientId}
-                    currency={paypalConfig.currency || "EUR"}
-                    disabled={!hasValidAddress || !termsAccepted || isSubmitting}
-                    buildOrderPayload={() => {
-                      const attemptKey =
-                        submittedKeyRef.current ||
-                        (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-                          ? crypto.randomUUID()
-                          : `pp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
-                      submittedKeyRef.current = attemptKey;
-                      const chosenAddr =
-                        selectedAddressId === "new"
-                          ? addressForm
-                          : savedAddresses.find((a) => String(a.id) === String(selectedAddressId)) || addressForm;
-                      return {
-                        items: items.map((i) => ({ id: i.id, quantity: Number(i.quantity) || 1 })),
-                        address: {
-                          ...chosenAddr,
-                          countryIso: selectedCountryIso,
-                          phone: phoneNumber,
-                        },
-                        deliveryMethodId: activeQuote?.methodId || deliveryMethodId || "",
-                        couponCode: appliedCoupon?.code || null,
-                        idempotencyKey: attemptKey,
-                        consents: {
-                          terms: { accepted: true, version: "1.0", acceptedAt: new Date().toISOString() },
-                          marketing: { accepted: Boolean(marketingConsent), updatedAt: new Date().toISOString() },
-                        },
-                      };
-                    }}
-                    onPaymentCaptured={async (capturedOrder) => {
-                      await clearCart(user?.id);
-                      submittedKeyRef.current = null;
-                      const serverSnapshot = capturedOrder?.priceSnapshot || {};
-                      setOrderComplete({
-                        orderNumber: capturedOrder.orderNumber,
-                        isTest: false,
-                        paymentMethod: "paypal",
-                        paymentStatus: capturedOrder.paymentStatus || "payment_received",
-                        paypal: capturedOrder.paypal || null,
-                        consents: capturedOrder.consents || null,
-                        items: [...items],
-                        address: capturedOrder.address || addressForm,
-                        itemsSubtotal: Number(serverSnapshot.itemsSubtotal ?? itemsSubtotal),
-                        shippingCost: Number(serverSnapshot.shippingCost ?? effectiveShipping),
-                        finalTotal: Number(serverSnapshot.finalTotal ?? finalTotal),
-                        coupon: capturedOrder.coupon
-                          ? {
-                              code: capturedOrder.coupon.code,
-                              deduction: capturedOrder.coupon.deductionEur ?? 0,
-                              isFreeShipping: Boolean(capturedOrder.coupon.isFreeShipping),
-                            }
-                          : null,
-                        date: new Date(),
-                      });
-                      setItems([]);
-                    }}
-                    onPaymentCancelled={() => {
-                      submittedKeyRef.current = null;
-                    }}
-                    onPaymentError={(msg) => {
-                      submittedKeyRef.current = null;
-                      setError(msg || "PayPal payment failed. Please try again.");
-                    }}
-                  />
-                ) : (
+                {(() => {
+                  const isAdminTestMode = isPrivileged(user) && isTestOrder;
+                  const activePayPalEnabled = isAdminTestMode
+                    ? Boolean(paypalConfig.sandbox?.enabled)
+                    : Boolean(paypalConfig.enabled);
+                  const activePayPalClientId = isAdminTestMode
+                    ? String(paypalConfig.sandbox?.clientId || "")
+                    : String(paypalConfig.clientId || "");
+                  return paymentMethod === "paypal" && activePayPalEnabled ? (
+                    <PayPalCheckoutButtons
+                      clientId={activePayPalClientId}
+                      currency={paypalConfig.currency || "EUR"}
+                      disabled={!hasValidAddress || !termsAccepted || isSubmitting}
+                      buildOrderPayload={() => {
+                        const attemptKey =
+                          submittedKeyRef.current ||
+                          (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+                            ? crypto.randomUUID()
+                            : `pp-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`);
+                        submittedKeyRef.current = attemptKey;
+                        const chosenAddr =
+                          selectedAddressId === "new"
+                            ? addressForm
+                            : savedAddresses.find((a) => String(a.id) === String(selectedAddressId)) || addressForm;
+                        return {
+                          items: items.map((i) => ({ id: i.id, quantity: Number(i.quantity) || 1 })),
+                          address: {
+                            ...chosenAddr,
+                            countryIso: selectedCountryIso,
+                            phone: phoneNumber,
+                          },
+                          deliveryMethodId: activeQuote?.methodId || deliveryMethodId || "",
+                          couponCode: appliedCoupon?.code || null,
+                          idempotencyKey: attemptKey,
+                          testMode: isAdminTestMode,
+                          consents: {
+                            terms: { accepted: true, version: "1.0", acceptedAt: new Date().toISOString() },
+                            marketing: { accepted: Boolean(marketingConsent), updatedAt: new Date().toISOString() },
+                          },
+                        };
+                      }}
+                      onPaymentCaptured={async (capturedOrder) => {
+                        await clearCart(user?.id);
+                        submittedKeyRef.current = null;
+                        const serverSnapshot = capturedOrder?.priceSnapshot || {};
+                        setOrderComplete({
+                          orderNumber: capturedOrder.orderNumber,
+                          isTest: Boolean(capturedOrder.isTest || isAdminTestMode),
+                          paymentMethod: "paypal",
+                          paymentStatus: capturedOrder.paymentStatus || "payment_received",
+                          paypal: capturedOrder.paypal || null,
+                          consents: capturedOrder.consents || null,
+                          items: [...items],
+                          address: capturedOrder.address || addressForm,
+                          itemsSubtotal: Number(serverSnapshot.itemsSubtotal ?? itemsSubtotal),
+                          shippingCost: Number(serverSnapshot.shippingCost ?? effectiveShipping),
+                          finalTotal: Number(serverSnapshot.finalTotal ?? finalTotal),
+                          coupon: capturedOrder.coupon
+                            ? {
+                                code: capturedOrder.coupon.code,
+                                deduction: capturedOrder.coupon.deductionEur ?? 0,
+                                isFreeShipping: Boolean(capturedOrder.coupon.isFreeShipping),
+                              }
+                            : null,
+                          date: new Date(),
+                        });
+                        setItems([]);
+                      }}
+                      onPaymentCancelled={() => {
+                        submittedKeyRef.current = null;
+                      }}
+                      onPaymentError={(msg) => {
+                        submittedKeyRef.current = null;
+                        setError(msg || "PayPal payment failed. Please try again.");
+                      }}
+                    />
+                  ) : null;
+                })()}
+                {!(paymentMethod === "paypal" && ((isPrivileged(user) && isTestOrder) ? Boolean(paypalConfig.sandbox?.enabled) : Boolean(paypalConfig.enabled))) && (
                   <button
                     type="button"
                     className="button checkout__pay-btn"

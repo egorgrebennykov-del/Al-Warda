@@ -17,49 +17,50 @@ const tokenCache = {
   expiresAtMs: 0,
 };
 
-function resolvePayPalCredentials(env = {}, environment = "sandbox") {
+function resolvePayPalCredentials(env = {}, environment = "sandbox", configuredEnv = "sandbox") {
   if (environment === "sandbox") {
+    const allowGeneric = configuredEnv === "sandbox";
     const clientId = String(
       env?.PAYPAL_SANDBOX_CLIENT_ID ||
         env?.SANDBOX_PAYPAL_CLIENT_ID ||
         env?.PAYPAL_TEST_CLIENT_ID ||
-        env?.PAYPAL_CLIENT_ID ||
-        env?.VITE_PAYPAL_CLIENT_ID ||
+        (allowGeneric ? env?.PAYPAL_CLIENT_ID || env?.VITE_PAYPAL_CLIENT_ID : "") ||
         "",
     ).trim();
     const clientSecret = String(
       env?.PAYPAL_SANDBOX_CLIENT_SECRET ||
         env?.SANDBOX_PAYPAL_CLIENT_SECRET ||
         env?.PAYPAL_TEST_CLIENT_SECRET ||
-        env?.PAYPAL_CLIENT_SECRET ||
-        env?.PAYPAL_SECRET ||
+        (allowGeneric ? env?.PAYPAL_CLIENT_SECRET || env?.PAYPAL_SECRET : "") ||
         "",
     ).trim();
     return { clientId, clientSecret };
   }
+  const allowGeneric = configuredEnv === "live";
   const clientId = String(
     env?.PAYPAL_LIVE_CLIENT_ID ||
-      env?.PAYPAL_CLIENT_ID ||
-      env?.VITE_PAYPAL_CLIENT_ID ||
+      (allowGeneric ? env?.PAYPAL_CLIENT_ID || env?.VITE_PAYPAL_CLIENT_ID : "") ||
       "",
   ).trim();
   const clientSecret = String(
     env?.PAYPAL_LIVE_CLIENT_SECRET ||
-      env?.PAYPAL_CLIENT_SECRET ||
-      env?.PAYPAL_SECRET ||
+      (allowGeneric ? env?.PAYPAL_CLIENT_SECRET || env?.PAYPAL_SECRET : "") ||
       "",
   ).trim();
   return { clientId, clientSecret };
 }
 
-export function getPayPalConfig(env = {}) {
+export function getPayPalConfig(env = {}, { modeOverride = "" } = {}) {
   const rawEnv = String(
     env?.PAYPAL_ENVIRONMENT || env?.PAYPAL_MODE || env?.PAYPAL_ENV || "sandbox",
   )
     .trim()
     .toLowerCase();
-  const environment = rawEnv === "live" || rawEnv === "production" ? "live" : "sandbox";
-  const { clientId, clientSecret } = resolvePayPalCredentials(env, environment);
+  const configuredEnv = rawEnv === "live" || rawEnv === "production" ? "live" : "sandbox";
+  const override = String(modeOverride || "").trim().toLowerCase();
+  const environment =
+    override === "live" || override === "sandbox" ? override : configuredEnv;
+  const { clientId, clientSecret } = resolvePayPalCredentials(env, environment, configuredEnv);
   const webhookId = String(env?.PAYPAL_WEBHOOK_ID || "").trim();
   const baseUrl = environment === "live" ? LIVE_API_BASE : SANDBOX_API_BASE;
 
@@ -72,9 +73,15 @@ export function getPayPalConfig(env = {}) {
   };
 }
 
-export async function getPayPalAccessToken(env = {}) {
-  const cfg = getPayPalConfig(env);
-  const { clientSecret } = resolvePayPalCredentials(env, cfg.environment);
+export async function getPayPalAccessToken(env = {}, { modeOverride = "" } = {}) {
+  const cfg = getPayPalConfig(env, { modeOverride });
+  const rawEnv = String(
+    env?.PAYPAL_ENVIRONMENT || env?.PAYPAL_MODE || env?.PAYPAL_ENV || "sandbox",
+  )
+    .trim()
+    .toLowerCase();
+  const configuredEnv = rawEnv === "live" || rawEnv === "production" ? "live" : "sandbox";
+  const { clientSecret } = resolvePayPalCredentials(env, cfg.environment, configuredEnv);
   if (!cfg.configured || !clientSecret) {
     throw new Error("PayPal credentials are not configured");
   }
@@ -121,10 +128,11 @@ export async function createPayPalOrder(
     finalTotalEur,
     items = [],
     requestId = "",
+    modeOverride = "",
   },
 ) {
-  const cfg = getPayPalConfig(env);
-  const accessToken = await getPayPalAccessToken(env);
+  const cfg = getPayPalConfig(env, { modeOverride });
+  const accessToken = await getPayPalAccessToken(env, { modeOverride });
 
   const safeCurrency = String(currency || "EUR").toUpperCase();
   const itemTotalStr = Number(itemsSubtotalEur || 0).toFixed(2);
@@ -200,14 +208,14 @@ export async function createPayPalOrder(
   };
 }
 
-export async function capturePayPalOrder(env, { paypalOrderId, requestId = "" }) {
+export async function capturePayPalOrder(env, { paypalOrderId, requestId = "", modeOverride = "" }) {
   const cleanId = String(paypalOrderId || "").trim();
   if (!cleanId || !/^[A-Z0-9-]{8,64}$/i.test(cleanId)) {
     throw new Error("Invalid PayPal Order ID");
   }
 
-  const cfg = getPayPalConfig(env);
-  const accessToken = await getPayPalAccessToken(env);
+  const cfg = getPayPalConfig(env, { modeOverride });
+  const accessToken = await getPayPalAccessToken(env, { modeOverride });
   const headers = {
     Authorization: `Bearer ${accessToken}`,
     "Content-Type": "application/json",

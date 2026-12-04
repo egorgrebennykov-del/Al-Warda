@@ -6,18 +6,38 @@ function loadPayPalSdk(clientId, currency = "EUR") {
   if (typeof window === "undefined" || !clientId) {
     return Promise.reject(new Error("PayPal Client ID is missing"));
   }
-  if (window.paypal && typeof window.paypal.Buttons === "function") {
+  const existing = document.getElementById(PAYPAL_SDK_SCRIPT_ID);
+  if (
+    existing &&
+    existing.dataset.clientId === clientId &&
+    existing.dataset.currency === currency &&
+    window.paypal &&
+    typeof window.paypal.Buttons === "function"
+  ) {
     return Promise.resolve(window.paypal);
   }
   return new Promise((resolve, reject) => {
-    const existing = document.getElementById(PAYPAL_SDK_SCRIPT_ID);
     if (existing) {
-      existing.addEventListener("load", () => resolve(window.paypal), { once: true });
-      existing.addEventListener("error", () => reject(new Error("Failed to load PayPal SDK")), { once: true });
-      return;
+      if (
+        existing.dataset.clientId === clientId &&
+        existing.dataset.currency === currency
+      ) {
+        existing.addEventListener("load", () => resolve(window.paypal), { once: true });
+        existing.addEventListener("error", () => reject(new Error("Failed to load PayPal SDK")), { once: true });
+        return;
+      }
+      // Client ID switched (e.g., Live <-> Sandbox Test toggle): reload SDK cleanly
+      existing.remove();
+      try {
+        delete window.paypal;
+      } catch {
+        window.paypal = undefined;
+      }
     }
     const script = document.createElement("script");
     script.id = PAYPAL_SDK_SCRIPT_ID;
+    script.dataset.clientId = clientId;
+    script.dataset.currency = currency;
     script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=${encodeURIComponent(currency)}&intent=capture`;
     script.async = true;
     script.onload = () => {

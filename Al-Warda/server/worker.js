@@ -2013,18 +2013,36 @@ export default {
       }
 
       // PayPal Checkout: public non-secret configuration for frontend SDK
+      // In production, regular checkout uses LIVE only; SANDBOX is exposed ONLY to privileged admins when Test is checked.
       if (method === "GET" && pathname === "/api/payments/paypal/config") {
         const paypalEnv = { ...(workerEnv || {}), ...(env || {}) };
-        const cfg = getPayPalConfig(paypalEnv);
+        const isProdRuntime = String(paypalEnv?.ENVIRONMENT || "").toLowerCase() === "production";
         const preLaunchBlocked =
           String(paypalEnv?.PRE_LAUNCH_MODE || "").toLowerCase() === "true";
+        const publicCfg = isProdRuntime
+          ? getPayPalConfig(paypalEnv, { modeOverride: "live" })
+          : getPayPalConfig(paypalEnv);
+        const session = await getVerifiedSession(request, env);
+        const admin = isPrivilegedSession(session);
+        const sandboxCfg = admin
+          ? getPayPalConfig(paypalEnv, { modeOverride: "sandbox" })
+          : null;
         return jsonResponse(
           {
-            enabled: cfg.configured && !preLaunchBlocked,
-            configured: cfg.configured,
-            clientId: cfg.configured ? cfg.clientId : "",
-            environment: cfg.environment,
+            enabled: publicCfg.configured && !preLaunchBlocked,
+            configured: publicCfg.configured,
+            clientId: publicCfg.configured ? publicCfg.clientId : "",
+            environment: publicCfg.environment,
             currency: "EUR",
+            ...(admin && sandboxCfg
+              ? {
+                  sandbox: {
+                    enabled: sandboxCfg.configured && !preLaunchBlocked,
+                    configured: sandboxCfg.configured,
+                    clientId: sandboxCfg.configured ? sandboxCfg.clientId : "",
+                  },
+                }
+              : {}),
           },
           200,
         );
@@ -2044,18 +2062,26 @@ export default {
           );
         }
         try {
-          const ppCfg = getPayPalConfig(paypalEnv);
+          const session = await getVerifiedSession(request, env);
+          const body = await request.json().catch(() => null);
+          if (!body || typeof body !== "object" || Array.isArray(body)) {
+            return jsonResponse({ error: "Invalid PayPal order request body" }, 400);
+          }
+          const requestedTestMode = Boolean(body.testMode);
+          if (requestedTestMode && !isPrivilegedSession(session)) {
+            return jsonResponse(
+              { error: "Sandbox test mode requires admin privileges", code: "FORBIDDEN_TEST_MODE" },
+              403,
+            );
+          }
+          const isProdRuntime = String(paypalEnv?.ENVIRONMENT || "").toLowerCase() === "production";
+          const modeOverride = requestedTestMode ? "sandbox" : isProdRuntime ? "live" : "";
+          const ppCfg = getPayPalConfig(paypalEnv, { modeOverride });
           if (!ppCfg.configured) {
             return jsonResponse(
               { error: "PayPal Checkout is not configured", code: "PAYPAL_NOT_CONFIGURED" },
               503,
             );
-          }
-
-          const session = await getVerifiedSession(request, env);
-          const body = await request.json().catch(() => null);
-          if (!body || typeof body !== "object" || Array.isArray(body)) {
-            return jsonResponse({ error: "Invalid PayPal order request body" }, 400);
           }
           if (body.consents?.terms?.accepted !== true) {
             return jsonResponse({ error: "Terms and Conditions acceptance is required" }, 400);
@@ -2244,6 +2270,7 @@ export default {
             finalTotalEur: finalTotal,
             items: verifiedItems,
             requestId: scopedIdemKey || orderNumber,
+            modeOverride,
           });
 
           const priceSnapshot = {
@@ -2258,6 +2285,7 @@ export default {
 
           const orderRecord = {
             orderNumber,
+            isTest: requestedTestMode,
             user_id: session ? session.uid : null,
             status: "in_progress",
             paymentMethod: "paypal",
@@ -2351,13 +2379,6 @@ export default {
           );
         }
         try {
-          const ppCfg = getPayPalConfig(paypalEnv);
-          if (!ppCfg.configured) {
-            return jsonResponse(
-              { error: "PayPal Checkout is not configured", code: "PAYPAL_NOT_CONFIGURED" },
-              503,
-            );
-          }
           const session = await getVerifiedSession(request, env);
           const body = await request.json().catch(() => null);
           const paypalOrderId = String(body?.paypalOrderId || "").trim();
@@ -2412,9 +2433,23 @@ export default {
             return jsonResponse({ ok: true, duplicate: true, order: cached.order }, 200);
           }
 
+          const isProdRuntime = String(paypalEnv?.ENVIRONMENT || "").toLowerCase() === "production";
+          const useSandbox = Boolean(
+            cached.order.isTest || cached.order.paypal?.environment === "sandbox",
+          );
+          const modeOverride = useSandbox ? "sandbox" : isProdRuntime ? "live" : "";
+          const ppCfg = getPayPalConfig(paypalEnv, { modeOverride });
+          if (!ppCfg.configured) {
+            return jsonResponse(
+              { error: "PayPal Checkout is not configured", code: "PAYPAL_NOT_CONFIGURED" },
+              503,
+            );
+          }
+
           const capture = await capturePayPalOrder(paypalEnv, {
             paypalOrderId,
             requestId: `capture:${paypalOrderId}`,
+            modeOverride,
           });
 
           const expectedTotal = Number(cached.order.priceSnapshot?.finalTotal || 0);
