@@ -870,7 +870,7 @@ export default {
     "delivery.ctaTitle": "Готови ли сте да изберете своя аромат?",
     "delivery.ctaDesc": "Разгледайте колекцията от оригинални арабски парфюми или попитайте нашия AI сомелиер Ясмин.",
     "delivery.ctaCatalog": "Към каталога",
-    "delivery.ctaYasmin": "Попитай Ясмин"
+    "delivery.ctaYasmin": "Попитай Ясмин",
   "footer.terms": "Общи условия",
   "footer.privacyPolicy": "Политика за поверителност",
   "footer.cookiePolicy": "Политика за бисквитки",

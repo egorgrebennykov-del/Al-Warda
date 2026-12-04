@@ -870,7 +870,7 @@ export default {
     "delivery.ctaTitle": "Készen áll megtalálni az illatát?",
     "delivery.ctaDesc": "Fedezze fel eredeti arab parfümkollekciónkat, vagy kérjen tanácsot Yasmin AI-sommelierünktől.",
     "delivery.ctaCatalog": "Katalógus megnyitása",
-    "delivery.ctaYasmin": "Kérdezd Yasmint"
+    "delivery.ctaYasmin": "Kérdezd Yasmint",
   "footer.terms": "Általános Szerződési Feltételek",
   "footer.privacyPolicy": "Adatvédelmi irányelvek",
   "footer.cookiePolicy": "Cookie szabályzat",

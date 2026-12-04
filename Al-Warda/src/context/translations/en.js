@@ -870,7 +870,7 @@ export default {
     "delivery.ctaTitle": "Ready to find your signature scent?",
     "delivery.ctaDesc": "Explore our authentic Arabian perfume collection or ask our AI sommelier Yasmin for personalized guidance.",
     "delivery.ctaCatalog": "Browse Catalog",
-    "delivery.ctaYasmin": "Ask Yasmin"
+    "delivery.ctaYasmin": "Ask Yasmin",
   "footer.terms": "Terms and Conditions",
   "footer.privacyPolicy": "Privacy Policy",
   "footer.cookiePolicy": "Cookie Policy",

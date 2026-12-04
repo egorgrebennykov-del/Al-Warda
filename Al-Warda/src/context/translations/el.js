@@ -870,7 +870,7 @@ export default {
     "delivery.ctaTitle": "Έτοιμοι να ανακαλύψετε το άρωμά σας;",
     "delivery.ctaDesc": "Εξερευνήστε τη συλλογή αυθεντικών αραβικών αρωμάτων ή ρωτήστε την AI σομελιέ μας Yasmin.",
     "delivery.ctaCatalog": "Περιήγηση στον κατάλογο",
-    "delivery.ctaYasmin": "Ρωτήστε τη Yasmin"
+    "delivery.ctaYasmin": "Ρωτήστε τη Yasmin",
   "footer.terms": "Όροι και Προϋποθέσεις",
   "footer.privacyPolicy": "Πολιτική Απορρήτου",
   "footer.cookiePolicy": "Πολιτική Cookies",

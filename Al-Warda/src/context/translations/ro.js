@@ -870,7 +870,7 @@ export default {
     "delivery.ctaTitle": "Gata să vă alegeți parfumul?",
     "delivery.ctaDesc": "Explorați colecția de parfumuri arabești autentice sau întrebați-o pe Yasmin, somelierul nostru AI.",
     "delivery.ctaCatalog": "Vezi catalogul",
-    "delivery.ctaYasmin": "Întreabă pe Yasmin"
+    "delivery.ctaYasmin": "Întreabă pe Yasmin",
   "footer.terms": "Termeni și condiții",
   "footer.privacyPolicy": "Politica de confidențialitate",
   "footer.cookiePolicy": "Politica de cookie-uri",
