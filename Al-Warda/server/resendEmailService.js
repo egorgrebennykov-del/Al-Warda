@@ -10,6 +10,7 @@
 
 export const RESEND_API_URL = "https://api.resend.com/emails";
 export const DEFAULT_RESEND_FROM = "Al-Warda Parfumes <onboarding@resend.dev>";
+export const DEFAULT_RESEND_REPLY_TO = "alwardaperf@gmail.com";
 export const TEST_RESEND_RECIPIENT = "delivered@resend.dev";
 
 export const ALLOWED_TEMPLATES = Object.freeze([
@@ -485,7 +486,10 @@ export async function sendResendEmail({
     text: rendered.text,
   };
   const cleanReplyTo = validateEmailAddress(
-    replyTo || env?.RESEND_REPLY_TO || globalThis.process?.env?.RESEND_REPLY_TO,
+    replyTo ||
+      env?.RESEND_REPLY_TO ||
+      globalThis.process?.env?.RESEND_REPLY_TO ||
+      DEFAULT_RESEND_REPLY_TO,
   );
   if (cleanReplyTo) {
     payload.reply_to = cleanReplyTo;
