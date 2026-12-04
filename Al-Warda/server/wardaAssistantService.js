@@ -326,9 +326,88 @@ function indexCatalogItems(rawItems) {
   }
 }
 
+async function fetchLiveCatalogFromNhost() {
+  const graphqlUrl =
+    globalThis.process?.env?.NHOST_GRAPHQL_URL ||
+    "https://jopiirogydgupiwqiwac.graphql.eu-central-1.nhost.run/v1";
+  const adminSecret = globalThis.process?.env?.NHOST_ADMIN_SECRET || "";
+  if (!graphqlUrl || !adminSecret) return [];
+  try {
+    const res = await fetch(graphqlUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-hasura-admin-secret": adminSecret,
+      },
+      body: JSON.stringify({
+        query: `query YasminLiveCatalog {
+          stocks(
+            where: { in_stock: { _eq: true } }
+            order_by: { id: asc }
+            limit: 1000
+          ) {
+            id slug name title brand category price currency image description info
+          }
+        }`,
+      }),
+    });
+    if (!res.ok) return [];
+    const json = await res.json().catch(() => null);
+    const rows = Array.isArray(json?.data?.stocks) ? json.data.stocks : [];
+    return rows
+      .filter((r) => {
+        const info = r?.info || {};
+        if (info?.googleTrends?.hiddenFromSite) return false;
+        if (info?.imageGeneration?.status !== "completed") return false;
+        return Boolean(r?.name || r?.title);
+      })
+      .map((r) => {
+        const info = r.info || {};
+        const enNotes = info.notes?.en || {};
+        const ruNotes = info.notes?.ru || {};
+        const topNotes = Array.isArray(enNotes.top) && enNotes.top.length > 0 ? enNotes.top : (Array.isArray(ruNotes.top) ? ruNotes.top : []);
+        const heartNotes = Array.isArray(enNotes.heart) && enNotes.heart.length > 0 ? enNotes.heart : (Array.isArray(ruNotes.heart) ? ruNotes.heart : []);
+        const baseNotes = Array.isArray(enNotes.base) && enNotes.base.length > 0 ? enNotes.base : (Array.isArray(ruNotes.base) ? ruNotes.base : []);
+        const rawPrice = Number(r.price) || 0;
+        const retailPrice = calculateDefaultRetailPriceEur(rawPrice) || rawPrice;
+        return {
+          id: String(r.id),
+          slug: r.slug || "",
+          name: r.name || r.title || "",
+          title: r.title || r.name || "",
+          brand: r.brand || "",
+          category: info.category || r.category || "",
+          price: retailPrice,
+          currency: r.currency || "EUR",
+          image: r.image || "",
+          url: r.slug ? `/perfume/${r.slug}` : `/book/${r.id}`,
+          gender: info.genderEn || info.gender || "Unisex",
+          notesSummary: info.notesSummary || info.notesSummaryEn || "",
+          topNotes,
+          heartNotes,
+          baseNotes,
+          longevity: info.longevity || info.longevityEn || "",
+          sillage: info.sillage || info.sillageEn || "",
+          description: info.descriptionRu || info.descriptionEn || r.description || "",
+        };
+      });
+  } catch {
+    return [];
+  }
+}
+
 async function refreshCatalogInBackground() {
   if (catalogRefreshPromise) return catalogRefreshPromise;
   catalogRefreshPromise = (async () => {
+    try {
+      const nhostItems = await fetchLiveCatalogFromNhost();
+      if (Array.isArray(nhostItems) && nhostItems.length > 0) {
+        indexCatalogItems(nhostItems);
+        return ALL_PERFUMES;
+      }
+    } catch {
+      // fall through
+    }
     try {
       const cached = getCachedPerfumes();
       if (Array.isArray(cached) && cached.length > 0) {
@@ -359,7 +438,9 @@ async function refreshCatalogInBackground() {
 }
 
 export async function ensureCatalogLoaded(contextCatalog = null) {
-  if (Array.isArray(contextCatalog) && contextCatalog.length > 0) {
+  // On server (Nhost credentials available), prefer full Nhost catalog with verified notes
+  const hasServerNhost = Boolean(globalThis.process?.env?.NHOST_ADMIN_SECRET);
+  if (!hasServerNhost && Array.isArray(contextCatalog) && contextCatalog.length > 0) {
     indexCatalogItems(contextCatalog);
     return ALL_PERFUMES;
   }
@@ -1344,6 +1425,8 @@ export async function callGeminiJson({
       });
 
       if (!res.ok) {
+        const errBody = await res.text().catch(() => "");
+        console.warn(`[warda-ai] ${model} HTTP ${res.status}: ${errBody.slice(0, 200)}`);
         continue;
       }
       const data = await res.json();
@@ -1439,7 +1522,189 @@ export function stripUnsolicitedSampleMentions(message = "", sampleRequested = f
   return result.length > 15 ? result : message;
 }
 
+function buildCompactCatalogForAI(perfumes = []) {
+  const lines = [];
+  for (const p of perfumes) {
+    if (!p || isSamplePerfume(p)) continue;
+    const id = String(p.id || "").trim();
+    if (!id) continue;
+    const name = String(p.name || p.title || "").replace(/\|/g, " ").trim();
+    const brand = String(p.brand || "").replace(/\|/g, " ").trim();
+    const price = Number(p.price);
+    const priceStr = Number.isFinite(price) && price > 0 ? `${price.toFixed(2)}€` : "";
+    const gRaw = String(p.gender || "").toLowerCase();
+    const g =
+      gRaw.includes("муж") || gRaw === "men" || gRaw === "male"
+        ? "M"
+        : gRaw.includes("жен") || gRaw === "women" || gRaw === "female"
+          ? "F"
+          : "U";
+    const notesParts = [
+      ...(Array.isArray(p.topNotes) ? p.topNotes : []),
+      ...(Array.isArray(p.heartNotes) ? p.heartNotes : []),
+      ...(Array.isArray(p.baseNotes) ? p.baseNotes : []),
+    ]
+      .map((n) => String(n || "").replace(/\|/g, " ").trim())
+      .filter(Boolean);
+    const notesStr =
+      notesParts.length > 0
+        ? notesParts.join(", ")
+        : String(p.notesSummary || p.category || "").replace(/\|/g, " ").trim();
+    lines.push(`${id}|${name}|${brand}|${priceStr}|${g}|${notesStr}`);
+  }
+  return lines.join("\n");
+}
+
+const AUTONOMOUS_YASMIN_SYSTEM_PROMPT = `You are Yasmin, the personal luxury fragrance sommelier of Al-Warda Parfumes (Middle Eastern & niche fragrances).
+
+CORE RULES:
+1. You receive the FULL live in-stock catalog of Al-Warda below (format: ID|Name|Brand|Price|Gender(M/F/U)|Verified Notes).
+2. Make ALL decisions yourself with real intelligence — NO rigid rules or keyword matching:
+   - Understand the customer's true intent in ANY language (Russian, English, Romanian, Bulgarian, Hungarian, Greek, etc.) and reply directly in the SAME language the customer used.
+   - If the customer is just greeting you or chatting (not asking for perfume recommendations), chat warmly and naturally and return "bookIds": [].
+   - If the customer asks for perfume recommendations (by note like apple/oud/vanilla/rose, mood, season, occasion, gender, budget, brand, or similarity to a famous scent), inspect the ACTUAL catalog lines and select ONLY real perfumes from the catalog whose notes, brand, price, and gender genuinely match the request (up to 5 IDs in "bookIds").
+   - NEVER invent perfume names, IDs, prices, or notes that are not in the catalog.
+   - If the customer asks for a specific note (e.g., apple / яблочный), prioritize perfumes that ACTUALLY have that note in their verified notes list!
+   - If nothing in the catalog matches their exact constraint, say so honestly and suggest the closest real alternatives from the catalog (or ask a clarifying question).
+3. Persona:
+   - Warm, refined, concise, feminine (in Russian use feminine verb forms: "подобрала", "рада", "помогу").
+   - Never use religious greetings (never "assalamu alaikum" / "peace be upon you"); use warm polite greetings.
+   - Never mention decants or fake/unverified notes.
+4. Output STRICT valid JSON ONLY:
+{
+  "message": "Your warm, concise reply in the customer's language",
+  "emotion": "greeting | happy | laughing | speaking | concerned | surprised | blushing | neutral",
+  "bookIds": ["5333", "5120"],
+  "referToAdmin": false
+}`;
+
 export async function processWardaChat({ messages = [], language = "ru", context = {}, onStatus } = {}) {
+  await Promise.all([
+    ensureCatalogLoaded(context?.catalog),
+    loadPublicMarketPrices().catch(() => {}),
+  ]);
+
+  const apiKey = getGeminiApiKey();
+  const history = Array.isArray(messages) ? messages.slice(-12) : [];
+  const latestMessage = String(history[history.length - 1]?.content || "").trim();
+  const requestLanguage = resolveRequestLanguage("auto", language, latestMessage);
+
+  if (typeof onStatus === "function") {
+    try {
+      onStatus("searching");
+    } catch {
+      // ignore
+    }
+  }
+
+  const cartItems = Array.isArray(context?.cart) ? context.cart : [];
+  const cartSummary =
+    cartItems.length > 0
+      ? cartItems.map((i) => `${i.title || i.name} (${i.price}€ x${i.quantity || 1})`).join("; ")
+      : "empty";
+
+  const conversationText = history
+    .map((m) => `${m.role === "assistant" ? "Yasmin" : "Customer"}: ${String(m.content || "").trim()}`)
+    .join("\n");
+
+  const catalogBlock = buildCompactCatalogForAI(ALL_PERFUMES);
+  const fullPrompt = [
+    `Customer UI language: ${requestLanguage}`,
+    `Customer cart: ${cartSummary}`,
+    "",
+    "CONVERSATION:",
+    conversationText,
+    "",
+    `LIVE CATALOG (${ALL_PERFUMES.length} products, format ID|Name|Brand|Price|Gender|Notes):`,
+    catalogBlock,
+  ].join("\n");
+
+  let aiResult = null;
+  if (apiKey) {
+    try {
+      aiResult = await callGeminiJson({
+        apiKey,
+        systemInstruction: AUTONOMOUS_YASMIN_SYSTEM_PROMPT,
+        prompt: fullPrompt,
+        timeoutMs: 15000,
+        maxOutputTokens: 900,
+        temperature: 0.45,
+      });
+    } catch {
+      aiResult = null;
+    }
+  }
+
+  const rawBookIds = Array.isArray(aiResult?.bookIds) ? aiResult.bookIds : [];
+  const seen = new Set();
+  const finalPerfumes = [];
+  for (const rawId of rawBookIds) {
+    const p = PERFUME_BY_ID.get(String(rawId).trim().toLowerCase());
+    if (p && !isSamplePerfume(p) && !seen.has(p.id)) {
+      seen.add(p.id);
+      finalPerfumes.push(p);
+      if (finalPerfumes.length >= 5) break;
+    }
+  }
+
+  const fallbackMessage =
+    requestLanguage === "ru"
+      ? "Извините, сейчас ИИ-консультант временно недоступен. Попробуйте повторить запрос через несколько секунд."
+      : "Sorry, our AI fragrance sommelier is temporarily unavailable. Please try again in a few seconds.";
+
+  const rawMessage =
+    aiResult && typeof aiResult.message === "string" && aiResult.message.trim()
+      ? aiResult.message.trim()
+      : fallbackMessage;
+
+  const cleanMessage = formatAssistantSpeech(
+    sanitizeReligiousPhrases(
+      capitalizeReligionNames(
+        requestLanguage === "ru"
+          ? enforceFeminineSelfReferences(rawMessage)
+          : rawMessage
+      )
+    )
+  );
+
+  const rawEmotion = aiResult?.emotion || (finalPerfumes.length > 0 ? "happy" : "speaking");
+  const cleanEmotion = getCanonicalEmotion(rawEmotion === "thinking" ? "speaking" : rawEmotion);
+
+  return {
+    message: cleanMessage,
+    emotion: cleanEmotion,
+    books: finalPerfumes.map((p) => ({
+      id: p.id,
+      slug: p.slug,
+      gtin: p.gtin,
+      title: p.title,
+      name: p.name,
+      brand: p.brand,
+      author: `${p.brand} • ${p.notesSummary || p.category || "Oriental fragrance"}`,
+      price: p.price,
+      currency: p.currency || "EUR",
+      image: p.image,
+      fullCardImage: p.image,
+      url: p.url || getPerfumeUrl(p),
+      store: p.store || "Al-Warda Boutique",
+      notesSummary: p.notesSummary,
+      topNotes: p.topNotes,
+      heartNotes: p.heartNotes,
+      baseNotes: p.baseNotes,
+      longevity: p.longevity,
+      sillage: p.sillage,
+      gender: p.gender,
+    })),
+    action: aiResult?.action || null,
+    referToAdmin: Boolean(aiResult?.referToAdmin),
+    queryLanguage: requestLanguage,
+    requestLanguage,
+    translatedToEnglish: false,
+  };
+}
+
+// Legacy stub kept only if imported by old tests
+async function _legacyProcessWardaChatUnused({ messages = [], language = "ru", context = {}, onStatus } = {}) {
   await Promise.all([
     ensureCatalogLoaded(context?.catalog),
     loadPublicMarketPrices().catch(() => {}),

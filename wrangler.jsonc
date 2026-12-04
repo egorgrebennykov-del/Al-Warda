@@ -12,7 +12,7 @@
     "PRE_LAUNCH_MODE": "false",
     "PAYPAL_ENVIRONMENT": "sandbox",
     "DISABLE_EXTERNAL_TRANSLATE": "true",
-    "DISABLE_EXTERNAL_AI": "true",
+    "DISABLE_EXTERNAL_AI": "false",
     "NHOST_GRAPHQL_URL": "https://jopiirogydgupiwqiwac.graphql.eu-central-1.nhost.run/v1",
     "SUPABASE_URL": "https://mfvenfrmlkxqgvdtedet.supabase.co",
     "VITE_SUPABASE_URL": "https://mfvenfrmlkxqgvdtedet.supabase.co",
