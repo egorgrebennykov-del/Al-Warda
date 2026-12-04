@@ -77,7 +77,10 @@ export async function createOrderInProgress({
     body: JSON.stringify({
       items: Array.isArray(items)
         ? items.map((i) => ({
-            id: i.id,
+            id: i.perfume_id || i.id,
+            perfume_id: i.perfume_id || "",
+            link: i.link || i.url || "",
+            title: i.title || i.name || "",
             quantity: Number(i.quantity) || 1,
           }))
         : [],

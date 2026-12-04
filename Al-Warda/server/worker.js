@@ -417,6 +417,150 @@ import { validateCouponForCart } from "../utils/coupons.js";
 
 const PROCESSED_ORDER_KEYS = new Map();
 const PAYPAL_ORDER_CACHE = new Map();
+
+function parseOrderItemRef(item = {}) {
+  const rawId = String(item?.id || "").trim();
+  const rawPerfumeId = String(item?.perfume_id || "").trim();
+  const rawLink = String(item?.link || item?.url || "").trim();
+  const rawTitle = String(item?.title || item?.name || "").trim();
+
+  const tryInt = (val) => {
+    const cleaned = String(val || "").replace(/^stock-/, "").trim();
+    if (/^\d+$/.test(cleaned)) {
+      const n = Number(cleaned);
+      if (Number.isInteger(n) && n > 0) return n;
+    }
+    return null;
+  };
+
+  let linkTail = "";
+  if (rawLink) {
+    const m = /\/(?:perfume|book)\/([^/?#]+)/i.exec(rawLink);
+    if (m && m[1]) linkTail = decodeURIComponent(m[1]).trim();
+  }
+
+  const numericId = tryInt(rawId) || tryInt(rawPerfumeId) || tryInt(linkTail);
+
+  const isNonSlugId = (v) =>
+    !v ||
+    /^\d+$/.test(v) ||
+    /^(?:guest|fallback)_/i.test(v) ||
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+
+  const slug =
+    (!isNonSlugId(linkTail) ? linkTail : "") ||
+    (!isNonSlugId(rawPerfumeId) ? rawPerfumeId : "") ||
+    (!isNonSlugId(rawId) ? rawId : "");
+
+  return { numericId, slug, title: rawTitle };
+}
+
+async function resolveAuthoritativeOrderStocks(graphqlUrl, adminSecret, rawItems) {
+  const refs = rawItems.map((it) => ({ item: it, ref: parseOrderItemRef(it) }));
+  const ids = [...new Set(refs.map((r) => r.ref.numericId).filter(Boolean))];
+  const slugs = [...new Set(refs.map((r) => r.ref.slug).filter(Boolean))];
+  const titles = [...new Set(refs.map((r) => r.ref.title).filter(Boolean))];
+
+  if (ids.length === 0 && slugs.length === 0 && titles.length === 0) {
+    return { error: "All order items must reference valid database stock IDs", status: 400 };
+  }
+
+  // Fast path when every item has a numeric stock ID (preserves existing GraphQL query shape)
+  const useFastIdsOnly = ids.length > 0 && refs.every((r) => Boolean(r.ref.numericId));
+  let query;
+  let variables;
+  if (useFastIdsOnly) {
+    query = `query OrderStocks($ids: [Int!]!) {
+      stocks(where: { id: { _in: $ids } }) {
+        id name title slug price in_stock info
+      }
+    }`;
+    variables = { ids };
+  } else {
+    const conds = [];
+    const varDefs = [];
+    variables = {};
+    if (ids.length > 0) {
+      varDefs.push("$ids: [Int!]!");
+      conds.push("{ id: { _in: $ids } }");
+      variables.ids = ids;
+    }
+    if (slugs.length > 0) {
+      varDefs.push("$slugs: [String!]!");
+      conds.push("{ slug: { _in: $slugs } }");
+      variables.slugs = slugs;
+    }
+    if (titles.length > 0) {
+      varDefs.push("$titles: [String!]!");
+      conds.push("{ name: { _in: $titles } }");
+      conds.push("{ title: { _in: $titles } }");
+      variables.titles = titles;
+    }
+    query = `query OrderStocksLookup(${varDefs.join(", ")}) {
+      stocks(where: { _or: [${conds.join(", ")}] }) {
+        id name title slug price in_stock info
+      }
+    }`;
+  }
+
+  const stockRes = await fetch(graphqlUrl, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-hasura-admin-secret": adminSecret,
+    },
+    body: JSON.stringify({ query, variables }),
+  });
+  if (!stockRes.ok) {
+    return { error: "Could not verify product prices", status: 502 };
+  }
+  const stockJson = await stockRes.json().catch(() => null);
+  const dbRows = stockJson?.data?.stocks || [];
+
+  const byId = new Map();
+  const bySlug = new Map();
+  const byTitle = new Map();
+  for (const r of dbRows) {
+    if (r?.id != null) byId.set(Number(r.id), r);
+    if (r?.slug) bySlug.set(String(r.slug).toLowerCase().trim(), r);
+    if (r?.name) byTitle.set(String(r.name).toLowerCase().trim(), r);
+    if (r?.title) byTitle.set(String(r.title).toLowerCase().trim(), r);
+  }
+
+  let itemsSubtotal = 0;
+  const verifiedItems = [];
+  for (const { item, ref } of refs) {
+    const dbItem =
+      (ref.numericId ? byId.get(ref.numericId) : null) ||
+      (ref.slug ? bySlug.get(ref.slug.toLowerCase()) : null) ||
+      (ref.title ? byTitle.get(ref.title.toLowerCase()) : null) ||
+      null;
+    if (!dbItem) {
+      return {
+        error: "All order items must reference valid database stock IDs",
+        status: 400,
+      };
+    }
+    const sid = Number(dbItem.id);
+    if (dbItem.in_stock === false || dbItem.info?.googleTrends?.hiddenFromSite) {
+      return { error: `Product ${sid} is unavailable or out of stock`, status: 400 };
+    }
+    const unitPrice = Number(dbItem.price);
+    if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
+      return { error: `Product ${sid} has invalid catalog price`, status: 400 };
+    }
+    const qty = Number(item.quantity);
+    itemsSubtotal += unitPrice * qty;
+    verifiedItems.push({
+      id: sid,
+      name: dbItem.name || dbItem.title || ref.title || `Product #${sid}`,
+      quantity: qty,
+      unitPriceEur: Number(unitPrice.toFixed(2)),
+      lineTotalEur: Number((unitPrice * qty).toFixed(2)),
+    });
+  }
+  return { itemsSubtotal: Number(itemsSubtotal.toFixed(2)), verifiedItems };
+}
 import { handlePricingRequest } from "./pricingService.js";
 import { handleAromadealAdminRequest } from "./aromadealAdminService.js";
 
@@ -1827,62 +1971,12 @@ export default {
             }
           }
 
-          // Fetch authoritative product prices & stock from stocks table
-          const stockIds = rawItems
-            .map((i) => Number(String(i.id || "").replace(/^stock-/, "")))
-            .filter((n) => Number.isInteger(n) && n > 0);
-          if (stockIds.length !== rawItems.length) {
-            return jsonResponse({ error: "All order items must reference valid database stock IDs" }, 400);
+          // Fetch authoritative product prices & stock from stocks table (supports stock id, slug, link, or title)
+          const stockLookup = await resolveAuthoritativeOrderStocks(graphqlUrl, adminSecret, rawItems);
+          if (stockLookup.error) {
+            return jsonResponse({ error: stockLookup.error }, stockLookup.status || 400);
           }
-
-          const stockRes = await fetch(graphqlUrl, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-hasura-admin-secret": adminSecret,
-            },
-            body: JSON.stringify({
-              query: `query OrderStocks($ids: [Int!]!) {
-                stocks(where: { id: { _in: $ids } }) {
-                  id
-                  name
-                  price
-                  in_stock
-                  info
-                }
-              }`,
-              variables: { ids: stockIds },
-            }),
-          });
-          if (!stockRes.ok) {
-            return jsonResponse({ error: "Could not verify product prices" }, 502);
-          }
-          const stockJson = await stockRes.json().catch(() => null);
-          const dbRows = stockJson?.data?.stocks || [];
-          const stockMap = new Map(dbRows.map((r) => [Number(r.id), r]));
-
-          let itemsSubtotal = 0;
-          const verifiedItems = [];
-          for (const item of rawItems) {
-            const sid = Number(String(item.id || "").replace(/^stock-/, ""));
-            const dbItem = stockMap.get(sid);
-            if (!dbItem || dbItem.in_stock === false || dbItem.info?.googleTrends?.hiddenFromSite) {
-              return jsonResponse({ error: `Product ${sid} is unavailable or out of stock` }, 400);
-            }
-            const unitPrice = Number(dbItem.price);
-            if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
-              return jsonResponse({ error: `Product ${sid} has invalid catalog price` }, 400);
-            }
-            const qty = Number(item.quantity);
-            itemsSubtotal += unitPrice * qty;
-            verifiedItems.push({
-              id: sid,
-              name: dbItem.name,
-              quantity: qty,
-              unitPriceEur: Number(unitPrice.toFixed(2)),
-              lineTotalEur: Number((unitPrice * qty).toFixed(2)),
-            });
-          }
+          const { itemsSubtotal, verifiedItems } = stockLookup;
           itemsSubtotal = Number(itemsSubtotal.toFixed(2));
 
           // Server-side shipping calculation
@@ -2137,62 +2231,12 @@ export default {
             PROCESSED_ORDER_KEYS.set(scopedIdemKey, { pending: true, fingerprint: payloadFingerprint });
           }
 
-          const stockIds = rawItems
-            .map((i) => Number(String(i.id || "").replace(/^stock-/, "")))
-            .filter((n) => Number.isInteger(n) && n > 0);
-          if (stockIds.length !== rawItems.length) {
+          const stockLookup = await resolveAuthoritativeOrderStocks(graphqlUrl, adminSecret, rawItems);
+          if (stockLookup.error) {
             if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
-            return jsonResponse({ error: "All order items must reference valid database stock IDs" }, 400);
+            return jsonResponse({ error: stockLookup.error }, stockLookup.status || 400);
           }
-
-          const stockRes = await fetch(graphqlUrl, {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-hasura-admin-secret": adminSecret,
-            },
-            body: JSON.stringify({
-              query: `query OrderStocks($ids: [Int!]!) {
-                stocks(where: { id: { _in: $ids } }) {
-                  id name price in_stock info
-                }
-              }`,
-              variables: { ids: stockIds },
-            }),
-          });
-          if (!stockRes.ok) {
-            if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
-            return jsonResponse({ error: "Could not verify product prices" }, 502);
-          }
-          const stockJson = await stockRes.json().catch(() => null);
-          const dbRows = stockJson?.data?.stocks || [];
-          const stockMap = new Map(dbRows.map((r) => [Number(r.id), r]));
-
-          let itemsSubtotal = 0;
-          const verifiedItems = [];
-          for (const item of rawItems) {
-            const sid = Number(String(item.id || "").replace(/^stock-/, ""));
-            const dbItem = stockMap.get(sid);
-            if (!dbItem || dbItem.in_stock === false || dbItem.info?.googleTrends?.hiddenFromSite) {
-              if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
-              return jsonResponse({ error: `Product ${sid} is unavailable or out of stock` }, 400);
-            }
-            const unitPrice = Number(dbItem.price);
-            if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
-              if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
-              return jsonResponse({ error: `Product ${sid} has invalid catalog price` }, 400);
-            }
-            const qty = Number(item.quantity);
-            itemsSubtotal += unitPrice * qty;
-            verifiedItems.push({
-              id: sid,
-              name: dbItem.name,
-              quantity: qty,
-              unitPriceEur: Number(unitPrice.toFixed(2)),
-              lineTotalEur: Number((unitPrice * qty).toFixed(2)),
-            });
-          }
-          itemsSubtotal = Number(itemsSubtotal.toFixed(2));
+          const { itemsSubtotal, verifiedItems } = stockLookup;
 
           const addr = body.address && typeof body.address === "object" ? body.address : {};
           const shippingQuote = calculateBlazoShippingQuote({
