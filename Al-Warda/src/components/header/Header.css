@@ -331,6 +331,11 @@
   margin-left: 0.5rem;
 }
 
+.warda-mobile-prefs,
+.warda-nav__backdrop {
+  display: none;
+}
+
 @media (max-width: 1180px) {
   .warda-nav {
     display: flex !important;
@@ -367,6 +372,16 @@
     order: 3;
     gap: 0.4rem !important;
   }
+  .warda-nav__backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    top: 72px;
+    background: rgba(0, 0, 0, 0.65);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    z-index: 140;
+  }
   .warda-nav__left {
     display: none;
     position: absolute;
@@ -374,23 +389,87 @@
     left: 0;
     right: 0;
     z-index: 150;
-    padding: 0.75rem 1rem 1.25rem;
-    border-bottom: 1px solid #514638;
-    background: #15110e;
-    box-shadow: 0 15px 25px rgba(0, 0, 0, 0.5);
+    padding: 0.75rem 1.15rem 1.4rem;
+    border-bottom: 1px solid rgba(212, 175, 82, 0.32);
+    background: linear-gradient(180deg, #130f0b 0%, #0b0806 100%);
+    box-shadow: 0 20px 40px rgba(0, 0, 0, 0.78);
+    max-height: calc(100dvh - 76px);
+    overflow-y: auto;
   }
   .warda-nav__left--open { display: block; }
-  .warda-nav__links { align-items: stretch; flex-direction: column; gap: 0.25rem; }
+  .warda-nav__links {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
   .warda-nav__item .nav__link {
     width: 100%;
-    padding: 0.85rem 1rem;
-    border-radius: 8px;
+    justify-content: flex-start;
+    padding: 1rem 1rem;
+    font-size: 1.05rem;
+    letter-spacing: 0.1em;
+    border-radius: 10px;
+    border-bottom: 1px solid rgba(212, 175, 82, 0.1);
+    color: #f3e8d8;
+  }
+  .warda-nav__item:last-child .nav__link {
+    border-bottom: none;
   }
   .warda-nav__item .nav__link:hover,
   .warda-nav__item .nav__link.active-link {
-    background: rgba(212, 175, 55, 0.08);
+    background: rgba(226, 190, 78, 0.12);
+    color: #f3dc98;
   }
   .warda-nav__item .nav__link::after { display: none; }
+
+  .warda-mobile-prefs {
+    display: flex;
+    flex-direction: column;
+    gap: 0.9rem;
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid rgba(212, 175, 82, 0.22);
+  }
+  .warda-mobile-prefs__group {
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+  }
+  .warda-mobile-prefs__label {
+    font-family: var(--body-font, "Montserrat", sans-serif);
+    font-size: 0.74rem;
+    text-transform: uppercase;
+    letter-spacing: 0.14em;
+    color: #bcae97;
+    padding-left: 0.25rem;
+  }
+  .warda-mobile-prefs__pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+  }
+  .warda-mobile-prefs__pill {
+    padding: 0.5rem 0.85rem;
+    border-radius: 999px;
+    border: 1px solid rgba(212, 175, 82, 0.28);
+    background: rgba(255, 255, 255, 0.03);
+    color: #e6d9c8;
+    font-family: var(--body-font, "Montserrat", sans-serif);
+    font-size: 0.82rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s, color 0.2s;
+  }
+  .warda-mobile-prefs__pill.is-active {
+    background: rgba(226, 190, 78, 0.22);
+    border-color: #e2be4e;
+    color: #fff6dc;
+  }
+
+  .warda-nav__dropdown-wrap--desktop-only {
+    display: none !important;
+  }
 
   .warda-nav__item--privileged {
     margin-top: 0.6rem;

@@ -318,6 +318,13 @@ export default function Header({ theme, isLight, onSearch }) {
           >
             <CriticalIcon name={isMenuOpen ? "close-line" : "menu-line"} />
           </button>
+          {isMenuOpen && (
+            <div
+              className="warda-nav__backdrop"
+              onClick={() => setIsMenuOpen(false)}
+              aria-hidden="true"
+            />
+          )}
           {/* LEFT NAVIGATION LINKS */}
           <div
             id="warda-main-navigation"
@@ -385,6 +392,44 @@ export default function Header({ theme, isLight, onSearch }) {
                 </li>
               )}
             </ul>
+
+            {/* Mobile-only clean Language & Currency quick selectors */}
+            <div className="warda-mobile-prefs">
+              <div className="warda-mobile-prefs__group">
+                <span className="warda-mobile-prefs__label">
+                  {t("nav.selectLanguage")}
+                </span>
+                <div className="warda-mobile-prefs__pills">
+                  {sortedLanguages.map((item) => (
+                    <button
+                      key={item.code}
+                      type="button"
+                      className={`warda-mobile-prefs__pill ${language === item.code ? "is-active" : ""}`}
+                      onClick={() => handleSelectLanguage(item.code)}
+                    >
+                      {item.short}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div className="warda-mobile-prefs__group">
+                <span className="warda-mobile-prefs__label">
+                  {t("nav.selectCurrency")}
+                </span>
+                <div className="warda-mobile-prefs__pills">
+                  {sortedCurrencies.map((item) => (
+                    <button
+                      key={item.code}
+                      type="button"
+                      className={`warda-mobile-prefs__pill ${currency === item.code ? "is-active" : ""}`}
+                      onClick={() => handleSelectCurrency(item.code)}
+                    >
+                      {item.symbol ? `${item.symbol} ${item.code}` : item.code}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* CENTER PROMINENT LOGO - PURE EMBLEM WITHOUT ANY CIRCLES OR FRAMES */}
@@ -563,7 +608,7 @@ export default function Header({ theme, isLight, onSearch }) {
             )}
 
             {/* Language Dropdown */}
-            <div className="warda-nav__dropdown-wrap" ref={langMenuRef}>
+            <div className="warda-nav__dropdown-wrap warda-nav__dropdown-wrap--desktop-only" ref={langMenuRef}>
               <button
                 type="button"
                 className={`warda-nav__lang-btn ${isLangDropdownOpen ? "warda-nav__action-btn--active" : ""}`}
@@ -622,7 +667,7 @@ export default function Header({ theme, isLight, onSearch }) {
             </div>
 
             {/* Currency Dropdown */}
-            <div className="warda-nav__dropdown-wrap" ref={currencyMenuRef}>
+            <div className="warda-nav__dropdown-wrap warda-nav__dropdown-wrap--desktop-only" ref={currencyMenuRef}>
               <button
                 type="button"
                 className={`warda-nav__currency-btn ${isCurrencyDropdownOpen ? "warda-nav__action-btn--active" : ""}`}
