@@ -185,17 +185,15 @@
   -webkit-mask-image: linear-gradient(
     to bottom,
     #000 0%,
-    #000 58%,
-    rgba(0, 0, 0, 0.72) 74%,
-    rgba(0, 0, 0, 0.28) 88%,
+    #000 86%,
+    rgba(0, 0, 0, 0.55) 94%,
     transparent 100%
   );
   mask-image: linear-gradient(
     to bottom,
     #000 0%,
-    #000 58%,
-    rgba(0, 0, 0, 0.72) 74%,
-    rgba(0, 0, 0, 0.28) 88%,
+    #000 86%,
+    rgba(0, 0, 0, 0.55) 94%,
     transparent 100%
   );
 }
