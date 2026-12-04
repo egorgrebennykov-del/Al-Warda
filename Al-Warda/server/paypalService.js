@@ -117,6 +117,15 @@ export async function getPayPalAccessToken(env = {}, { modeOverride = "" } = {})
   return json.access_token;
 }
 
+const PAYPAL_API_LOCALE_MAP = {
+  en: "en-US",
+  ru: "ru-RU",
+  ro: "ro-RO",
+  bg: "bg-BG",
+  hu: "hu-HU",
+  el: "el-GR",
+};
+
 export async function createPayPalOrder(
   env,
   {
@@ -129,6 +138,7 @@ export async function createPayPalOrder(
     items = [],
     requestId = "",
     modeOverride = "",
+    locale = "en",
   },
 ) {
   const cfg = getPayPalConfig(env, { modeOverride });
@@ -176,6 +186,7 @@ export async function createPayPalOrder(
     ],
     application_context: {
       brand_name: "Al-Warda Parfumes",
+      locale: PAYPAL_API_LOCALE_MAP[String(locale || "en").trim().toLowerCase().slice(0, 2)] || "en-US",
       shipping_preference: "NO_SHIPPING",
       user_action: "PAY_NOW",
     },

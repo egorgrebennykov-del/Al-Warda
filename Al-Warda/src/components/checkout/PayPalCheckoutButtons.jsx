@@ -2,7 +2,21 @@ import { useEffect, useRef, useState } from "react";
 
 const PAYPAL_SDK_SCRIPT_ID = "warda-paypal-js-sdk";
 
-function loadPayPalSdk(clientId, currency = "EUR") {
+const PAYPAL_SDK_LOCALE_MAP = {
+  en: "en_US",
+  ru: "ru_RU",
+  ro: "ro_RO",
+  bg: "bg_BG",
+  hu: "hu_HU",
+  el: "el_GR",
+};
+
+function resolvePayPalSdkLocale(language = "en") {
+  const key = String(language || "en").trim().toLowerCase().slice(0, 2);
+  return PAYPAL_SDK_LOCALE_MAP[key] || "en_US";
+}
+
+function loadPayPalSdk(clientId, currency = "EUR", sdkLocale = "en_US") {
   if (typeof window === "undefined" || !clientId) {
     return Promise.reject(new Error("PayPal Client ID is missing"));
   }
@@ -11,6 +25,7 @@ function loadPayPalSdk(clientId, currency = "EUR") {
     existing &&
     existing.dataset.clientId === clientId &&
     existing.dataset.currency === currency &&
+    existing.dataset.locale === sdkLocale &&
     window.paypal &&
     typeof window.paypal.Buttons === "function"
   ) {
@@ -20,13 +35,14 @@ function loadPayPalSdk(clientId, currency = "EUR") {
     if (existing) {
       if (
         existing.dataset.clientId === clientId &&
-        existing.dataset.currency === currency
+        existing.dataset.currency === currency &&
+        existing.dataset.locale === sdkLocale
       ) {
         existing.addEventListener("load", () => resolve(window.paypal), { once: true });
         existing.addEventListener("error", () => reject(new Error("Failed to load PayPal SDK")), { once: true });
         return;
       }
-      // Client ID switched (e.g., Live <-> Sandbox Test toggle): reload SDK cleanly
+      // Client ID or locale switched: reload SDK cleanly
       existing.remove();
       try {
         delete window.paypal;
@@ -38,7 +54,8 @@ function loadPayPalSdk(clientId, currency = "EUR") {
     script.id = PAYPAL_SDK_SCRIPT_ID;
     script.dataset.clientId = clientId;
     script.dataset.currency = currency;
-    script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=${encodeURIComponent(currency)}&intent=capture`;
+    script.dataset.locale = sdkLocale;
+    script.src = `https://www.paypal.com/sdk/js?client-id=${encodeURIComponent(clientId)}&currency=${encodeURIComponent(currency)}&intent=capture&locale=${encodeURIComponent(sdkLocale)}`;
     script.async = true;
     script.onload = () => {
       if (window.paypal && typeof window.paypal.Buttons === "function") {
@@ -55,12 +72,14 @@ function loadPayPalSdk(clientId, currency = "EUR") {
 export default function PayPalCheckoutButtons({
   clientId,
   currency = "EUR",
+  language = "en",
   disabled = false,
   buildOrderPayload,
   onPaymentCaptured,
   onPaymentCancelled,
   onPaymentError,
 }) {
+  const sdkLocale = resolvePayPalSdkLocale(language);
   const containerRef = useRef(null);
   const [sdkError, setSdkError] = useState("");
   const [loadingSdk, setLoadingSdk] = useState(true);
@@ -85,7 +104,7 @@ export default function PayPalCheckoutButtons({
     setLoadingSdk(true);
     setSdkError("");
 
-    loadPayPalSdk(clientId, currency)
+    loadPayPalSdk(clientId, currency, sdkLocale)
       .then((paypal) => {
         if (cancelled || !containerRef.current) return;
         setLoadingSdk(false);
@@ -171,7 +190,7 @@ export default function PayPalCheckoutButtons({
         buttonsInstance.close().catch(() => {});
       }
     };
-  }, [clientId, currency, disabled]);
+  }, [clientId, currency, sdkLocale, disabled]);
 
   if (disabled) {
     return (

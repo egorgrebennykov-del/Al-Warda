@@ -2314,6 +2314,7 @@ export default {
             items: verifiedItems,
             requestId: scopedIdemKey || orderNumber,
             modeOverride,
+            locale: body.locale || "en",
           });
 
           const priceSnapshot = {

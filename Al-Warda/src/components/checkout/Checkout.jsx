@@ -1498,6 +1498,7 @@ export default function Checkout() {
                     <PayPalCheckoutButtons
                       clientId={activePayPalClientId}
                       currency={paypalConfig.currency || "EUR"}
+                      language={language}
                       disabled={!hasValidAddress || !termsAccepted || isSubmitting}
                       buildOrderPayload={() => {
                         const attemptKey =
@@ -1527,6 +1528,7 @@ export default function Checkout() {
                           couponCode: appliedCoupon?.code || null,
                           idempotencyKey: attemptKey,
                           testMode: isAdminTestMode,
+                          locale: language,
                           consents: {
                             terms: { accepted: true, version: "1.0", acceptedAt: new Date().toISOString() },
                             marketing: { accepted: Boolean(marketingConsent), updatedAt: new Date().toISOString() },
