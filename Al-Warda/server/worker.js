@@ -417,9 +417,34 @@ import {
   signSessionToken,
 } from "./authGuard.js";
 import { validateCouponForCart } from "../utils/coupons.js";
+import {
+  calculateDefaultRetailPriceEur,
+  getMarketCountryForLanguage,
+} from "../utils/perfumesLite.js";
 
 const PROCESSED_ORDER_KEYS = new Map();
 const PAYPAL_ORDER_CACHE = new Map();
+let ORDER_MARKET_PRICES_CACHE = { prices: null, fetchedAt: 0 };
+
+async function getAuthoritativeMarketPricesMap(env) {
+  const now = Date.now();
+  if (ORDER_MARKET_PRICES_CACHE.prices && now - ORDER_MARKET_PRICES_CACHE.fetchedAt < 60_000) {
+    return ORDER_MARKET_PRICES_CACHE.prices;
+  }
+  try {
+    const res = await handlePublicMarketPrices(env);
+    if (res && res.ok) {
+      const json = await res.json().catch(() => null);
+      if (json && json.prices && typeof json.prices === "object") {
+        ORDER_MARKET_PRICES_CACHE = { prices: json.prices, fetchedAt: now };
+        return json.prices;
+      }
+    }
+  } catch {
+    // Fall back to calculateDefaultRetailPriceEur below
+  }
+  return ORDER_MARKET_PRICES_CACHE.prices || {};
+}
 
 function parseOrderItemRef(item = {}) {
   const rawId = String(item?.id || "").trim();
@@ -458,7 +483,10 @@ function parseOrderItemRef(item = {}) {
   return { numericId, slug, title: rawTitle };
 }
 
-async function resolveAuthoritativeOrderStocks(graphqlUrl, adminSecret, rawItems) {
+async function resolveAuthoritativeOrderStocks(graphqlUrl, adminSecret, rawItems, options = {}) {
+  const { env = null, locale = "" } = options || {};
+  const isProdRetailPricing =
+    String(env?.ENVIRONMENT || "").toLowerCase() === "production";
   const refs = rawItems.map((it) => ({ item: it, ref: parseOrderItemRef(it) }));
   const ids = [...new Set(refs.map((r) => r.ref.numericId).filter(Boolean))];
   const slugs = [...new Set(refs.map((r) => r.ref.slug).filter(Boolean))];
@@ -530,6 +558,9 @@ async function resolveAuthoritativeOrderStocks(graphqlUrl, adminSecret, rawItems
     if (r?.title) byTitle.set(String(r.title).toLowerCase().trim(), r);
   }
 
+  const marketPrices = isProdRetailPricing ? await getAuthoritativeMarketPricesMap(env) : null;
+  const marketCountry = getMarketCountryForLanguage(locale);
+
   let itemsSubtotal = 0;
   const verifiedItems = [];
   for (const { item, ref } of refs) {
@@ -548,7 +579,20 @@ async function resolveAuthoritativeOrderStocks(graphqlUrl, adminSecret, rawItems
     if (dbItem.in_stock === false || dbItem.info?.googleTrends?.hiddenFromSite) {
       return { error: `Product ${sid} is unavailable or out of stock`, status: 400 };
     }
-    const unitPrice = Number(dbItem.price);
+    const rawBasePrice = Number(dbItem.price);
+    let unitPrice = rawBasePrice;
+    if (isProdRetailPricing) {
+      const mpEntry = marketPrices?.[String(sid)];
+      const publishedRaw = mpEntry && typeof mpEntry === "object"
+        ? (marketCountry ? mpEntry[marketCountry] : (mpEntry.BG ?? mpEntry.RO ?? mpEntry.HU ?? mpEntry.GR))
+        : null;
+      const publishedVal = Number(publishedRaw);
+      if (Number.isFinite(publishedVal) && publishedVal > 0) {
+        unitPrice = publishedVal;
+      } else {
+        unitPrice = calculateDefaultRetailPriceEur(rawBasePrice) || rawBasePrice;
+      }
+    }
     if (!Number.isFinite(unitPrice) || unitPrice <= 0) {
       return { error: `Product ${sid} has invalid catalog price`, status: 400 };
     }
@@ -564,7 +608,7 @@ async function resolveAuthoritativeOrderStocks(graphqlUrl, adminSecret, rawItems
   }
   return { itemsSubtotal: Number(itemsSubtotal.toFixed(2)), verifiedItems };
 }
-import { handlePricingRequest } from "./pricingService.js";
+import { handlePricingRequest, handlePublicMarketPrices } from "./pricingService.js";
 import { handleAromadealAdminRequest } from "./aromadealAdminService.js";
 
 const actionStatuses = {
@@ -1975,7 +2019,10 @@ export default {
           }
 
           // Fetch authoritative product prices & stock from stocks table (supports stock id, slug, link, or title)
-          const stockLookup = await resolveAuthoritativeOrderStocks(graphqlUrl, adminSecret, rawItems);
+          const stockLookup = await resolveAuthoritativeOrderStocks(graphqlUrl, adminSecret, rawItems, {
+            env,
+            locale: body.locale || "",
+          });
           if (stockLookup.error) {
             return jsonResponse({ error: stockLookup.error }, stockLookup.status || 400);
           }
@@ -2233,7 +2280,10 @@ export default {
             PROCESSED_ORDER_KEYS.set(scopedIdemKey, { pending: true, fingerprint: payloadFingerprint });
           }
 
-          const stockLookup = await resolveAuthoritativeOrderStocks(graphqlUrl, adminSecret, rawItems);
+          const stockLookup = await resolveAuthoritativeOrderStocks(graphqlUrl, adminSecret, rawItems, {
+            env,
+            locale: body.locale || "",
+          });
           if (stockLookup.error) {
             if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
             return jsonResponse({ error: stockLookup.error }, stockLookup.status || 400);
