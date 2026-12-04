@@ -481,21 +481,27 @@ export default function Checkout() {
     );
   }
 
+  const isTestOneCent = Boolean(
+    couponValidation?.valid && couponValidation?.isTestOneCent,
+  );
   const isFreeShipping = Boolean(
     couponValidation?.valid && couponValidation?.isFreeShipping,
   );
-  const effectiveShipping = isFreeShipping ? 0 : baseShippingCost;
+  const effectiveShipping = isFreeShipping || isTestOneCent ? 0 : baseShippingCost;
   const couponDeduction = couponValidation?.valid
     ? couponValidation.deduction || 0
     : 0;
 
   // The actual final total:
+  // If privileged TEST coupon, final total is €0.01.
   // If free shipping, base shipping is waived (effectiveShipping = 0).
   // If percent/fixed, couponDeduction is subtracted from items total.
-  const finalTotal = Math.max(
-    0,
-    itemsSubtotal + effectiveShipping - (isFreeShipping ? 0 : couponDeduction),
-  );
+  const finalTotal = isTestOneCent
+    ? 0.01
+    : Math.max(
+        0,
+        itemsSubtotal + effectiveShipping - (isFreeShipping ? 0 : couponDeduction),
+      );
 
   const handleApplyCoupon = async (e) => {
     if (e) e.preventDefault();
@@ -1355,12 +1361,14 @@ export default function Checkout() {
                     <span>{t("checkout.finalTotal")}</span>
                     <strong className="checkout__final-price">
                       {formatPrice(
-                        hasValidAddress
-                          ? finalTotal
-                          : Math.max(
-                              0,
-                              itemsSubtotal - (isFreeShipping ? 0 : couponDeduction),
-                            ),
+                        isTestOneCent
+                          ? 0.01
+                          : hasValidAddress
+                            ? finalTotal
+                            : Math.max(
+                                0,
+                                itemsSubtotal - (isFreeShipping ? 0 : couponDeduction),
+                              ),
                         "EUR",
                         language,
                       )}

@@ -24,6 +24,11 @@ export async function getAllCoupons() {
   }
 }
 
+export function isTestOneCentCode(code) {
+  const clean = String(code || "").trim().toUpperCase();
+  return clean === "TEST" || clean === "ТЕСТ";
+}
+
 export async function getCouponByCode(code) {
   if (!code || typeof code !== "string") return null;
   const cleanCode = code.trim().toUpperCase();
@@ -32,13 +37,22 @@ export async function getCouponByCode(code) {
       `${TABLE_URL}?select=*&code=eq.${encodeURIComponent(cleanCode)}&limit=1`,
       { headers },
     );
-    if (!response.ok) return null;
-    const data = await response.json();
-    return Array.isArray(data) && data.length > 0 ? data[0] : null;
+    if (response.ok) {
+      const data = await response.json();
+      if (Array.isArray(data) && data.length > 0) return data[0];
+    }
   } catch (err) {
     console.warn("Error fetching coupon by code:", err);
-    return null;
   }
+  if (isTestOneCentCode(cleanCode)) {
+    return {
+      id: "builtin-test-001",
+      code: cleanCode,
+      name: "Test €0.01",
+      action: { type: "test_one_cent", applyToShipping: true, usageType: "unlimited" },
+    };
+  }
+  return null;
 }
 
 export async function createCoupon({ code, name, starts_at, ends_at, action }) {
@@ -116,16 +130,18 @@ export function validateCouponForCart({
 
   const act = coupon.action || {};
 
-  // Security compliance: restrict public 100% test coupons (e.g. TEST) to privileged accounts only
+  // Security compliance: restrict public 100% test coupons (e.g. TEST / ТЕСТ) to privileged accounts only
   const normalizedCode = String(coupon.code || "").trim().toUpperCase();
+  const isTestCode = isTestOneCentCode(normalizedCode) || act.type === "test_one_cent";
   const isPrivilegedAccount =
     user?.status === "privileged" ||
+    user?.status === "priveleged" ||
     user?.role === "privileged" ||
     (Array.isArray(user?.roles) &&
-      (user.roles.includes("admin") || user.roles.includes("developer")));
+      (user.roles.includes("admin") || user.roles.includes("developer") || user.roles.includes("privileged")));
   if (
     !isPrivilegedAccount &&
-    (normalizedCode === "TEST" ||
+    (isTestCode ||
       (act.type === "percent" && Number(act.percent) >= 100))
   ) {
     return {
@@ -135,6 +151,23 @@ export function validateCouponForCart({
           ? "Тестовый купон недоступен для обычных заказов"
           : "Test coupon is not available for public orders",
       deduction: 0,
+    };
+  }
+
+  // Privileged TEST / ТЕСТ promo code: reduce any order total (including shipping) to €0.01
+  if (isPrivilegedAccount && isTestCode) {
+    const itemDeduction = Number(Math.max(0, itemsSubtotal - 0.01).toFixed(2));
+    return {
+      valid: true,
+      deduction: itemDeduction,
+      isFreeShipping: false,
+      isTestOneCent: true,
+      applyWithShipping: true,
+      discountDescription:
+        language === "ru"
+          ? "Тестовый промокод — итого 0.01 €"
+          : "Test promo — total €0.01",
+      action: act,
     };
   }
 

@@ -416,7 +416,7 @@ import {
   revokeSessionFromRequest,
   signSessionToken,
 } from "./authGuard.js";
-import { validateCouponForCart } from "../utils/coupons.js";
+import { validateCouponForCart, isTestOneCentCode } from "../utils/coupons.js";
 import {
   calculateDefaultRetailPriceEur,
   getMarketCountryForLanguage,
@@ -2061,7 +2061,16 @@ export default {
               }),
             });
             const couponJson = couponRes.ok ? await couponRes.json().catch(() => null) : null;
-            const dbCoupon = couponJson?.data?.coupons?.[0] || null;
+            const dbCoupon =
+              couponJson?.data?.coupons?.[0] ||
+              (isTestOneCentCode(cleanCode)
+                ? {
+                    id: "builtin-test-001",
+                    code: cleanCode,
+                    name: "Test €0.01",
+                    action: { type: "test_one_cent", applyToShipping: true, usageType: "unlimited" },
+                  }
+                : null);
             const validation = validateCouponForCart({
               coupon: dbCoupon,
               itemsSubtotal,
@@ -2074,7 +2083,10 @@ export default {
             if (!validation.valid) {
               return jsonResponse({ error: validation.error || "Invalid coupon" }, 400);
             }
-            if (validation.isFreeShipping) {
+            if (validation.isTestOneCent) {
+              shippingCost = 0;
+              couponDeduction = Number(Math.max(0, itemsSubtotal - 0.01).toFixed(2));
+            } else if (validation.isFreeShipping) {
               couponDeduction = shippingCost;
               shippingCost = 0;
             } else {
@@ -2321,7 +2333,16 @@ export default {
               }),
             });
             const couponJson = couponRes.ok ? await couponRes.json().catch(() => null) : null;
-            const dbCoupon = couponJson?.data?.coupons?.[0] || null;
+            const dbCoupon =
+              couponJson?.data?.coupons?.[0] ||
+              (isTestOneCentCode(cleanCode)
+                ? {
+                    id: "builtin-test-001",
+                    code: cleanCode,
+                    name: "Test €0.01",
+                    action: { type: "test_one_cent", applyToShipping: true, usageType: "unlimited" },
+                  }
+                : null);
             const validation = validateCouponForCart({
               coupon: dbCoupon,
               itemsSubtotal,
@@ -2335,7 +2356,10 @@ export default {
               if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
               return jsonResponse({ error: validation.error || "Invalid coupon" }, 400);
             }
-            if (validation.isFreeShipping) {
+            if (validation.isTestOneCent) {
+              shippingCost = 0;
+              couponDeduction = Number(Math.max(0, itemsSubtotal - 0.01).toFixed(2));
+            } else if (validation.isFreeShipping) {
               couponDeduction = shippingCost;
               shippingCost = 0;
             } else {
