@@ -90,8 +90,8 @@ const MODAL_TEXT = {
     closeAria: "Închide harta",
   },
   el: {
-    titleSpeedyOffice: "Επιλέξτε κατάστημα Speedy / DPD στον χάρτη",
-    titleSpeedyLocker: "Επιλέξτε Locker (APT) Speedy / DPD στον χάρτη",
+    titleSpeedyOffice: "Επιλέξτε κατάστημα ACS Courier στον χάρτη",
+    titleSpeedyLocker: "Επιλέξτε Locker ACS Courier στον χάρτη",
     titleEcontOffice: "Επιλέξτε κατάστημα Econt στον χάρτη",
     titleEcontLocker: "Επιλέξτε Econtomat στον χάρτη",
     tabMap: "Διαδραστικός χάρτης",
@@ -382,7 +382,7 @@ export default function DeliveryPointModal({
                 ? countryCode === "RO"
                   ? "DPD RO"
                   : countryCode === "GR"
-                    ? "DPD GR"
+                    ? "ACS GR"
                     : "SPEEDY"
                 : "ECONT"}
             </span>
