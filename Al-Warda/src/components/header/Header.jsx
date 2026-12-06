@@ -65,6 +65,8 @@ export default function Header({ theme, isLight, onSearch }) {
   const profileMenuRef = useRef(null);
   const langMenuRef = useRef(null);
   const currencyMenuRef = useRef(null);
+  const mobileMenuRef = useRef(null);
+  const menuToggleRef = useRef(null);
 
   const {
     user,
@@ -301,6 +303,32 @@ export default function Header({ theme, isLight, onSearch }) {
     return () => window.removeEventListener("scroll", handleScroll);
   }, [isMenuOpen, isDropdownOpen, isLangDropdownOpen, isCurrencyDropdownOpen]);
 
+  // Close mobile menu when tapping/clicking anywhere outside the menu and toggle button
+  useEffect(() => {
+    if (!isMenuOpen) return undefined;
+    const handleOutsidePress = (event) => {
+      const target = event.target;
+      if (
+        mobileMenuRef.current?.contains(target) ||
+        menuToggleRef.current?.contains(target)
+      ) {
+        return;
+      }
+      setIsMenuOpen(false);
+    };
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") setIsMenuOpen(false);
+    };
+    document.addEventListener("pointerdown", handleOutsidePress, true);
+    document.addEventListener("touchstart", handleOutsidePress, { passive: true, capture: true });
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutsidePress, true);
+      document.removeEventListener("touchstart", handleOutsidePress, true);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isMenuOpen]);
+
   return (
     <>
       <header
@@ -309,6 +337,7 @@ export default function Header({ theme, isLight, onSearch }) {
       >
         <nav className="nav container warda-nav">
           <button
+            ref={menuToggleRef}
             type="button"
             className="warda-nav__menu-toggle"
             onClick={() => setIsMenuOpen((open) => !open)}
@@ -321,12 +350,14 @@ export default function Header({ theme, isLight, onSearch }) {
           {isMenuOpen && (
             <div
               className="warda-nav__backdrop"
+              onPointerDown={() => setIsMenuOpen(false)}
               onClick={() => setIsMenuOpen(false)}
               aria-hidden="true"
             />
           )}
           {/* LEFT NAVIGATION LINKS */}
           <div
+            ref={mobileMenuRef}
             id="warda-main-navigation"
             className={`warda-nav__left ${isMenuOpen ? "warda-nav__left--open" : ""}`}
             onClick={(event) => {
