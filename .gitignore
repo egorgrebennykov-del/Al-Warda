@@ -7,12 +7,15 @@ Al-Warda/dist/
 dist/
 .vite/
 .cache/
+.wrangler/
+Al-Warda/.wrangler/
 
 # Environment variables and secrets
 .env
 .env.*
 Al-Warda/.env
 Al-Warda/.env.*
+Al-Warda/server/workerEnv.js
 !.env.example
 !Al-Warda/.env.example
 

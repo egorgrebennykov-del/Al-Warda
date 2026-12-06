@@ -61,7 +61,11 @@ export function getPayPalConfig(env = {}, { modeOverride = "" } = {}) {
   const environment =
     override === "live" || override === "sandbox" ? override : configuredEnv;
   const { clientId, clientSecret } = resolvePayPalCredentials(env, environment, configuredEnv);
-  const webhookId = String(env?.PAYPAL_WEBHOOK_ID || "").trim();
+  const webhookId = String(
+    (environment === "live"
+      ? env?.PAYPAL_LIVE_WEBHOOK_ID || env?.PAYPAL_WEBHOOK_ID
+      : env?.PAYPAL_SANDBOX_WEBHOOK_ID || env?.PAYPAL_WEBHOOK_ID) || "",
+  ).trim();
   const baseUrl = environment === "live" ? LIVE_API_BASE : SANDBOX_API_BASE;
 
   return {
@@ -271,9 +275,13 @@ export async function capturePayPalOrder(env, { paypalOrderId, requestId = "", m
   };
 }
 
-export async function verifyPayPalWebhookSignature(env, { headers, webhookEvent }) {
-  const cfg = getPayPalConfig(env);
-  const webhookId = String(env?.PAYPAL_WEBHOOK_ID || "").trim();
+export async function verifyPayPalWebhookSignature(env, { headers, webhookEvent, modeOverride = "" }) {
+  const cfg = getPayPalConfig(env, { modeOverride });
+  const webhookId = String(
+    (cfg.environment === "live"
+      ? env?.PAYPAL_LIVE_WEBHOOK_ID || env?.PAYPAL_WEBHOOK_ID
+      : env?.PAYPAL_SANDBOX_WEBHOOK_ID || env?.PAYPAL_WEBHOOK_ID) || "",
+  ).trim();
   if (!cfg.configured || !webhookId) {
     return { verified: false, reason: "PayPal webhook verification is not configured" };
   }
@@ -294,7 +302,7 @@ export async function verifyPayPalWebhookSignature(env, { headers, webhookEvent 
     return { verified: false, reason: "Missing required PayPal webhook signature headers" };
   }
 
-  const accessToken = await getPayPalAccessToken(env);
+  const accessToken = await getPayPalAccessToken(env, { modeOverride });
   const res = await fetch(`${cfg.baseUrl}/v1/notifications/verify-webhook-signature`, {
     method: "POST",
     headers: {

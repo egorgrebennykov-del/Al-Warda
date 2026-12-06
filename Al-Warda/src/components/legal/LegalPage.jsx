@@ -3,12 +3,21 @@ import { Link } from "react-router";
 import {
   LEGAL_PAGE_REGISTRY,
   MODEL_WITHDRAWAL_FORM_TEXT,
+  buildModelWithdrawalFormText,
 } from "../../data/legalPagesData";
-import { OPERATOR_CONFIG } from "../../data/operatorConfig";
+import {
+  OPERATOR_CONFIG,
+  evaluateLaunchReadiness,
+} from "../../data/operatorConfig";
 import { openCookieSettings } from "../../utils/cookieConsent";
 import "./LegalPage.css";
 
 function DraftStatusBanner({ meta }) {
+  const readiness = evaluateLaunchReadiness(OPERATOR_CONFIG);
+  if (readiness.canAcceptLivePublicOrders && meta.publicationStatus === "Approved for publication") {
+    return null;
+  }
+
   return (
     <div className="warda-legal-draft-banner" role="note">
       <div className="warda-legal-draft-banner__row">
@@ -21,10 +30,11 @@ function DraftStatusBanner({ meta }) {
         </span>
       </div>
       <p className="warda-legal-draft-banner__note">
-        Draft document — awaiting confirmed seller business details and legal
-        review before final publication. Bracketed fields (such as{" "}
-        <code>[FULL LEGAL NAME]</code>) are unresolved placeholders and are not
-        verified information.
+        Al-Warda is currently in its legal setup stage prior to commercial
+        launch in Bulgaria, Romania, and Greece. Company registration (EIK),
+        courier agreements for fragrance shipments, and final legal review are
+        in progress and will be updated here before public commercial orders
+        begin.
       </p>
     </div>
   );
@@ -68,29 +78,6 @@ function ModelWithdrawalFormBlock() {
   });
   const [generatedText, setGeneratedText] = useState("");
 
-  const buildFilledText = () =>
-    `Model Withdrawal Form
-
-To: [FULL LEGAL SELLER NAME]
-Address: [SELLER POSTAL ADDRESS]
-Email: alwardaperf@gmail.com
-
-I hereby give notice that I withdraw from my contract of sale of the following goods:
-
-- Product name: ${formState.productName}
-- Order number: ${formState.orderNumber}
-- Date of order: ${formState.orderDate}
-- Date of receipt: ${formState.receiptDate}
-- Consumer name: ${formState.consumerName}
-- Consumer address: ${formState.consumerAddress}
-- Consumer email: ${formState.consumerEmail}
-
-Signature (only if this form is submitted on paper):
-
-Date: ${formState.date}
-
-This form is optional. Customers may exercise their right of withdrawal through another unequivocal statement.`;
-
   const handleDownload = (text) => {
     const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -105,7 +92,7 @@ This form is optional. Customers may exercise their right of withdrawal through 
 
   const handleGenerate = (e) => {
     e.preventDefault();
-    setGeneratedText(buildFilledText());
+    setGeneratedText(buildModelWithdrawalFormText(formState));
   };
 
   return (
@@ -114,11 +101,12 @@ This form is optional. Customers may exercise their right of withdrawal through 
 
       <div className="warda-legal-card">
         <p>
-          <strong>To:</strong> [FULL LEGAL SELLER NAME]
+          <strong>To:</strong> {OPERATOR_CONFIG.legalName} (
+          {OPERATOR_CONFIG.tradingName})
           <br />
-          <strong>Address:</strong> [SELLER POSTAL ADDRESS]
+          <strong>Address:</strong> {OPERATOR_CONFIG.postalAddress}
           <br />
-          <strong>Email:</strong> alwardaperf@gmail.com
+          <strong>Email:</strong> {OPERATOR_CONFIG.returnsEmail}
         </p>
         <p>
           I hereby give notice that I withdraw from my contract of sale of the
@@ -256,56 +244,55 @@ This form is optional. Customers may exercise their right of withdrawal through 
   );
 }
 
-function TermsContent() {
+function TermsContent({ meta }) {
   return (
     <>
       <div className="warda-legal-card" role="note">
         <p>
-          <strong>Pre-Launch &amp; Testing Notice:</strong> Al-Warda is
-          currently in its pre-launch and demand-measurement stage. The business
-          entity has <strong>not yet been registered</strong>, and{" "}
-          <strong>
-            no commercial orders, contracts of sale, or payments are currently
-            being accepted
-          </strong>{" "}
-          through this website. Submitting a pre-launch notification email is
-          not a purchase or order. The commercial terms below are draft terms
-          prepared for review prior to future commercial launch.
+          <strong>Current Legal Setup Notice:</strong>{" "}
+          {OPERATOR_CONFIG.tradingName} is currently completing Bulgarian
+          commercial entity registration, courier contracts for perfume
+          shipments, and per-SKU EU cosmetics documentation checks. Commercial
+          sales will commence only once these statutory registrations and
+          verifications are finalized.
         </p>
       </div>
 
       <p>
-        <strong>Version:</strong> 1.0
+        <strong>Version:</strong> {meta.version}
         <br />
-        <strong>Last updated:</strong> [DATE]
+        <strong>Last updated:</strong> {meta.lastUpdated}
       </p>
 
       <h2>1. About these Terms</h2>
       <p>
-        These Terms and Conditions govern the use of the Al-Warda website and
-        the purchase of products through our online store.
+        These Terms and Conditions govern the use of the{" "}
+        {OPERATOR_CONFIG.tradingName} website and the purchase of products
+        through our online store.
       </p>
       <p>The website is operated by:</p>
       <div className="warda-legal-card">
         <p>
-          <strong>Seller:</strong> [FULL LEGAL NAME]
+          <strong>Operator / Seller:</strong> {OPERATOR_CONFIG.legalName}
           <br />
-          <strong>Legal form:</strong> [LEGAL FORM]
+          <strong>Trading name:</strong> {OPERATOR_CONFIG.tradingName}
           <br />
-          <strong>Company registration number (EIK):</strong> [EIK, IF
-          APPLICABLE]
+          <strong>Legal form:</strong> {OPERATOR_CONFIG.legalForm}
           <br />
-          <strong>VAT number:</strong> [VAT NUMBER, IF APPLICABLE]
+          <strong>Company registration number (EIK):</strong>{" "}
+          {OPERATOR_CONFIG.registrationNumber}
           <br />
-          <strong>Registered address:</strong> [REGISTERED ADDRESS]
+          <strong>VAT number:</strong> {OPERATOR_CONFIG.vatNumber}
           <br />
-          <strong>Email:</strong> alwardaperf@gmail.com
+          <strong>Address:</strong> {OPERATOR_CONFIG.postalAddress}
           <br />
-          <strong>Telephone:</strong> [PHONE NUMBER, IF APPLICABLE]
+          <strong>Email:</strong> {OPERATOR_CONFIG.contactEmail}
+          <br />
+          <strong>Telephone:</strong> {OPERATOR_CONFIG.phone}
         </p>
       </div>
       <p>
-        In these Terms, “Al-Warda”, “we”, “us” and “our” refer to the seller
+        In these Terms, “Al-Warda”, “we”, “us” and “our” refer to the operator
         identified above.
       </p>
       <p>
@@ -315,291 +302,248 @@ function TermsContent() {
       </p>
 
       <h2>2. Products</h2>
-      <p>Al-Warda offers perfumes and other cosmetic products.</p>
+      <p>
+        Al-Warda offers original full-size perfumes, official discovery/gift
+        sets, and official manufacturer samples. We do not sell decants or
+        repackaged liquids.
+      </p>
       <p>
         We make reasonable efforts to ensure that product descriptions,
-        photographs, prices and availability information are accurate.
+        photographs, prices, and availability information are accurate. Minor
+        differences in outer packaging, printing, or colour may occur due to
+        manufacturer updates or screen settings, provided that the product
+        supplied remains the authentic product ordered and complies with
+        applicable EU law.
       </p>
       <p>
-        Product photographs are provided for identification and presentation
-        purposes. Minor differences in packaging, printing, colour or
-        presentation may occur due to manufacturer updates or screen settings,
-        provided that the product supplied remains the product ordered and
-        complies with applicable law.
+        Products are made available for commercial purchase only after
+        verification of required EU cosmetics labelling and supply-chain
+        traceability documentation. Product availability is subject to stock
+        confirmation.
       </p>
-      <p>
-        We do not knowingly offer counterfeit products. Product authenticity and
-        supply-chain documentation must be supported by our suppliers and
-        purchase records.
-      </p>
-      <p>Product availability is subject to stock confirmation.</p>
 
       <h2>3. Prices and additional costs</h2>
       <p>
-        All prices displayed on the website are expressed in the currency
-        indicated at checkout.
+        All prices displayed on the website are expressed in EUR (with optional
+        indicative display in local currency where selected; final settlement at
+        checkout is in EUR).
       </p>
       <p>
-        The applicable tax treatment depends on the seller&apos;s VAT status and
-        the rules applicable to the transaction.
-      </p>
-      <p>
-        Any delivery charges and other additional costs will be displayed before
-        the customer submits the order.
-      </p>
-      <p>
-        The customer must be able to review the final total before placing an
-        order.
+        Applicable tax treatment follows Bulgarian and EU VAT legislation based
+        on the seller&apos;s registration status at the time of sale. All
+        applicable taxes and delivery charges are displayed clearly before you
+        submit your order.
       </p>
       <p>
         We reserve the right to correct obvious technical or pricing errors
         before an order is accepted. If an order is affected by an obvious
-        error, we will inform the customer and provide the legally applicable
-        options.
+        error, we will inform you and provide the legally applicable options.
       </p>
 
       <h2>4. Placing an order</h2>
       <p>
-        To place an order, the customer selects products, adds them to the
-        shopping cart and completes the checkout process.
+        To place an order, you select products, add them to the shopping bag,
+        and complete the checkout process. Before submitting an order, you can
+        review:
       </p>
-      <p>Before submitting an order, the customer can review:</p>
       <ul>
-        <li>The selected products.</li>
-        <li>Product quantities.</li>
-        <li>Prices.</li>
-        <li>Delivery information.</li>
-        <li>Payment method.</li>
-        <li>Delivery charges.</li>
-        <li>The total amount payable.</li>
+        <li>The selected products and quantities.</li>
+        <li>Unit prices and subtotal.</li>
+        <li>Delivery destination and available shipping method.</li>
+        <li>Payment method (PayPal).</li>
+        <li>Delivery charges and the final total amount payable.</li>
       </ul>
       <p>
-        The customer is responsible for providing accurate contact and delivery
-        information.
+        You are responsible for providing accurate contact and delivery
+        information. The final order-submission button is clearly labelled to
+        indicate that placing the order creates an obligation to pay.
       </p>
       <p>
-        An order confirmation message acknowledging receipt of the order does
-        not necessarily mean that payment has been received.
-      </p>
-      <p>
-        The purchase contract is concluded when the seller accepts the order and
-        sends an order acceptance confirmation, subject to applicable law.
-      </p>
-      <p>
-        The website must clearly identify the final order-submission action as
-        an action that creates an obligation to pay.
+        An order acknowledgment confirms receipt of your order request and does
+        not constitute confirmation of payment unless payment has actually been
+        captured by our payment processor. The purchase contract is concluded
+        upon order acceptance confirmation, subject to applicable law.
       </p>
 
       <h2>5. Payment</h2>
       <p>
-        The payment methods actually available for an order are displayed at
-        checkout.
+        The only online payment method currently integrated at checkout is{" "}
+        <strong>PayPal</strong>, processed by{" "}
+        <strong>{OPERATOR_CONFIG.paymentProviderName}</strong>.
       </p>
-      <p>Depending on availability, these may include:</p>
       <ul>
-        <li>Online card payment.</li>
-        <li>Cash on delivery.</li>
+        <li>
+          <strong>PayPal Business Checkout:</strong> Payments are authorized and
+          captured server-side via PayPal Orders v2. Depending on PayPal&apos;s
+          availability in your country, you may pay using your PayPal balance or
+          supported funding instruments offered within PayPal&apos;s interface.
+        </li>
       </ul>
       <p>
-        Online payments are processed through the payment provider identified
-        during checkout.
+        Al-Warda does not collect, process, or store your payment card numbers
+        or PayPal credentials. Cash on delivery and direct standalone card
+        gateways are not currently offered.
       </p>
       <p>
-        Al-Warda does not store full payment card details unless a legally
-        compliant payment arrangement explicitly provides for such processing.
-      </p>
-      <p>
-        An order paid by cash on delivery is not considered paid until the
-        payment has actually been received.
-      </p>
-      <p>
-        If an online payment fails, is cancelled or remains unconfirmed, the
-        order must not be represented as successfully paid.
+        If a PayPal payment fails, is cancelled, or remains pending/unconfirmed,
+        the order is never marked as paid until verified server-side capture or
+        signed PayPal webhook confirmation is received.
       </p>
 
       <h2>6. Delivery</h2>
       <p>
-        Available delivery methods, estimated delivery periods and charges are
-        displayed during checkout or in the{" "}
-        <Link to="/shipping">Shipping Policy</Link>.
+        Al-Warda&apos;s initial target delivery markets are{" "}
+        <strong>Bulgaria, Romania, and Greece</strong>. Orders to unsupported
+        destinations (including Hungary, which is currently disabled) cannot be
+        placed at checkout.
       </p>
       <p>
-        Delivery estimates are indicative unless a specific delivery date has
-        been expressly agreed.
+        Available delivery methods, verified charges, and realistic delivery
+        estimates are displayed at checkout and in our{" "}
+        <Link to="/shipping">Shipping and Delivery Policy</Link> once courier
+        contracts are confirmed.
       </p>
       <p>
-        The customer must provide a complete and accurate delivery address.
-      </p>
-      <p>
-        Risk of loss or damage passes to the customer in accordance with
-        applicable consumer-protection law. Where the seller arranges delivery,
-        risk generally remains with the seller until the customer or a person
-        designated by the customer acquires physical possession of the goods,
-        subject to applicable legal exceptions.
+        Under EU and Bulgarian consumer-protection law, where the seller
+        arranges delivery, risk of loss or damage passes to the consumer only
+        when the consumer (or a third party indicated by the consumer, other
+        than the carrier) acquires physical possession of the goods.
       </p>
 
-      <h2>7. Right of withdrawal</h2>
+      <h2>7. Right of withdrawal (14 days)</h2>
       <p>
-        Consumers purchasing online generally have the right to withdraw from
-        the contract within 14 days without giving a reason, subject to
-        statutory exceptions.
+        Consumers purchasing online have a statutory right to withdraw from the
+        distance contract within <strong>14 days</strong> without giving any
+        reason, subject to narrow statutory exceptions under Directive
+        2011/83/EU and the Bulgarian Consumer Protection Act (ЗЗП).
       </p>
       <p>
-        For goods, the withdrawal period generally begins on the day the
-        consumer or a third party indicated by the consumer, other than the
-        carrier, acquires physical possession of the goods.
-      </p>
-      <p>
-        The detailed procedure and applicable exceptions are described in the{" "}
+        The 14-day withdrawal period begins on the day you (or a third party
+        indicated by you, other than the carrier) acquire physical possession of
+        the goods. Full instructions, the sealed-goods hygiene exception, and
+        the Model Withdrawal Form are set out in our{" "}
         <Link to="/returns-refunds">Returns and Refunds Policy</Link>.
       </p>
-      <p>Nothing in these Terms removes mandatory consumer rights.</p>
 
       <h2>8. Legal guarantee and defective products</h2>
       <p>
-        Consumers benefit from the mandatory legal remedies and conformity
-        rights provided by applicable consumer-protection law.
+        Consumers benefit from the mandatory <strong>2-year statutory legal
+        guarantee of conformity</strong> under Directive (EU) 2019/771 and
+        applicable Bulgarian consumer law. Nothing in these Terms limits or
+        excludes mandatory statutory consumer rights.
       </p>
-      <p>
-        Where applicable, the seller is responsible for a lack of conformity
-        that becomes apparent within the statutory period.
-      </p>
-      <p>Nothing in these Terms limits or excludes mandatory statutory rights.</p>
 
-      <h2>9. Product authenticity and compliance</h2>
+      <h2>9. Product authenticity and cosmetics compliance</h2>
       <p>
-        Products offered by Al-Warda must comply with applicable EU cosmetics
-        legislation.
+        All perfumes offered commercially by Al-Warda must comply with{" "}
+        <strong>Regulation (EC) No 1223/2009</strong> on cosmetic products,
+        including EU Responsible Person identification, INCI ingredient lists,
+        batch codes, and mandatory warnings in the official language of the
+        destination country (Bulgarian, Romanian, or Greek).
       </p>
       <p>
-        Product information, labelling and safety information are provided as
-        required by the applicable rules.
-      </p>
-      <p>
-        Customers should follow the product manufacturer&apos;s instructions and
-        warnings.
-      </p>
-      <p>
-        Do not use a product if its packaging is damaged in a way that raises
-        safety concerns or if there is reason to believe that the product has
-        been tampered with.
+        Customers should follow all manufacturer instructions and flammability
+        warnings. Do not use a product if its packaging appears damaged or
+        tampered with.
       </p>
 
       <h2>10. Website use</h2>
-      <p>Customers must not:</p>
+      <p>Visitors and customers must not:</p>
       <ul>
-        <li>Use the website for unlawful purposes.</li>
+        <li>Use the website for unlawful or fraudulent purposes.</li>
         <li>
-          Attempt to gain unauthorized access to accounts, databases or
-          administrative systems.
+          Attempt to gain unauthorized access to accounts, databases, or
+          administrative endpoints.
         </li>
-        <li>Interfere with website security.</li>
-        <li>Introduce malicious code.</li>
-        <li>Submit fraudulent orders.</li>
-        <li>Misuse website functionality.</li>
+        <li>Interfere with website security or introduce malicious code.</li>
+        <li>Submit fraudulent orders or misuse promotional codes.</li>
       </ul>
-      <p>
-        We may restrict access where necessary to protect the website, customers
-        or our legitimate interests, subject to applicable law.
-      </p>
 
       <h2>11. Intellectual property</h2>
       <p>
-        Website content, branding, design elements, text, photographs and other
-        materials are protected by applicable intellectual-property laws unless
-        otherwise stated.
-      </p>
-      <p>
-        No material may be copied, redistributed or commercially reused without
-        appropriate authorization.
-      </p>
-      <p>
-        Third-party trademarks and product names remain the property of their
-        respective owners.
+        Website content, branding, design elements, and original materials are
+        protected by applicable intellectual-property laws. Third-party
+        fragrance trademarks and brand names remain the property of their
+        respective owners and are used solely to identify genuine products.
       </p>
 
-      <h2>12. Complaints and customer support</h2>
+      <h2>12. Complaints and dispute resolution</h2>
       <p>
-        Customers may contact us using the details shown on the{" "}
-        <Link to="/contact">Contact page</Link>.
+        For complaints or support, contact us via the{" "}
+        <Link to="/contact">Contact page</Link> or at{" "}
+        {OPERATOR_CONFIG.contactEmail}. We review complaints promptly and in
+        accordance with statutory timeframes.
       </p>
       <p>
-        We will review complaints and respond within the applicable legal
-        timeframe.
-      </p>
-      <p>
-        Mandatory consumer rights and available dispute-resolution procedures
-        remain unaffected.
+        Consumers in Bulgaria may also contact the{" "}
+        <strong>Commission for Consumer Protection (КЗП / KZP)</strong> (
+        <a href="https://kzp.bg/" target="_blank" rel="noopener noreferrer">
+          https://kzp.bg/
+        </a>
+        ) and its Conciliation Commissions for alternative dispute resolution.
+        Mandatory consumer rights in Romania and Greece remain unaffected.
       </p>
 
       <h2>13. Applicable law</h2>
       <p>
-        These Terms are governed by the laws applicable to the seller and the
-        transaction, without depriving consumers of mandatory protections
-        granted by the law of their country of habitual residence where such
-        protections apply.
+        These Terms are governed by the laws of the Republic of Bulgaria,
+        without depriving consumers residing in Romania, Greece, or another EU
+        Member State of mandatory consumer protections granted by the law of
+        their country of habitual residence (Article 6(2) Rome I Regulation).
       </p>
 
       <h2>14. Changes to these Terms</h2>
-      <p>We may update these Terms when necessary.</p>
       <p>
-        The version applicable to an order is the version that was made
-        available to the customer at the relevant time, subject to mandatory
-        law.
+        We may update these Terms when our legal status, operational
+        arrangements, or applicable law change. The version in force at the time
+        an order is submitted applies to that order.
       </p>
 
       <h2>15. Contact</h2>
-      <p>For questions about these Terms, contact:</p>
       <p>
-        alwardaperf@gmail.com
+        {OPERATOR_CONFIG.legalName} ({OPERATOR_CONFIG.tradingName})
         <br />
-        [POSTAL ADDRESS]
+        {OPERATOR_CONFIG.postalAddress}
+        <br />
+        Email: {OPERATOR_CONFIG.contactEmail}
+        <br />
+        Telephone: {OPERATOR_CONFIG.phone}
       </p>
     </>
   );
 }
 
-function PrivacyPolicyContent() {
+function PrivacyPolicyContent({ meta }) {
   return (
     <>
       <p>
-        <strong>Last updated:</strong> 3 December 2026
+        <strong>Version:</strong> {meta.version}
+        <br />
+        <strong>Last updated:</strong> {meta.lastUpdated}
       </p>
-
-      <div className="warda-legal-card" role="note">
-        <p>
-          <strong>Current Operational Stage (Pre-Launch / Testing):</strong>{" "}
-          Al-Warda is currently in a pre-launch and demand-measurement stage
-          prior to company registration.{" "}
-          <strong>No commercial orders or payments are currently accepted.</strong>{" "}
-          During this pre-launch stage, personal data is processed only for
-          essential website operation, voluntary pre-launch launch-notification
-          requests, direct enquiries, and — only where you grant explicit opt-in
-          consent — optional analytics or marketing technologies. Sections
-          describing orders, delivery, and accounting records apply only once
-          commercial operations officially commence after company registration.
-        </p>
-      </div>
 
       <h2>1. Data controller</h2>
       <p>
-        The controller responsible for personal data processed through the
-        Al-Warda website is:
+        The controller responsible for personal data processed through the{" "}
+        {OPERATOR_CONFIG.tradingName} website under Regulation (EU) 2016/679
+        (GDPR) is:
       </p>
       <div className="warda-legal-card">
         <ul>
           <li>
-            <strong>Legal name:</strong> {OPERATOR_CONFIG.legalName}
+            <strong>Operator / Controller:</strong> {OPERATOR_CONFIG.legalName}
           </li>
           <li>
-            <strong>Legal form:</strong> {OPERATOR_CONFIG.legalForm}
+            <strong>Legal status:</strong> {OPERATOR_CONFIG.legalForm}
           </li>
           <li>
-            <strong>Registered/business address:</strong>{" "}
-            {OPERATOR_CONFIG.postalAddress}
+            <strong>Address:</strong> {OPERATOR_CONFIG.postalAddress}
           </li>
           <li>
             <strong>Email:</strong> {OPERATOR_CONFIG.contactEmail}
+          </li>
+          <li>
+            <strong>Telephone:</strong> {OPERATOR_CONFIG.phone}
           </li>
           <li>
             <strong>Registration number:</strong>{" "}
@@ -608,52 +552,61 @@ function PrivacyPolicyContent() {
         </ul>
       </div>
       <p>
-        For privacy-related questions or requests, contact us at{" "}
-        {OPERATOR_CONFIG.privacyEmail}.
+        For privacy inquiries or to exercise your GDPR rights, contact{" "}
+        <strong>{OPERATOR_CONFIG.privacyEmail}</strong>.
       </p>
       <p>
         <strong>Data Protection Officer:</strong> {OPERATOR_CONFIG.dpoDetails}
       </p>
 
       <h2>2. Personal data we process</h2>
-      <p>Depending on how you use the website, we may process:</p>
+      <p>
+        Based on our actual application architecture, we process only the
+        personal data necessary for the features you use:
+      </p>
       <ul>
         <li>
-          <strong>Account information:</strong> [IDENTIFY THE ACTUAL FIELDS,
-          e.g. name and email address].
+          <strong>Account information:</strong> first name, last name, email
+          address, salted password hash (stored securely server-side and never
+          exposed to the browser), saved delivery addresses, and saved phone
+          numbers.
         </li>
         <li>
-          <strong>Order information:</strong> [ACTUAL ORDER, DELIVERY AND
-          CONTACT FIELDS].
+          <strong>Order &amp; checkout information:</strong> recipient name,
+          delivery country/city/street/postal code, phone number, selected
+          products, order totals, coupon code (if used), and checkout consent
+          timestamps.
         </li>
         <li>
-          <strong>Payment information:</strong> [EXPLAIN WHETHER PAYMENT DETAILS
-          ARE PROCESSED BY A PAYMENT PROVIDER AND WHETHER THE WEBSITE RECEIVES
-          ANY PAYMENT DATA].
+          <strong>Payment information:</strong> online payments are processed by{" "}
+          {OPERATOR_CONFIG.paymentProviderName}. We receive only PayPal
+          transaction references (PayPal Order ID, Capture ID, payment status,
+          currency, amount, and payer email if returned by PayPal). We never
+          receive or store card numbers or PayPal passwords.
         </li>
         <li>
-          <strong>Customer communications:</strong> information you send through
-          [ACTUAL CONTACT CHANNELS].
+          <strong>Customer communications &amp; GDPR requests:</strong> name,
+          email address, message content, and request type sent via our contact,
+          support, or privacy-rights forms.
         </li>
         <li>
-          <strong>Technical information:</strong> [ACTUAL SERVER LOGS, IP
-          ADDRESSES, DEVICE/BROWSER DATA, SECURITY EVENTS].
+          <strong>Pre-launch notification requests (when used):</strong> email
+          address, explicit consent flags, timestamp, and non-PII campaign UTM
+          parameters.
         </li>
         <li>
-          <strong>Preferences:</strong> [ACTUAL COOKIE, LOCAL STORAGE OR OTHER
-          PREFERENCE DATA].
+          <strong>Technical &amp; security data:</strong> signed{" "}
+          <code>HttpOnly</code> session tokens, Cloudflare edge security/abuse
+          protection metadata, and server error logs (with PII redaction).
+        </li>
+        <li>
+          <strong>Preferences &amp; consent records:</strong> cookie consent
+          choices, selected language, currency, and theme stored in your
+          browser.
         </li>
       </ul>
-      <p>
-        We do not intentionally request personal data that is unnecessary for
-        the relevant service.
-      </p>
 
-      <h2>3. Purposes and legal bases</h2>
-      <p>
-        We process personal data only where a legal basis under Article 6 GDPR
-        applies.
-      </p>
+      <h2>3. Purposes and legal bases (Article 6 GDPR)</h2>
       <div className="warda-legal-table-wrap">
         <table className="warda-legal-table">
           <thead>
@@ -666,204 +619,219 @@ function PrivacyPolicyContent() {
           <tbody>
             <tr>
               <td>Creating and maintaining a customer account</td>
-              <td>[ACTUAL ACCOUNT FIELDS]</td>
-              <td>
-                Performance of a contract or steps requested before entering
-                into a contract — Article 6(1)(b) GDPR
-              </td>
-            </tr>
-            <tr>
-              <td>Processing orders, delivery and customer requests</td>
-              <td>[ACTUAL ORDER AND CONTACT FIELDS]</td>
+              <td>Name, email, password hash, saved addresses/phones</td>
               <td>Performance of a contract — Article 6(1)(b) GDPR</td>
             </tr>
             <tr>
-              <td>Accounting, tax and other legally required records</td>
-              <td>[ACTUAL REQUIRED RECORDS]</td>
+              <td>Processing orders, payments (PayPal), and delivery</td>
+              <td>
+                Order items, recipient name, delivery address, phone, PayPal
+                order/capture IDs
+              </td>
+              <td>Performance of a contract — Article 6(1)(b) GDPR</td>
+            </tr>
+            <tr>
+              <td>Accounting, tax, VAT/OSS, and statutory record-keeping</td>
+              <td>
+                Invoices, order totals, payment confirmations, customer
+                location/delivery proof
+              </td>
               <td>Compliance with a legal obligation — Article 6(1)(c) GDPR</td>
             </tr>
             <tr>
-              <td>Website security, fraud prevention and troubleshooting</td>
-              <td>[ACTUAL TECHNICAL DATA]</td>
-              <td>Legitimate interests — Article 6(1)(f) GDPR, where applicable</td>
-            </tr>
-            <tr>
-              <td>Responding to enquiries</td>
-              <td>[ACTUAL COMMUNICATION DATA]</td>
+              <td>Website security, session integrity, and fraud prevention</td>
               <td>
-                Steps taken at your request before a contract, performance of a
-                contract, or legitimate interests, depending on the enquiry
+                Signed session cookies, revocation tokens, Cloudflare edge
+                security logs
+              </td>
+              <td>
+                Legitimate interests (protecting the storefront, accounts, and
+                payment endpoints against abuse) — Article 6(1)(f) GDPR
               </td>
             </tr>
             <tr>
-              <td>Optional analytics, advertising or marketing</td>
-              <td>[ONLY IF ACTUALLY USED]</td>
-              <td>Consent — Article 6(1)(a) GDPR, where required</td>
+              <td>Responding to customer inquiries and GDPR requests</td>
+              <td>Name, email, inquiry details, verification correspondence</td>
+              <td>
+                Article 6(1)(b) (pre-contractual/contractual), Article 6(1)(c)
+                (GDPR compliance), or Article 6(1)(f) GDPR
+              </td>
+            </tr>
+            <tr>
+              <td>
+                Optional marketing emails, analytics (GA4), or advertising
+                (Meta Pixel)
+              </td>
+              <td>
+                Email (for newsletter) or non-PII browsing events (only if
+                configured and explicitly consented)
+              </td>
+              <td>Explicit consent — Article 6(1)(a) GDPR</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p>
-        Where we rely on legitimate interests, those interests are: [DESCRIBE
-        THE SPECIFIC INTERESTS, e.g. protecting the website against abuse]. You
-        may object as explained below.
-      </p>
-      <p>
-        We will not use personal data for a materially different purpose without
-        providing the information required by data protection law.
-      </p>
 
-      <h2>4. Recipients and service providers</h2>
+      <h2>4. Recipients and technical service providers</h2>
       <p>
-        We may disclose personal data only where necessary and lawful, including
-        to the following technical service providers integrated in the current
-        application:
+        We do not sell personal data. Personal data is shared only with
+        necessary technical providers and, once commercial operations begin,
+        payment and courier partners:
       </p>
       <ul>
         <li>
-          <strong>Website hosting, edge proxy &amp; KV storage:</strong>{" "}
-          Cloudflare (serves the website, API edge routing, session revocation,
-          and pre-launch notification storage).
+          <strong>Cloudflare, Inc.</strong> — website hosting, edge Worker
+          routing, DDoS/WAF protection, and Cloudflare KV storage (session
+          revocation and pre-launch notifications).
         </li>
         <li>
-          <strong>Database &amp; backend infrastructure:</strong> Nhost
-          (PostgreSQL / Hasura in <code>eu-central-1</code>).
+          <strong>Nhost (PostgreSQL / Hasura, region eu-central-1)</strong> —
+          database hosting for customer accounts, carts, orders, and product
+          catalog.
         </li>
         <li>
-          <strong>Transactional email delivery:</strong> Resend (for support and
-          GDPR request correspondence, where configured).
+          <strong>{OPERATOR_CONFIG.paymentProviderName}</strong> — independent
+          payment controller/processor for PayPal Checkout transactions.
         </li>
         <li>
-          <strong>Optional AI fragrance assistant:</strong> Google Gemini API
-          (receives only PII-redacted fragrance queries when enabled; can be
-          disabled via <code>DISABLE_EXTERNAL_AI</code>).
+          <strong>Resend</strong> — transactional email delivery for order,
+          support, and GDPR correspondence (where configured).
         </li>
         <li>
-          <strong>Payment &amp; delivery providers:</strong> Not active during
-          the pre-launch stage (no commercial orders or payments are accepted).
+          <strong>Google LLC (Gemini API)</strong> — optional AI fragrance
+          assistant (&ldquo;Yasmin&rdquo;), which receives only PII-redacted
+          fragrance queries (names, emails, phones, addresses, cards, and
+          session tokens are stripped server-side before transmission).
         </li>
         <li>
-          <strong>Professional advisers and public authorities:</strong> where
-          necessary to comply with law or establish, exercise or defend legal
-          claims.
+          <strong>Optional analytics/advertising (Google Analytics 4 / Meta Pixel):</strong>{" "}
+          disabled by default; loaded strictly after explicit opt-in consent and
+          only when measurement IDs are configured.
+        </li>
+        <li>
+          <strong>Courier partners (pending):</strong> once written courier
+          contracts (e.g., Econt / Speedy) are concluded, recipient delivery
+          details will be shared solely to fulfil shipments.
         </li>
       </ul>
-      <p>We do not sell personal data.</p>
-
-      <h2>5. International transfers</h2>
       <p>
-        Where a provider processes personal data outside the European Economic
-        Area (EEA), we will use a lawful transfer mechanism where required, such
-        as an applicable European Commission adequacy decision or appropriate
-        safeguards under GDPR Articles 46–49.
-      </p>
-      <p>
-        Relevant countries, providers and safeguards: [LIST ACTUAL TRANSFERS AND
-        SAFEGUARDS, OR STATE THAT NO SUCH TRANSFERS ARE MADE AFTER VERIFYING
-        THIS].
+        <em>
+          Compliance note: Owner verification and execution of applicable Data
+          Processing Agreements (DPAs) with Cloudflare, Nhost, Resend, and
+          Google is tracked as a mandatory pre-launch action.
+        </em>
       </p>
 
-      <h2>6. How long we keep personal data</h2>
+      <h2>5. International data transfers</h2>
       <p>
-        We retain personal data only for as long as necessary for the purpose
-        for which it was collected, subject to statutory retention requirements.
+        Primary database storage (Nhost PostgreSQL/Hasura) is located in the EEA
+        (<code>eu-central-1</code>, Frankfurt, Germany). Certain technical
+        providers (Cloudflare, Resend, Google, and — if consented — Meta) may
+        process limited technical or communication data in the United States or
+        other non-EEA jurisdictions. Where non-EEA transfers occur, they rely on
+        the EU–U.S. Data Privacy Framework (where certified) and/or European
+        Commission Standard Contractual Clauses (SCCs) under GDPR Article 46.
       </p>
+
+      <h2>6. Retention periods</h2>
       <div className="warda-legal-table-wrap">
         <table className="warda-legal-table">
           <thead>
             <tr>
               <th>Data category</th>
-              <th>Retention period or criteria</th>
+              <th>Retention period and statutory basis</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td>Pre-launch notification email &amp; campaign UTM attribution</td>
+              <td>Order, invoice, payment, and tax/OSS records</td>
               <td>
-                Your email address and associated pre-launch registration data
-                will be automatically deleted 30 days after submission, unless
-                you unsubscribe earlier.
+                <strong>10 years</strong> starting from 1 January of the year
+                following the reporting period (Article 12(1) Bulgarian
+                Accountancy Act and EU OSS VAT record-keeping rules).
               </td>
             </tr>
             <tr>
-              <td>Customer account data</td>
+              <td>Customer account profile</td>
               <td>
-                [AWAITING LEGAL REVIEW — e.g. until account deletion, subject to
-                legal claims]
+                Retained while your account remains active, or deleted/anonymised
+                upon verified erasure request (statutory accounting records are
+                preserved separately as required by law).
               </td>
             </tr>
             <tr>
-              <td>Order and accounting records (future commercial stage only)</td>
-              <td>[AWAITING ACCOUNTANT CONFIRMATION UNDER BULGARIAN LAW]</td>
+              <td>Authentication session &amp; revocation records</td>
+              <td>
+                Session cookie valid up to <strong>7 days</strong>; logout
+                revocation markers expire automatically with the token lifetime.
+              </td>
             </tr>
             <tr>
-              <td>Customer support messages</td>
-              <td>[AWAITING LEGAL REVIEW]</td>
+              <td>Pre-launch notification email &amp; UTM data</td>
+              <td>
+                Automatically deleted <strong>30 days</strong> after submission
+                (enforced via KV TTL), or immediately upon unsubscribe.
+              </td>
             </tr>
             <tr>
-              <td>Security and server logs</td>
-              <td>[AWAITING CLOUDFLARE LOG RETENTION CONFIRMATION]</td>
+              <td>Customer support &amp; GDPR request logs</td>
+              <td>
+                Retained for up to <strong>3 years</strong> for legal defence
+                and accountability (GDPR Article 5(2) and general limitation
+                periods), unless longer retention is required by law.
+              </td>
             </tr>
             <tr>
               <td>Cookie consent preferences</td>
-              <td>Stored in your browser until you change or clear them.</td>
+              <td>
+                Stored in your browser for up to <strong>180 days</strong> (or
+                until you change preferences or the consent policy version
+                updates).
+              </td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p>
-        When data is no longer needed, it will be deleted or anonymised unless
-        retention is required by law.
-      </p>
 
-      <h2>7. Your rights</h2>
-      <p>
-        Subject to the conditions and exceptions in the GDPR, you may have the
-        right to:
-      </p>
+      <h2>7. Your GDPR rights</h2>
+      <p>Subject to GDPR Articles 15–22, you have the right to:</p>
       <ul>
         <li>
-          <strong>Access (Article 15):</strong> obtain confirmation whether we
-          process your personal data and receive a copy.
+          <strong>Access (Article 15):</strong> obtain confirmation of
+          processing and a copy of your personal data.
         </li>
         <li>
           <strong>Rectification (Article 16):</strong> correct inaccurate or
           incomplete data.
         </li>
         <li>
-          <strong>Erasure (Article 17):</strong> request deletion of personal
-          data where the legal conditions are met.
+          <strong>Erasure (Article 17):</strong> request deletion of your
+          account and personal data where statutory retention obligations do not
+          require preservation.
         </li>
         <li>
-          <strong>Restriction (Article 18):</strong> request that we limit
-          processing in certain circumstances.
+          <strong>Restriction (Article 18):</strong> request restriction of
+          processing in specified circumstances.
         </li>
         <li>
-          <strong>Data portability (Article 20):</strong> receive certain data
-          you provided in a structured, commonly used and machine-readable
-          format and, where technically feasible, have it transmitted to another
-          controller.
+          <strong>Data portability (Article 20):</strong> receive data you
+          provided in a structured, machine-readable format.
         </li>
         <li>
           <strong>Object (Article 21):</strong> object to processing based on
-          legitimate interests. You have an absolute right to object to direct
-          marketing processing.
+          legitimate interests or direct marketing.
         </li>
       </ul>
       <p>
-        To exercise a right, contact alwardaperf@gmail.com. We may need to
-        verify your identity before responding. We will respond within the
-        period required by the GDPR.
+        Logged-in users can submit requests directly from their{" "}
+        <Link to="/profile">Profile &rarr; Privacy Rights</Link> section or by
+        emailing <strong>{OPERATOR_CONFIG.privacyEmail}</strong>. We respond
+        within one month in accordance with Article 12(3) GDPR.
       </p>
 
       <h2>8. Withdrawal of consent</h2>
       <p>
-        Where processing is based on your consent, you may withdraw it at any
-        time. Withdrawal does not affect the lawfulness of processing carried
-        out before withdrawal.
-      </p>
-      <p>
-        To withdraw consent, use{" "}
+        You may withdraw cookie/analytics/marketing consent at any time via{" "}
         <button
           type="button"
           className="warda-legal-inline-link"
@@ -871,23 +839,20 @@ function PrivacyPolicyContent() {
         >
           Cookie Settings
         </button>{" "}
-        or contact alwardaperf@gmail.com.
+        or by emailing {OPERATOR_CONFIG.privacyEmail}. Withdrawal does not
+        affect the lawfulness of prior processing.
       </p>
 
       <h2>9. Right to lodge a complaint</h2>
       <p>
-        You have the right to lodge a complaint with a competent data protection
-        supervisory authority, in particular the authority in the EU Member
-        State of your habitual residence, place of work, or place of the alleged
-        infringement.
-      </p>
-      <p>
-        If the controller is established in Bulgaria, the supervisory authority
-        is:
+        You have the right to lodge a complaint with a competent EU data
+        protection supervisory authority, in particular in Bulgaria:
       </p>
       <div className="warda-legal-card">
         <p>
-          <strong>Commission for Personal Data Protection (CPDP / КЗЛД)</strong>
+          <strong>
+            Commission for Personal Data Protection (CPDP / КЗЛД)
+          </strong>
           <br />
           Website:{" "}
           <a
@@ -897,354 +862,309 @@ function PrivacyPolicyContent() {
           >
             https://cpdp.bg/
           </a>
-          <br />
-          Address and current contact details: see the authority&apos;s official
-          website.
         </p>
       </div>
+
+      <h2>10. Automated decision-making and profiling</h2>
       <p>
-        You may also contact us first, although this does not limit your right
-        to complain to a supervisory authority.
+        We do not make decisions based solely on automated processing, including
+        profiling, that produce legal or similarly significant effects under
+        Article 22 GDPR.
       </p>
 
-      <h2>10. Whether providing data is required (GDPR Article 13(2)(e))</h2>
+      <h2>11. Security and data breach handling</h2>
       <p>
-        Whether the provision of personal data is a statutory or contractual
-        requirement, or a requirement necessary to enter into a contract,
-        depends on the feature you use:
-      </p>
-      <ul>
-        <li>
-          <strong>Pre-launch notification &amp; enquiries:</strong> providing
-          your email address is voluntary, but required if you want us to send a
-          one-time launch notification or reply to your enquiry. If you do not
-          provide it, we cannot send the notification or respond.
-        </li>
-        <li>
-          <strong>Future commercial orders (once launched):</strong> providing
-          name, contact, and delivery details will be a contractual and
-          statutory (tax/accounting) requirement. Failure to provide required
-          fields means we cannot complete the order or arrange delivery.
-        </li>
-        <li>
-          <strong>Optional cookies, analytics, and marketing:</strong> entirely
-          voluntary. Refusing consent has no negative consequence on browsing
-          the website.
-        </li>
-      </ul>
-
-      <h2>11. Automated decision-making and profiling</h2>
-      <p>
-        During the current pre-launch stage, we do not make decisions based
-        solely on automated processing, including profiling, that produce legal
-        effects concerning you or similarly significantly affect you within the
-        meaning of Article 22 GDPR. If such processing is ever introduced in the
-        future, we will update this policy before activation with the
-        information required by Article 13(2)(f) GDPR.
+        We implement technical and organisational security measures including
+        TLS encryption (HSTS), signed <code>HttpOnly</code> session cookies,
+        server-side authorization and price calculation, CSP/security headers,
+        PII redaction before external AI calls, and access controls. In the event
+        of a personal data breach posing a risk to individuals&apos; rights and
+        freedoms, we will notify the CPDP within 72 hours (Article 33 GDPR) and
+        affected individuals without undue delay where high risk exists
+        (Article 34 GDPR).
       </p>
 
-      <h2>12. Security</h2>
+      <h2>12. Contact</h2>
       <p>
-        We use appropriate technical and organisational measures designed to
-        protect personal data against unauthorised access, alteration,
-        disclosure, loss or destruction. No method of internet transmission or
-        storage can be guaranteed to be completely secure.
-      </p>
-
-      <h2>13. Changes to this policy</h2>
-      <p>
-        We may update this Privacy Policy when our processing activities or
-        legal requirements change. The latest version and its update date will
-        be published on this page.
-      </p>
-
-      <h2>14. Contact</h2>
-      <p>For questions or requests concerning this Privacy Policy, contact:</p>
-      <p>
-        [LEGAL NAME]
+        {OPERATOR_CONFIG.legalName} ({OPERATOR_CONFIG.tradingName})
         <br />
-        [POSTAL ADDRESS]
+        {OPERATOR_CONFIG.postalAddress}
         <br />
-        alwardaperf@gmail.com
+        Email: {OPERATOR_CONFIG.privacyEmail}
+        <br />
+        Telephone: {OPERATOR_CONFIG.phone}
       </p>
     </>
   );
 }
 
-function CookiePolicyContent() {
+function CookiePolicyContent({ meta }) {
   return (
     <>
       <p>
-        <strong>Last updated:</strong> 3 December 2026
+        <strong>Version:</strong> {meta.version}
+        <br />
+        <strong>Last updated:</strong> {meta.lastUpdated}
       </p>
 
       <h2>1. About this policy</h2>
       <p>
-        This Cookie Policy explains how the Al-Warda website uses cookies and
-        similar technologies, including local storage and session storage.
-      </p>
-      <p>
-        A cookie is a small text file stored on your device. Similar
-        technologies may store information in your browser or access information
-        already stored there.
+        This Cookie Policy explains how {OPERATOR_CONFIG.tradingName} uses
+        cookies and browser storage (<code>localStorage</code>) in accordance
+        with the ePrivacy Directive (2002/58/EC Art. 5(3)), Bulgarian Electronic
+        Communications Act, and GDPR.
       </p>
 
-      <h2>2. Technologies used on this website</h2>
-      <p>
-        The website&apos;s storage technologies must be reviewed periodically.
-        The following entries have been identified during a preliminary
-        source-code review and must be verified against the live website before
-        this table is treated as complete.
-      </p>
+      <h2>2. First-party cookies and browser storage</h2>
       <div className="warda-legal-table-wrap">
         <table className="warda-legal-table">
           <thead>
             <tr>
-              <th>Name/key</th>
-              <th>Storage type</th>
-              <th>Provider</th>
+              <th>Name / key</th>
+              <th>Type</th>
+              <th>Category</th>
               <th>Purpose</th>
               <th>Duration</th>
             </tr>
           </thead>
           <tbody>
             <tr>
-              <td><code>alwarda_session</code></td>
+              <td>
+                <code>alwarda_session</code>
+              </td>
               <td>Cookie (HttpOnly, Secure, SameSite=Lax)</td>
-              <td>First-party Al-Warda website</td>
-              <td>Account authentication and signed user session</td>
+              <td>Strictly necessary</td>
+              <td>Authenticated user session and server-side authorization</td>
               <td>7 days</td>
             </tr>
             <tr>
-              <td><code>alwarda_theme</code></td>
-              <td>Cookie</td>
-              <td>First-party Al-Warda website</td>
-              <td>Remembering the user&apos;s display theme</td>
+              <td>
+                <code>alwarda_cookie_consent</code>
+              </td>
+              <td>Cookie &amp; localStorage</td>
+              <td>Strictly necessary</td>
+              <td>Stores your cookie consent choices and policy version</td>
+              <td>180 days</td>
+            </tr>
+            <tr>
+              <td>
+                <code>alwarda_theme</code>
+              </td>
+              <td>Cookie / localStorage</td>
+              <td>Strictly necessary (UI preference)</td>
+              <td>Remembers selected display theme</td>
               <td>365 days</td>
             </tr>
             <tr>
-              <td><code>warda_currency</code></td>
-              <td>Cookie</td>
-              <td>First-party Al-Warda website</td>
-              <td>Remembering the selected currency</td>
+              <td>
+                <code>warda_currency</code>
+              </td>
+              <td>Cookie / localStorage</td>
+              <td>Strictly necessary (UI preference)</td>
+              <td>Remembers selected display currency</td>
               <td>365 days</td>
+            </tr>
+            <tr>
+              <td>
+                <code>warda_language</code> / <code>alwarda_cart</code>
+              </td>
+              <td>localStorage</td>
+              <td>Strictly necessary (explicitly requested)</td>
+              <td>Remembers interface language and shopping bag items</td>
+              <td>Until cleared</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p>
-        This table is not a guarantee that these are the only technologies used.
-        The website must be tested in a clean browser session and its cookies,
-        local storage and session storage inspected.
-      </p>
 
-      <h2>3. Categories and consent</h2>
-      <p>
-        Technologies that are strictly necessary to provide a service explicitly
-        requested by the visitor may be used without consent where the legal
-        exception applies.
-      </p>
-      <p>
-        Technologies used for analytics, advertising, behavioural tracking or
-        other non-essential purposes must not be activated before valid consent
-        where consent is required.
-      </p>
-      <p>
-        At the time of the latest website scan, no trackers were detected. This
-        does not replace a technical audit of the live website.
-      </p>
+      <h2>3. Third-party technologies</h2>
+      <div className="warda-legal-table-wrap">
+        <table className="warda-legal-table">
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th>Category</th>
+              <th>When loaded</th>
+              <th>Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Cloudflare</td>
+              <td>Strictly necessary (security)</td>
+              <td>On request (edge)</td>
+              <td>DDoS mitigation, bot protection, and TLS routing</td>
+            </tr>
+            <tr>
+              <td>PayPal ({OPERATOR_CONFIG.paymentProviderName})</td>
+              <td>Strictly necessary (checkout only)</td>
+              <td>Only on Checkout page when PayPal is enabled</td>
+              <td>Fraud prevention and secure PayPal payment processing</td>
+            </tr>
+            <tr>
+              <td>Google Analytics 4 (<code>_ga</code>, <code>_ga_*</code>)</td>
+              <td>Analytics (optional)</td>
+              <td>
+                <strong>Blocked by default.</strong> Loaded ONLY if configured
+                AND you opt in to Analytics cookies.
+              </td>
+              <td>Aggregated traffic measurement (IP anonymised, no PII)</td>
+            </tr>
+            <tr>
+              <td>Meta Pixel (<code>_fbp</code>)</td>
+              <td>Marketing (optional)</td>
+              <td>
+                <strong>Blocked by default.</strong> Loaded ONLY if configured
+                AND you opt in to Marketing cookies.
+              </td>
+              <td>Advertising measurement (no PII transmitted)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <h2>4. Managing and withdrawing consent</h2>
       <p>
-        You can change or withdraw your consent at any time by selecting{" "}
+        Non-essential analytics and marketing cookies are disabled by default
+        and are never loaded until you grant explicit opt-in consent. Rejecting
+        optional cookies is as easy as accepting them. You can change or
+        withdraw your consent at any time via{" "}
         <button
           type="button"
           className="warda-legal-inline-link"
           onClick={openCookieSettings}
         >
           Cookie Settings
-        </button>
-        , available in the footer on every page.
-      </p>
-      <p>
-        Withdrawing consent must be as easy as giving it. It will not affect
-        processing that took place lawfully before withdrawal.
+        </button>{" "}
+        in the footer on every page. If our Cookie Policy version changes, you
+        will be prompted to review your preferences again.
       </p>
 
-      <h2>5. How to block or delete cookies in your browser</h2>
+      <h2>5. Browser controls</h2>
       <p>
-        You can usually view, block or delete cookies through your
-        browser&apos;s privacy or security settings. The exact steps depend on
-        your browser version.
-      </p>
-      <ul>
-        <li>
-          <strong>Google Chrome:</strong> Settings → Privacy and security →
-          Third-party cookies or Site settings → See all site data and
-          permissions.
-        </li>
-        <li>
-          <strong>Microsoft Edge:</strong> Settings → Cookies and site
-          permissions → Manage and delete cookies and site data.
-        </li>
-        <li>
-          <strong>Mozilla Firefox:</strong> Settings → Privacy &amp; Security →
-          Cookies and Site Data.
-        </li>
-        <li>
-          <strong>Safari on macOS:</strong> Safari → Settings → Privacy → Manage
-          Website Data.
-        </li>
-        <li>
-          <strong>Safari on iPhone/iPad:</strong> Settings → Apps → Safari →
-          Advanced → Website Data.
-        </li>
-      </ul>
-      <p>
-        Blocking all cookies or clearing website storage may affect account
-        login, saved preferences, shopping-basket functionality or other website
-        features.
-      </p>
-      <p>
-        Browser controls do not necessarily withdraw consent recorded separately
-        by a website. Where a consent mechanism is provided, use the
-        website&apos;s own settings as well.
+        You can also view, block, or delete cookies in your browser settings
+        (Chrome, Edge, Firefox, Safari). Blocking strictly necessary cookies may
+        prevent login, shopping cart persistence, or checkout from functioning.
       </p>
 
-      <h2>6. Third-party technologies</h2>
+      <h2>6. Contact</h2>
       <p>
-        [LIST EACH VERIFIED THIRD-PARTY COOKIE OR SIMILAR TECHNOLOGY, ITS
-        PROVIDER, PURPOSE AND DURATION. IF NONE ARE USED, STATE THIS ONLY AFTER
-        VERIFYING THE LIVE SITE.]
+        Questions about this Cookie Policy:{" "}
+        <strong>{OPERATOR_CONFIG.privacyEmail}</strong>.
       </p>
-
-      <h2>7. Changes and contact</h2>
-      <p>
-        We may update this policy when the website&apos;s technologies change.
-        The latest update date is shown at the top of this page.
-      </p>
-      <p>Questions about this policy: alwardaperf@gmail.com.</p>
     </>
   );
 }
 
-function ReturnsRefundsContent() {
+function ReturnsRefundsContent({ meta }) {
   return (
     <>
       <p>
-        <strong>Version:</strong> 1.0
+        <strong>Version:</strong> {meta.version}
         <br />
-        <strong>Last updated:</strong> [DATE]
+        <strong>Last updated:</strong> {meta.lastUpdated}
       </p>
 
-      <h2>1. Your right to withdraw</h2>
+      <h2>1. Statutory 14-day right of withdrawal</h2>
       <p>
-        If you are a consumer purchasing online, you generally have the right to
-        withdraw from your purchase within 14 days without giving a reason,
-        subject to statutory exceptions.
+        Under EU Consumer Rights Directive 2011/83/EU and the Bulgarian Consumer
+        Protection Act (ЗЗП), consumers purchasing online have the right to
+        withdraw from the contract within <strong>14 calendar days</strong>{" "}
+        without giving any reason, subject to the narrow statutory exception
+        below.
       </p>
       <p>
-        For goods, the withdrawal period generally begins on the day you or a
-        third party indicated by you, other than the carrier, acquires physical
-        possession of the goods.
+        The 14-day period begins on the day you (or a third party indicated by
+        you, other than the carrier) acquire physical possession of the goods
+        (or the last item in a multi-item order).
       </p>
       <p>
-        To exercise your right of withdrawal, you must inform us of your
-        decision through an unequivocal statement.
+        To exercise your right of withdrawal, send an unequivocal statement
+        (for example, by email or using the optional Model Withdrawal Form
+        below) to:
       </p>
-      <p>Contact:</p>
+      <div className="warda-legal-card">
+        <p>
+          <strong>Recipient:</strong> {OPERATOR_CONFIG.legalName} (
+          {OPERATOR_CONFIG.tradingName})
+          <br />
+          <strong>Email:</strong> {OPERATOR_CONFIG.returnsEmail}
+          <br />
+          <strong>Postal address:</strong> {OPERATOR_CONFIG.postalAddress}
+          <br />
+          <strong>Telephone:</strong> {OPERATOR_CONFIG.phone}
+        </p>
+      </div>
+
+      <h2>2. Returning goods &amp; return shipping costs</h2>
       <p>
-        alwardaperf@gmail.com
-        <br />
-        [RETURN POSTAL ADDRESS]
+        You must send back or hand over the goods without undue delay and no
+        later than <strong>14 days</strong> from the day you notify us of your
+        withdrawal.
+      </p>
+      <p>
+        <strong>Direct cost of return:</strong> Unless the product is defective,
+        damaged, or incorrect, the consumer bears the direct cost of returning
+        the goods (Article 14(1) Directive 2011/83/EU). Because perfumes are
+        fragile glass bottles containing alcohol, please pack returns securely
+        and use a carrier that lawfully accepts fragrance parcels.
+      </p>
+      <p>
+        You are only liable for any diminished value of the goods resulting from
+        handling other than what is necessary to establish the nature,
+        characteristics, and functioning of the goods.
       </p>
 
-      <h2>2. Returning products</h2>
+      <h2>3. Sealed cosmetics and hygiene exception (Article 16(e))</h2>
       <p>
-        After notifying us of your withdrawal, you must send or hand over the
-        goods without undue delay and no later than 14 days from the day on
-        which you informed us of your decision to withdraw, unless applicable
-        law provides otherwise.
+        Perfumes are <strong>not</strong> categorically non-returnable. Under
+        Article 16(e) of Directive 2011/83/EU and Article 57(5) of the Bulgarian
+        Consumer Protection Act, the right of withdrawal is excluded{" "}
+        <strong>only</strong> for sealed goods which are not suitable for return
+        for reasons of health protection or hygiene{" "}
+        <strong>and which were unsealed after delivery</strong>.
       </p>
-      <p>
-        You may be responsible for the direct cost of returning the goods where
-        the law permits this and where you were properly informed before the
-        purchase.
-      </p>
-      <p>
-        You are responsible for any diminished value resulting from handling
-        beyond what is necessary to establish the nature, characteristics and
-        functioning of the goods, subject to applicable law.
-      </p>
-
-      <h2>3. Sealed cosmetics and hygiene exceptions</h2>
-      <p>
-        Certain sealed goods may be excluded from the right of withdrawal after
-        delivery if they are not suitable for return for reasons of health
-        protection or hygiene and were unsealed after delivery.
-      </p>
-      <p>
-        This exception applies only where the legal conditions are satisfied.
-      </p>
-      <p>
-        It does not mean that every perfume or cosmetic product is automatically
-        non-returnable.
-      </p>
-      <p>
-        The exception does not remove rights relating to defective, damaged,
-        incorrect or non-conforming goods.
-      </p>
+      <ul>
+        <li>
+          Unopened, factory-sealed perfumes remain eligible for 14-day
+          withdrawal.
+        </li>
+        <li>
+          Where a factory hygiene/integrity seal on a cosmetic product has been
+          broken or the fragrance atomiser has been unsealed/used after delivery
+          such that the product cannot be hygienically resold, the statutory
+          exception may apply.
+        </li>
+        <li>
+          This exception <strong>never</strong> affects your rights regarding
+          defective, damaged, leaked, incorrect, or non-conforming products.
+        </li>
+      </ul>
 
       <h2>4. Refunds</h2>
       <p>
-        Where a valid withdrawal applies, we will reimburse payments received
-        from you, including the cost of standard delivery where required by law.
+        For valid withdrawals, we reimburse all payments received from you,
+        including the cost of standard outbound delivery (excluding extra costs
+        if you chose a non-standard delivery method), without undue delay and no
+        later than <strong>14 days</strong> from the day we are informed of your
+        withdrawal.
       </p>
       <p>
         We may withhold reimbursement until we have received the goods back or
-        you have supplied evidence of having sent them back, whichever occurs
-        first, unless applicable law requires otherwise.
-      </p>
-      <p>
-        Refunds will be made using the same payment method used for the original
-        transaction unless you expressly agree otherwise and provided that no
-        additional fees arise for you.
-      </p>
-      <p>
-        Where the law permits, the reimbursement of additional delivery costs
-        resulting from your choice of a more expensive delivery method is not
-        required.
+        you have supplied evidence of having sent them back, whichever is
+        earliest. Refunds are issued via the same payment method used for the
+        original transaction (PayPal) with no refund fees charged to you.
       </p>
 
-      <h2>5. Defective, damaged or incorrect products</h2>
+      <h2>5. Defective, damaged, or incorrect products &amp; 2-year guarantee</h2>
       <p>
-        If you receive a damaged, defective, incorrect or non-conforming
-        product, contact us as soon as reasonably possible.
-      </p>
-      <p>Provide:</p>
-      <ul>
-        <li>Your order number.</li>
-        <li>A description of the problem.</li>
-        <li>Photographs where relevant.</li>
-      </ul>
-      <p>This information helps us investigate the issue.</p>
-      <p>Your statutory consumer rights remain unaffected.</p>
-
-      <h2>6. Legal guarantee</h2>
-      <p>
-        Consumers benefit from the mandatory legal guarantee and conformity
-        remedies provided by applicable law.
-      </p>
-      <p>
-        The seller remains responsible for statutory conformity obligations.
-      </p>
-      <p>Nothing in this Policy limits mandatory consumer rights.</p>
-
-      <h2>7. How to contact us</h2>
-      <p>
-        Email: alwardaperf@gmail.com
-        <br />
-        Postal address: [RETURN POSTAL ADDRESS]
+        Consumers benefit from the mandatory <strong>2-year statutory legal
+        guarantee of conformity</strong> under Directive (EU) 2019/771 and
+        Bulgarian law. If you receive a damaged, leaked, defective, or incorrect
+        item, contact <strong>{OPERATOR_CONFIG.returnsEmail}</strong> with your
+        order number, a brief description, and photos where available. We will
+        provide the statutory remedies (repair, replacement, price reduction, or
+        full refund) at no cost to you.
       </p>
 
       <ModelWithdrawalFormBlock />
@@ -1252,138 +1172,115 @@ function ReturnsRefundsContent() {
   );
 }
 
-function ShippingContent() {
+function ShippingContent({ meta }) {
   return (
     <>
       <p>
-        <strong>Version:</strong> 1.0
+        <strong>Version:</strong> {meta.version}
         <br />
-        <strong>Last updated:</strong> [DATE]
+        <strong>Last updated:</strong> {meta.lastUpdated}
       </p>
 
-      <h2>1. Delivery destinations</h2>
-      <p>
-        Al-Warda delivers to the destinations currently available at checkout.
-      </p>
-      <p>
-        The countries available for delivery may change depending on courier
-        availability and operational restrictions.
-      </p>
-      <p>
-        Do not advertise delivery to a country unless the store can actually
-        fulfil orders to that destination.
-      </p>
+      <div className="warda-legal-card" role="note">
+        <p>
+          <strong>Shipping Contract Notice:</strong>{" "}
+          {OPERATOR_CONFIG.shippingContractStatus}
+        </p>
+      </div>
 
-      <h2>2. Delivery methods</h2>
-      <p>Available delivery methods are displayed during checkout.</p>
-      <p>The available options may depend on:</p>
+      <h2>1. Target delivery destinations</h2>
+      <p>
+        Al-Warda&apos;s initial sales and delivery destinations are:
+      </p>
       <ul>
-        <li>Destination country.</li>
-        <li>Delivery address.</li>
-        <li>Product availability.</li>
-        <li>Courier service.</li>
-        <li>Order characteristics.</li>
-      </ul>
-
-      <h2>3. Delivery costs</h2>
-      <p>
-        Delivery charges are displayed before the customer confirms the order.
-      </p>
-      <p>
-        The final order total includes the applicable delivery charges shown at
-        checkout.
-      </p>
-      <p>
-        No undisclosed delivery fee should be added after the order is
-        submitted.
-      </p>
-
-      <h2>4. Delivery estimates</h2>
-      <p>
-        Estimated delivery times will be displayed where reliable information is
-        available.
-      </p>
-      <p>
-        Delivery estimates are not guaranteed unless expressly confirmed as
-        guaranteed.
-      </p>
-      <p>The store must not display invented delivery times.</p>
-
-      <h2>5. Order processing</h2>
-      <p>
-        Orders are processed after the required order checks and payment steps.
-      </p>
-      <p>Processing may be affected by:</p>
-      <ul>
-        <li>Stock availability.</li>
-        <li>Payment confirmation.</li>
-        <li>Incorrect delivery details.</li>
-        <li>Courier restrictions.</li>
-        <li>Public holidays.</li>
-        <li>Circumstances outside our reasonable control.</li>
+        <li>
+          <strong>Bulgaria (BG)</strong>
+        </li>
+        <li>
+          <strong>Romania (RO)</strong>
+        </li>
+        <li>
+          <strong>Greece (GR)</strong>
+        </li>
       </ul>
       <p>
-        If a significant delay occurs, we will inform the customer and provide
-        the options required by applicable law.
+        Delivery to other countries (including Hungary) is currently{" "}
+        <strong>disabled</strong> until applicable shipping, tax, and regulatory
+        requirements are verified and explicitly enabled.
       </p>
 
-      <h2>6. Tracking</h2>
+      <h2>2. Courier partners &amp; fragrance transport compliance</h2>
       <p>
-        Where tracking is available, tracking information may be sent to the
-        customer using the contact details provided at checkout.
+        Alcohol-based perfumes are classified as flammable liquids (UN 1266,
+        Class 3) under road and air transport regulations (ADR / IATA). We are
+        currently finalizing written B2B courier agreements (evaluating{" "}
+        <strong>Econt</strong> and <strong>Speedy</strong> for road transport
+        under Limited Quantity conditions where permitted).
+      </p>
+      <p>
+        Specific courier services, delivery charges, and realistic transit
+        estimates will be published here and at checkout only after written
+        carrier approval and tariff confirmation. We do not advertise invented
+        delivery dates or unverified rates.
       </p>
 
-      <h2>7. Incorrect delivery information</h2>
+      <h2>3. Delivery costs &amp; order processing</h2>
       <p>
-        Customers are responsible for providing accurate delivery details.
+        When commercial shipping is enabled, exact delivery charges will be
+        shown transparently at checkout before you confirm your order. No
+        undisclosed shipping fee will ever be added after order submission.
       </p>
       <p>
-        If incorrect information causes a failed delivery, contact customer
-        support.
-      </p>
-      <p>
-        Any additional costs will be handled in accordance with applicable law
-        and the circumstances of the order.
+        Orders are processed only after verified payment capture. If a delay
+        occurs, we will notify you promptly and inform you of your statutory
+        cancellation and refund rights.
       </p>
 
-      <h2>8. Damaged parcels</h2>
+      <h2>4. Damaged parcels</h2>
       <p>
-        If a parcel appears damaged on delivery, customers should document the
-        damage and contact us.
+        If a parcel arrives visibly damaged or leaking, please document the
+        condition with photos and contact us at{" "}
+        <strong>{OPERATOR_CONFIG.contactEmail}</strong>. Risk of loss or damage
+        in transit remains with the seller until you acquire physical possession
+        of the goods, in accordance with EU and Bulgarian consumer law.
       </p>
-      <p>This does not limit statutory consumer rights.</p>
 
-      <h2>9. Contact</h2>
-      <p>For delivery questions:</p>
+      <h2>5. Contact</h2>
       <p>
-        alwardaperf@gmail.com
+        Email: {OPERATOR_CONFIG.contactEmail}
         <br />
-        [PHONE NUMBER, IF AVAILABLE]
+        Telephone: {OPERATOR_CONFIG.phone}
       </p>
     </>
   );
 }
 
-function LegalInformationContent() {
+function LegalInformationContent({ meta }) {
   return (
     <>
       <p>
-        <strong>Last updated:</strong> 3 December 2026
+        <strong>Version:</strong> {meta.version}
+        <br />
+        <strong>Last updated:</strong> {meta.lastUpdated}
       </p>
 
       <h2>1. Website operator</h2>
-      <p>This website, Al-Warda, is operated by:</p>
+      <p>
+        In accordance with the E-Commerce Directive (2000/31/EC) and the
+        Bulgarian Electronic Commerce Act (ЗЕТ), this website (
+        {OPERATOR_CONFIG.tradingName}) is operated by:
+      </p>
       <div className="warda-legal-card">
         <ul>
           <li>
-            <strong>Full legal name / operator name:</strong>{" "}
+            <strong>Full legal name / operator:</strong>{" "}
             {OPERATOR_CONFIG.legalName}
           </li>
           <li>
             <strong>Legal status:</strong> {OPERATOR_CONFIG.legalForm}
           </li>
           <li>
-            <strong>Postal address:</strong> {OPERATOR_CONFIG.postalAddress}
+            <strong>Address:</strong> {OPERATOR_CONFIG.postalAddress}
           </li>
           <li>
             <strong>Email address:</strong> {OPERATOR_CONFIG.contactEmail}
@@ -1393,91 +1290,112 @@ function LegalInformationContent() {
           </li>
         </ul>
       </div>
+      <p>{OPERATOR_CONFIG.postalAddressNote}</p>
 
-      <h2>2. Registration details</h2>
+      <h2>2. Commercial registration &amp; NRA e-shop status</h2>
       <ul>
         <li>
-          <strong>Register:</strong> {OPERATOR_CONFIG.commercialRegister}
+          <strong>Commercial Register:</strong>{" "}
+          {OPERATOR_CONFIG.commercialRegister}
         </li>
         <li>
-          <strong>Registration number:</strong>{" "}
+          <strong>Registration number (EIK / BULSTAT):</strong>{" "}
           {OPERATOR_CONFIG.registrationNumber}
+        </li>
+        <li>
+          <strong>NRA e-shop registration (Ordinance N-18):</strong>{" "}
+          {OPERATOR_CONFIG.nraEshopRegistration}
         </li>
       </ul>
 
       <h2>3. VAT information</h2>
       <ul>
         <li>
-          <strong>VAT identification number:</strong> {OPERATOR_CONFIG.vatNumber}
+          <strong>VAT identification number:</strong>{" "}
+          {OPERATOR_CONFIG.vatNumber}
         </li>
       </ul>
       <p>
-        Al-Warda is currently in its pre-launch demand-testing stage prior to
-        company registration. No commercial sales, orders, or payments are
-        currently accepted. Official company registration and VAT details (if
-        applicable) will be published here before any commercial sales begin.
+        Official Bulgarian company registration (EIK), VAT identification
+        number (once registered), and NRA e-shop registration status will be
+        updated on this page prior to accepting live public commercial orders.
       </p>
 
-      <h2>4. Responsible for website content</h2>
-      <p>The website is operated by the person or entity identified above.</p>
-      <p>
-        For questions about the website or its content, contact:{" "}
-        {OPERATOR_CONFIG.contactEmail}.
-      </p>
-
-      <h2>5. Prices and delivery</h2>
-      <p>
-        Where prices are displayed, the applicable taxes and delivery costs will
-        be identified before the customer places an order, as required by
-        applicable law. The final amount payable and any delivery charges will
-        be shown during checkout before the order is submitted.
-      </p>
-      <p>[ADAPT THIS SECTION TO THE ACTUAL CHECKOUT AND TAX TREATMENT.]</p>
-
-      <h2>6. Related legal documents</h2>
+      <h2>4. Supervisory authorities</h2>
       <ul>
         <li>
-          Privacy Policy: <Link to="/privacy-policy">/privacy-policy</Link>
+          <strong>Consumer protection:</strong> Commission for Consumer
+          Protection (КЗП / KZP) —{" "}
+          <a href="https://kzp.bg/" target="_blank" rel="noopener noreferrer">
+            https://kzp.bg/
+          </a>
         </li>
         <li>
-          Cookie Policy: <Link to="/cookie-policy">/cookie-policy</Link>
+          <strong>Data protection:</strong> Commission for Personal Data
+          Protection (КЗЛД / CPDP) —{" "}
+          <a href="https://cpdp.bg/" target="_blank" rel="noopener noreferrer">
+            https://cpdp.bg/
+          </a>
+        </li>
+      </ul>
+
+      <h2>5. Related legal documents</h2>
+      <ul>
+        <li>
+          <Link to="/terms">Terms and Conditions</Link>
         </li>
         <li>
-          Terms of Sale: <Link to="/terms">/terms</Link>
+          <Link to="/privacy-policy">Privacy Policy</Link>
         </li>
         <li>
-          Returns and withdrawal information:{" "}
-          <Link to="/returns-refunds">/returns-refunds</Link>
+          <Link to="/cookie-policy">Cookie Policy</Link>
         </li>
-        <li>Accessibility Statement: [LINK, IF AVAILABLE]</li>
+        <li>
+          <Link to="/returns-refunds">Returns and Refunds</Link>
+        </li>
+        <li>
+          <Link to="/shipping">Shipping and Delivery</Link>
+        </li>
+        <li>
+          <Link to="/contact">Contact</Link>
+        </li>
       </ul>
     </>
   );
 }
 
-function ContactLegalContent() {
+function ContactLegalContent({ meta }) {
   return (
     <>
-      <h2>Customer Support</h2>
       <p>
-        For questions about products, orders, payments, delivery, returns or
-        other matters, contact us:
+        <strong>Version:</strong> {meta.version}
+        <br />
+        <strong>Last updated:</strong> {meta.lastUpdated}
+      </p>
+
+      <h2>Customer Support &amp; Inquiries</h2>
+      <p>
+        For questions about products, orders, payments, delivery, returns,
+        complaints, or privacy requests, contact us using the confirmed details
+        below:
       </p>
       <div className="warda-legal-card">
         <p>
-          <strong>Email:</strong> alwardaperf@gmail.com
+          <strong>Operator:</strong> {OPERATOR_CONFIG.legalName} (
+          {OPERATOR_CONFIG.tradingName})
           <br />
-          <strong>Telephone:</strong> [PHONE NUMBER, IF AVAILABLE]
+          <strong>Email:</strong> {OPERATOR_CONFIG.contactEmail}
           <br />
-          <strong>Postal address:</strong> [POSTAL ADDRESS]
-        </p>
-        <p>
-          <strong>Customer support availability:</strong> [CONFIRMED WORKING
-          HOURS]
+          <strong>Telephone:</strong> {OPERATOR_CONFIG.phone}
+          <br />
+          <strong>Postal address:</strong> {OPERATOR_CONFIG.postalAddress}
+          <br />
+          <strong>Support availability:</strong> {OPERATOR_CONFIG.workingHours}
         </p>
       </div>
       <p>
-        We aim to respond to customer inquiries as soon as reasonably possible.
+        We aim to respond to customer inquiries promptly and handle statutory
+        GDPR and consumer requests within applicable legal timeframes.
       </p>
     </>
   );
@@ -1509,7 +1427,7 @@ export default function LegalPage({ slug }) {
           <h1 className="warda-legal-title">{meta.title}</h1>
           <DraftStatusBanner meta={meta} />
           <div className="warda-legal-body">
-            <ContentComponent />
+            <ContentComponent meta={meta} />
           </div>
         </article>
       </div>

@@ -746,7 +746,9 @@ test("Phase 1/3/6/9: KV revocation across instances, missing secret/KV fail-clos
   assert.ok(!csp.includes("unsafe-eval"));
   assert.ok(!csp.includes("fonts.googleapis.com"));
   assert.ok((htmlRes.headers.get("strict-transport-security") || "").includes("max-age=31536000"));
-  assert.ok((htmlRes.headers.get("permissions-policy") || "").includes("payment=()"));
+  const permPolicy = htmlRes.headers.get("permissions-policy") || "";
+  assert.ok(permPolicy.includes("camera=()") && permPolicy.includes("microphone=()"));
+  assert.ok(permPolicy.includes('payment=(self "https://www.paypal.com" "https://www.sandbox.paypal.com")'));
 });
 
 import {
@@ -1111,8 +1113,11 @@ test("Phase 5 & 7: Pre-launch notification API validates email & explicit consen
 });
 
 import {
+  LAUNCH_STAGE,
   OPERATOR_CONFIG,
+  evaluateLaunchReadiness,
   getMissingOperatorFields,
+  isDestinationCountryAllowed,
   isOperatorIdentityConfirmed,
 } from "../src/data/operatorConfig.js";
 import {
@@ -1121,24 +1126,22 @@ import {
   getStoredSessionUtm,
 } from "../src/utils/utmAttribution.js";
 
-test("Final Pre-Launch Remediation: centralized operatorConfig stays honest (unregistered) & in-memory UTM attribution never touches sessionStorage", () => {
-  // 1. Operator config does not invent details and flags missing operator fields
+test("Authoritative operatorConfig: confirmed owner details without fabricated EIK/VAT/EGN & in-memory UTM attribution never touches sessionStorage", () => {
+  // 1. Operator config reflects confirmed owner identity while staying honest about pending company registration
   assert.equal(OPERATOR_CONFIG.isPreLaunchMode, false);
   assert.equal(OPERATOR_CONFIG.isRegisteredCompany, false);
-  assert.equal(isOperatorIdentityConfirmed(OPERATOR_CONFIG), false);
-  assert.deepEqual(getMissingOperatorFields(OPERATOR_CONFIG), [
-    "legalName",
-    "postalAddress",
-  ]);
-  assert.equal(
-    isOperatorIdentityConfirmed({
-      legalName: "Example Operator",
-      postalAddress: "Main St 1, Sofia, Bulgaria",
-      contactEmail: "contact@example.com",
-      privacyEmail: "privacy@example.com",
-    }),
-    true,
-  );
+  assert.equal(OPERATOR_CONFIG.launchStage, LAUNCH_STAGE.LEGAL_SETUP_IN_PROGRESS);
+  assert.equal(isOperatorIdentityConfirmed(OPERATOR_CONFIG), true);
+  assert.deepEqual(getMissingOperatorFields(OPERATOR_CONFIG), []);
+  assert.equal(OPERATOR_CONFIG.contactEmail, "alwardaperf@gmail.com");
+  assert.equal(OPERATOR_CONFIG.phone, "+359879485078");
+  assert.equal(isDestinationCountryAllowed("BG"), true);
+  assert.equal(isDestinationCountryAllowed("RO"), true);
+  assert.equal(isDestinationCountryAllowed("GR"), true);
+  assert.equal(isDestinationCountryAllowed("HU"), false);
+  const readiness = evaluateLaunchReadiness(OPERATOR_CONFIG);
+  assert.equal(readiness.canAcceptLivePublicOrders, false);
+  assert.ok(readiness.blockers.length >= 3);
 
   // 2. In-memory UTM attribution survives SPA navigation, rejects unsafe values, never writes sessionStorage, and resets on full reload
   const prevSS = globalThis.sessionStorage;
@@ -1292,4 +1295,467 @@ test("Audit Round 2: fail-closed KV (503), oversized email/body/honeypot rejecti
     prelaunchSrc.includes("automatically deleted 30 days after"),
     "PreLaunchNotify retention wording must state 30 days after submission",
   );
+});
+
+test("Compliance Implementation: cookie policy version invalidation, 7-route legal SSR, readiness API, country gate (BG/RO/GR only, HU blocked), and server-side cosmetics gate", async () => {
+  // 1. Cookie consent version change invalidates stale consent records
+  const prevLS = globalThis.localStorage;
+  globalThis.localStorage = createMockStorage();
+  try {
+    globalThis.localStorage.setItem(
+      COOKIE_CONSENT_KEY,
+      JSON.stringify({
+        version: "0.9-stale",
+        timestamp: "2026-01-01T00:00:00Z",
+        necessary: true,
+        analytics: true,
+        marketing: true,
+        decision: "accept_all",
+      }),
+    );
+    assert.equal(getCookieConsent(), null, "Stale consent policy version must be invalidated");
+    assert.equal(hasConsentFor("analytics"), false);
+    assert.equal(hasConsentFor("marketing"), false);
+  } finally {
+    globalThis.localStorage = prevLS;
+  }
+
+  // 2. All 7 legal routes return SSR HTML with confirmed owner contact & zero raw [PLACEHOLDER] tokens
+  const indexHtml = fs.readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const ssrEnv = {
+    ASSETS: {
+      fetch: async () =>
+        new Response(indexHtml, {
+          status: 200,
+          headers: { "Content-Type": "text/html; charset=utf-8" },
+        }),
+    },
+  };
+  for (const page of LEGAL_PAGE_REGISTRY) {
+    const res = await worker.fetch(
+      new Request(`https://al-warda.egor-grebennykov.workers.dev${page.route}`),
+      ssrEnv,
+      {},
+    );
+    assert.equal(res.status, 200, `Expected 200 for ${page.route}`);
+    const html = await res.text();
+    assert.ok(html.includes(`<h1>${page.title}</h1>`), `SSR missing H1 on ${page.route}`);
+    assert.ok(html.includes("alwardaperf@gmail.com"), `SSR missing confirmed email on ${page.route}`);
+    assert.ok(!/\[[A-Z][A-Z0-9 _/,-]{3,}\]/.test(html), `SSR must not expose raw bracketed placeholders on ${page.route}`);
+  }
+
+  // 3. GET /api/store/readiness exposes structured readiness status and blockers
+  const readyRes = await worker.fetch(
+    new Request("https://al-warda.egor-grebennykov.workers.dev/api/store/readiness"),
+    {},
+    {},
+  );
+  assert.equal(readyRes.status, 200);
+  const readyJson = await readyRes.json();
+  assert.equal(readyJson.canAcceptLivePublicOrders, false);
+  assert.deepEqual(readyJson.supportedCountries, ["BG", "RO", "GR"]);
+  assert.deepEqual(readyJson.disabledCountries, ["HU"]);
+  assert.ok(Array.isArray(readyJson.blockers) && readyJson.blockers.length >= 3);
+
+  // 4. Server-side country gate (blocks HU) & Cosmetics Regulation (EC) 1223/2009 gate on POST /api/orders
+  const prevFetch = globalThis.fetch;
+  const env = {
+    SESSION_SECRET: "test-hmac-secret-compliance-gates",
+    NHOST_GRAPHQL_URL: "https://mock-nhost.local/v1/graphql",
+    NHOST_ADMIN_SECRET: "mock-admin-secret",
+    REQUIRE_COSMETICS_COMPLIANCE: "true",
+  };
+  const token = await signSessionToken(
+    { id: "buyer-bg-1", email: "buyer@example.com", status: "user", roles: ["user"] },
+    env,
+  );
+  const cookie = `alwarda_session=${encodeURIComponent(token)}`;
+
+  const verifiedStock = {
+    id: 201,
+    name: "Verified Perfume 100ml",
+    price: 55.0,
+    in_stock: true,
+    info: {
+      cosmeticsCompliance: {
+        inciIngredients: "Alcohol Denat., Parfum, Aqua",
+        responsiblePersonName: "Verified EU RP GmbH",
+        responsiblePersonAddress: "Am Burgberg 1, 76777 Neupotz, Germany",
+        countryOfOrigin: "UAE",
+        batchNumber: "BATCH-2026-01",
+        paoOrExpiry: "36M",
+        warnings: "Flammable. Keep away from heat and flame.",
+        manufacturerName: "Lattafa Perfumes Ind. LLC",
+        supplierName: "Luxus Aroma GmbH",
+        proofOfPurchaseRef: "INV-2026-0001",
+        labelPhotoUrls: ["https://internal.local/labels/201.jpg"],
+        verified: true,
+        verifiedBy: "owner",
+        verifiedAt: "2026-12-06T12:00:00Z",
+      },
+    },
+  };
+  const unverifiedStock = {
+    id: 202,
+    name: "Unverified Perfume 100ml",
+    price: 49.0,
+    in_stock: true,
+    info: {},
+  };
+
+  globalThis.fetch = async (_url, opts) => {
+    const body = JSON.parse(opts.body);
+    if (body.query.includes("OrderStocks")) {
+      const requestedIds = body.variables?.ids || [];
+      const rows = [verifiedStock, unverifiedStock].filter((s) => requestedIds.includes(s.id));
+      return new Response(JSON.stringify({ data: { stocks: rows } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (body.query.includes("InsertOrder")) {
+      return new Response(JSON.stringify({ data: { insert_orders_in_progress_one: { id: "uuid-ok-201" } } }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    return new Response(JSON.stringify({ data: {} }), { status: 200 });
+  };
+
+  try {
+    // 4a. Unverified SKU is blocked (400 PRODUCT_COMPLIANCE_NOT_VERIFIED)
+    const unverifiedRes = await worker.fetch(
+      new Request("https://al-warda.egor-grebennykov.workers.dev/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie },
+        body: JSON.stringify({
+          items: [{ id: 202, quantity: 1 }],
+          paymentMethod: "cash_on_delivery",
+          address: { country: "Bulgaria", countryIso: "BG", city: "Sofia", street: "Vitosha 1" },
+          consents: { terms: { accepted: true, version: "1.1" } },
+          idempotencyKey: "idem-unverified-202",
+        }),
+      }),
+      env,
+      {},
+    );
+    assert.equal(unverifiedRes.status, 400);
+    const unverifiedJson = await unverifiedRes.json();
+    assert.equal(unverifiedJson.code, "PRODUCT_COMPLIANCE_NOT_VERIFIED");
+    assert.deepEqual(unverifiedJson.unverifiedStockIds, [202]);
+
+    // 4b. Verified SKU to Hungary (HU) is blocked (400 UNSUPPORTED_DESTINATION_COUNTRY)
+    const huRes = await worker.fetch(
+      new Request("https://al-warda.egor-grebennykov.workers.dev/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie },
+        body: JSON.stringify({
+          items: [{ id: 201, quantity: 1 }],
+          paymentMethod: "cash_on_delivery",
+          address: { country: "Hungary", countryIso: "HU", city: "Budapest", street: "Andrassy 1" },
+          consents: { terms: { accepted: true, version: "1.1" } },
+          idempotencyKey: "idem-hu-blocked-201",
+        }),
+      }),
+      env,
+      {},
+    );
+    assert.equal(huRes.status, 400);
+    const huJson = await huRes.json();
+    assert.equal(huJson.code, "UNSUPPORTED_DESTINATION_COUNTRY");
+    assert.equal(huJson.countryCode, "HU");
+
+    // 4c. Verified SKU to Greece (GR) succeeds (201)
+    const grRes = await worker.fetch(
+      new Request("https://al-warda.egor-grebennykov.workers.dev/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie },
+        body: JSON.stringify({
+          items: [{ id: 201, quantity: 1 }],
+          paymentMethod: "cash_on_delivery",
+          address: { country: "Greece", countryIso: "GR", city: "Thessaloniki", street: "Tsimiski 10" },
+          consents: { terms: { accepted: true, version: "1.1" } },
+          idempotencyKey: "idem-gr-ok-201",
+        }),
+      }),
+      env,
+      {},
+    );
+    assert.equal(grRes.status, 201);
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});
+
+test("Post-Implementation Hardening E2E: production CoD blocked, PayPal direct-API unverified SKU & HU blocked, live webhook uses api-m.paypal.com, failed capture marks payment_failed, and capture sends Resend order_confirmation", async () => {
+  const prevFetch = globalThis.fetch;
+  const sharedKv = createMemoryRevocationKv();
+  const prodEnv = {
+    ENVIRONMENT: "production",
+    PAYPAL_ENVIRONMENT: "sandbox", // simulates wrangler.jsonc var while prod runtime enforces live
+    SESSION_SECRET: "prod-hardening-secret-xyz",
+    SESSION_REVOCATION_KV: sharedKv,
+    NHOST_GRAPHQL_URL: "https://mock-nhost.local/v1/graphql",
+    NHOST_ADMIN_SECRET: "mock-admin-secret",
+    PAYPAL_LIVE_CLIENT_ID: "live-client-id-abc",
+    PAYPAL_LIVE_CLIENT_SECRET: "live-secret-xyz",
+    PAYPAL_LIVE_WEBHOOK_ID: "WH-LIVE-123",
+    RESEND_API_KEY: "re_mock_live_key",
+  };
+  const token = await signSessionToken(
+    { id: "cust-prod-1", firstName: "Maria", email: "maria@example.com", status: "user", roles: ["user"] },
+    prodEnv,
+  );
+  const cookie = `alwarda_session=${encodeURIComponent(token)}`;
+
+  const verifiedStock = {
+    id: 301,
+    name: "Lattafa Khamrah Verified 100ml",
+    price: 35.0,
+    in_stock: true,
+    info: {
+      cosmeticsCompliance: {
+        inciIngredients: "Alcohol Denat., Parfum, Aqua",
+        responsiblePersonName: "EU RP GmbH",
+        responsiblePersonAddress: "Am Burgberg 1, 76777 Neupotz, Germany",
+        countryOfOrigin: "UAE",
+        batchNumber: "B2026-301",
+        paoOrExpiry: "36M",
+        warnings: "Flammable. Keep away from heat.",
+        manufacturerName: "Lattafa Perfumes",
+        supplierName: "Luxus Aroma GmbH",
+        proofOfPurchaseRef: "INV-2026-301",
+        labelPhotoUrls: ["https://internal.local/301.jpg"],
+        verified: true,
+        verifiedBy: "owner",
+        verifiedAt: "2026-12-06T12:00:00Z",
+      },
+    },
+  };
+  const unverifiedStock = {
+    id: 302,
+    name: "Unverified Perfume 100ml",
+    price: 30.0,
+    in_stock: true,
+    info: {},
+  };
+
+  let webhookVerifyUrlCalled = null;
+  let resendEmailPayload = null;
+  let captureShouldFailAmount = false;
+  let lastCreatedTotal = "0.00";
+  const waitUntilPromises = [];
+
+  globalThis.fetch = async (url, opts = {}) => {
+    const u = String(url);
+    if (u === "https://api-m.paypal.com/v1/oauth2/token") {
+      return new Response(JSON.stringify({ access_token: "live-pp-token", expires_in: 3600 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (u === "https://api-m.paypal.com/v2/checkout/orders") {
+      const b = JSON.parse(opts.body);
+      lastCreatedTotal = b.purchase_units[0].amount.value;
+      return new Response(JSON.stringify({ id: "PP-LIVE-ORD-301", status: "CREATED" }), {
+        status: 201,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (u === "https://api-m.paypal.com/v2/checkout/orders/PP-LIVE-ORD-301/capture") {
+      return new Response(
+        JSON.stringify({
+          id: "PP-LIVE-ORD-301",
+          status: captureShouldFailAmount ? "DECLINED" : "COMPLETED",
+          purchase_units: [
+            {
+              payments: {
+                captures: [
+                  {
+                    id: "PP-LIVE-CAP-301",
+                    status: captureShouldFailAmount ? "DECLINED" : "COMPLETED",
+                    amount: {
+                      currency_code: "EUR",
+                      value: captureShouldFailAmount ? "0.01" : lastCreatedTotal,
+                    },
+                  },
+                ],
+              },
+            },
+          ],
+        }),
+        { status: 201, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    if (u.endsWith("/v1/notifications/verify-webhook-signature")) {
+      webhookVerifyUrlCalled = u;
+      return new Response(JSON.stringify({ verification_status: "SUCCESS" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    if (u === "https://api.resend.com/emails") {
+      resendEmailPayload = JSON.parse(opts.body);
+      return new Response(JSON.stringify({ id: "re_msg_301" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    const body = JSON.parse(opts.body || "{}");
+    if (body.query?.includes("OrderStocks")) {
+      const ids = body.variables?.ids || [];
+      return new Response(
+        JSON.stringify({ data: { stocks: [verifiedStock, unverifiedStock].filter((s) => ids.includes(s.id)) } }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    if (body.query?.includes("InsertOrder")) {
+      return new Response(
+        JSON.stringify({ data: { insert_orders_in_progress_one: { id: "uuid-live-301" } } }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    if (body.query?.includes("UpdateOrderContent")) {
+      return new Response(
+        JSON.stringify({ data: { update_orders_in_progress_by_pk: { id: "uuid-live-301" } } }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      );
+    }
+    return new Response(JSON.stringify({ data: {} }), { status: 200 });
+  };
+
+  try {
+    // 1. Direct POST /api/orders with cash_on_delivery is blocked in production
+    const codRes = await worker.fetch(
+      new Request("https://al-warda.egor-grebennykov.workers.dev/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie },
+        body: JSON.stringify({
+          items: [{ id: 301, quantity: 1 }],
+          paymentMethod: "cash_on_delivery",
+          address: { country: "Bulgaria", countryIso: "BG", city: "Sofia", street: "Vitosha 1" },
+          consents: { terms: { accepted: true, version: "1.1" } },
+          idempotencyKey: "prod-cod-block-1",
+        }),
+      }),
+      prodEnv,
+      {},
+    );
+    assert.equal(codRes.status, 400);
+    assert.equal((await codRes.json()).code, "PAYMENT_METHOD_NOT_ENABLED");
+
+    // 2. Direct POST /api/payments/paypal/create-order with unverified SKU is blocked in production
+    const unvPpRes = await worker.fetch(
+      new Request("https://al-warda.egor-grebennykov.workers.dev/api/payments/paypal/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie },
+        body: JSON.stringify({
+          items: [{ id: 302, quantity: 1 }],
+          address: { country: "Bulgaria", countryIso: "BG", city: "Sofia", street: "Vitosha 1" },
+          consents: { terms: { accepted: true, version: "1.1" } },
+          idempotencyKey: "prod-pp-unverified-302",
+        }),
+      }),
+      prodEnv,
+      {},
+    );
+    assert.equal(unvPpRes.status, 400);
+    assert.equal((await unvPpRes.json()).code, "PRODUCT_COMPLIANCE_NOT_VERIFIED");
+
+    // 3. Direct POST /api/payments/paypal/create-order to Hungary (HU) is blocked
+    const huPpRes = await worker.fetch(
+      new Request("https://al-warda.egor-grebennykov.workers.dev/api/payments/paypal/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie },
+        body: JSON.stringify({
+          items: [{ id: 301, quantity: 1 }],
+          address: { country: "Hungary", countryIso: "HU", city: "Budapest", street: "Main 1" },
+          consents: { terms: { accepted: true, version: "1.1" } },
+          idempotencyKey: "prod-pp-hu-301",
+        }),
+      }),
+      prodEnv,
+      {},
+    );
+    assert.equal(huPpRes.status, 400);
+    assert.equal((await huPpRes.json()).code, "UNSUPPORTED_DESTINATION_COUNTRY");
+
+    // 4. Verified SKU to Romania (RO) succeeds -> create-order (201)
+    const createOkRes = await worker.fetch(
+      new Request("https://al-warda.egor-grebennykov.workers.dev/api/payments/paypal/create-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie },
+        body: JSON.stringify({
+          items: [{ id: 301, quantity: 1 }],
+          address: { recipientName: "Maria Popescu", country: "Romania", countryIso: "RO", city: "Bucharest", street: "Victoriei 10" },
+          consents: { terms: { accepted: true, version: "1.1" } },
+          idempotencyKey: "prod-pp-ro-301",
+        }),
+      }),
+      prodEnv,
+      {},
+    );
+    assert.equal(createOkRes.status, 201);
+
+    // 5. Failed/declined PayPal capture marks payment_failed (402) and does NOT send confirmation email
+    captureShouldFailAmount = true;
+    const failCapRes = await worker.fetch(
+      new Request("https://al-warda.egor-grebennykov.workers.dev/api/payments/paypal/capture-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie },
+        body: JSON.stringify({ paypalOrderId: "PP-LIVE-ORD-301" }),
+      }),
+      prodEnv,
+      { waitUntil: (p) => waitUntilPromises.push(p) },
+    );
+    assert.equal(failCapRes.status, 402);
+    assert.equal((await failCapRes.json()).order.paymentStatus, "payment_failed");
+    assert.equal(resendEmailPayload, null);
+
+    // 6. Successful PayPal capture marks payment_received (200) and dispatches Resend order_confirmation email
+    captureShouldFailAmount = false;
+    const okCapRes = await worker.fetch(
+      new Request("https://al-warda.egor-grebennykov.workers.dev/api/payments/paypal/capture-order", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", cookie },
+        body: JSON.stringify({ paypalOrderId: "PP-LIVE-ORD-301" }),
+      }),
+      prodEnv,
+      { waitUntil: (p) => waitUntilPromises.push(p) },
+    );
+    assert.equal(okCapRes.status, 200);
+    await Promise.all(waitUntilPromises);
+    assert.ok(resendEmailPayload, "Customer order confirmation email must be dispatched on paid capture");
+    assert.deepEqual(resendEmailPayload.to, ["maria@example.com"]);
+
+    // 7. Live webhook in production verifies against api-m.paypal.com (NOT sandbox)
+    const liveWhRes = await worker.fetch(
+      new Request("https://al-warda.egor-grebennykov.workers.dev/api/payments/paypal/webhook", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "paypal-auth-algo": "SHA256withRSA",
+          "paypal-cert-url": "https://api.paypal.com/v1/notifications/certs/CERT-LIVE",
+          "paypal-transmission-id": "tx-live-1",
+          "paypal-transmission-sig": "LIVE_SIG",
+          "paypal-transmission-time": "2026-12-06T14:00:00Z",
+        },
+        body: JSON.stringify({
+          id: "WH-LIVE-EVT-1",
+          event_type: "PAYMENT.CAPTURE.COMPLETED",
+          resource: { id: "PP-LIVE-CAP-301", supplementary_data: { related_ids: { order_id: "PP-LIVE-ORD-301" } } },
+        }),
+      }),
+      prodEnv,
+      {},
+    );
+    assert.equal(liveWhRes.status, 200);
+    assert.equal(
+      webhookVerifyUrlCalled,
+      "https://api-m.paypal.com/v1/notifications/verify-webhook-signature",
+      "Production live webhooks must verify against api-m.paypal.com",
+    );
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
 });

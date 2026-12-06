@@ -71,7 +71,7 @@ test("worker returns 404 and noindex for unknown page routes while serving SPA s
   assert.equal(res.headers.get("X-Robots-Tag"), "noindex, nofollow");
   assert.equal(res.headers.get("X-Frame-Options"), "DENY");
   assert.equal(res.headers.get("Strict-Transport-Security"), "max-age=31536000; includeSubDomains");
-  assert.equal(res.headers.get("Cross-Origin-Opener-Policy"), "same-origin");
+  assert.equal(res.headers.get("Cross-Origin-Opener-Policy"), "same-origin-allow-popups");
   assert.match(res.headers.get("Content-Security-Policy") || "", /frame-ancestors 'none'/);
   assert.match(res.headers.get("Content-Security-Policy") || "", /default-src 'self'/);
 });

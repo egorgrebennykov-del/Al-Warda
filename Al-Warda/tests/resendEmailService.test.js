@@ -3,6 +3,7 @@ import { after, afterEach, describe, it } from "node:test";
 import {
   ALLOWED_TEMPLATES,
   DEFAULT_RESEND_FROM,
+  TEST_RESEND_FROM,
   RESEND_API_URL,
   TEST_RESEND_RECIPIENT,
   renderEmailTemplate,
@@ -77,7 +78,7 @@ describe("resendEmailService", () => {
       assert.equal(options.method, "POST");
       assert.equal(options.headers.Authorization, "Bearer re_test_key");
       const body = JSON.parse(options.body);
-      assert.equal(body.from, DEFAULT_RESEND_FROM);
+      assert.equal(body.from, TEST_RESEND_FROM);
       assert.deepEqual(body.to, [TEST_RESEND_RECIPIENT]);
       assert.match(body.html, /123456/);
       return makeJsonResponse({ id: "msg_123" }, 200);
@@ -95,7 +96,7 @@ describe("resendEmailService", () => {
     assert.equal(result.success, true);
     assert.equal(result.provider, "resend");
     assert.equal(result.messageId, "msg_123");
-    assert.equal(result.from, DEFAULT_RESEND_FROM);
+    assert.equal(result.from, TEST_RESEND_FROM);
   });
 
   it("rejects invalid email addresses without calling fetch", async () => {

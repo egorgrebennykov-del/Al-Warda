@@ -2,9 +2,19 @@ import workerEnv from "./workerEnv.js";
 import {
   calculateBlazoShippingQuote,
   fetchBlazoStoreShippingConfig,
+  normalizeDeliveryCountryCode,
   BLAZO_API_URL,
   BLAZO_STORE_ID,
 } from "../utils/blazoDelivery.js";
+import {
+  COSMETICS_STATUS,
+  evaluateCosmeticsCompliance,
+} from "../utils/cosmeticsCompliance.js";
+import {
+  OPERATOR_CONFIG,
+  evaluateLaunchReadiness,
+  isDestinationCountryAllowed,
+} from "../src/data/operatorConfig.js";
 import { isGeneratedProductImage } from "../utils/generatedProductImage.js";
 import { pruneExpiredMessages } from "../utils/messageRetention.js";
 import { normalizeAnnouncement } from "../utils/announcements.js";
@@ -383,6 +393,7 @@ import {
 } from "./wardaAssistantService.js";
 import { sendGuestInquiryEmail } from "./emailService.js";
 import { handleEmailSendRoute, handleEmailTestRoute } from "./emailRoutes.js";
+import { sendResendEmail } from "./resendEmailService.js";
 import {
   getProductImageQueueStatus,
   deleteFailedProductItems,
@@ -484,9 +495,14 @@ function parseOrderItemRef(item = {}) {
 }
 
 async function resolveAuthoritativeOrderStocks(graphqlUrl, adminSecret, rawItems, options = {}) {
-  const { env = null, locale = "" } = options || {};
+  const { env = null, locale = "", bypassComplianceForAdminTest = false } = options || {};
   const isProdRetailPricing =
     String(env?.ENVIRONMENT || "").toLowerCase() === "production";
+  const explicitComplianceFlag = String(env?.REQUIRE_COSMETICS_COMPLIANCE || "").toLowerCase();
+  const enforceCosmeticsCompliance =
+    !bypassComplianceForAdminTest &&
+    (explicitComplianceFlag === "true" ||
+      (isProdRetailPricing && explicitComplianceFlag !== "false"));
   const refs = rawItems.map((it) => ({ item: it, ref: parseOrderItemRef(it) }));
   const ids = [...new Set(refs.map((r) => r.ref.numericId).filter(Boolean))];
   const slugs = [...new Set(refs.map((r) => r.ref.slug).filter(Boolean))];
@@ -578,6 +594,19 @@ async function resolveAuthoritativeOrderStocks(graphqlUrl, adminSecret, rawItems
     const sid = Number(dbItem.id);
     if (dbItem.in_stock === false || dbItem.info?.googleTrends?.hiddenFromSite) {
       return { error: `Product ${sid} is unavailable or out of stock`, status: 400 };
+    }
+    if (enforceCosmeticsCompliance) {
+      const complianceEval = evaluateCosmeticsCompliance(dbItem);
+      if (complianceEval.status !== COSMETICS_STATUS.VERIFIED) {
+        return {
+          error: `Product ${sid} has not completed EU Cosmetics Regulation (EC) No 1223/2009 verification and cannot be purchased yet.`,
+          code: "PRODUCT_COMPLIANCE_NOT_VERIFIED",
+          unverifiedStockIds: [sid],
+          missingLabelFields: complianceEval.missingLabelFields,
+          missingBusinessRecords: complianceEval.missingBusinessRecords,
+          status: 400,
+        };
+      }
     }
     const rawBasePrice = Number(dbItem.price);
     let unitPrice = rawBasePrice;
@@ -1907,6 +1936,17 @@ export default {
         }
       }
 
+      if (method === "GET" && pathname === "/api/store/readiness") {
+        const readiness = evaluateLaunchReadiness(OPERATOR_CONFIG);
+        return jsonResponse({
+          ok: true,
+          ...readiness,
+          supportedCountries: OPERATOR_CONFIG.supportedCountries.map((c) => c.code),
+          disabledCountries: OPERATOR_CONFIG.disabledCountries.map((c) => c.code),
+          paymentMethods: OPERATOR_CONFIG.supportedPaymentMethods,
+        });
+      }
+
       if (method === "POST" && pathname === "/api/orders") {
         if (String(env?.PRE_LAUNCH_MODE || "").toLowerCase() === "true") {
           return jsonResponse(
@@ -1925,6 +1965,19 @@ export default {
             return jsonResponse({ error: "Invalid order request body" }, 400);
           }
           const paymentMethod = String(body.paymentMethod || "cash_on_delivery");
+          const isProdOrderEnv = String(env?.ENVIRONMENT || "").toLowerCase() === "production";
+          const codExplicitlyEnabled =
+            String(env?.ENABLE_CASH_ON_DELIVERY || "").toLowerCase() === "true";
+          if (isProdOrderEnv && !codExplicitlyEnabled) {
+            return jsonResponse(
+              {
+                error:
+                  "Cash on delivery is not currently enabled. Please complete checkout via PayPal.",
+                code: "PAYMENT_METHOD_NOT_ENABLED",
+              },
+              400,
+            );
+          }
           if (paymentMethod !== "cash_on_delivery") {
             return jsonResponse(
               { error: "Only cash_on_delivery is currently enabled without a verified payment gateway" },
@@ -2024,12 +2077,40 @@ export default {
             locale: body.locale || "",
           });
           if (stockLookup.error) {
-            return jsonResponse({ error: stockLookup.error }, stockLookup.status || 400);
+            if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
+            return jsonResponse(
+              {
+                error: stockLookup.error,
+                ...(stockLookup.code ? { code: stockLookup.code } : {}),
+                ...(stockLookup.unverifiedStockIds
+                  ? { unverifiedStockIds: stockLookup.unverifiedStockIds }
+                  : {}),
+              },
+              stockLookup.status || 400,
+            );
           }
           const { itemsSubtotal, verifiedItems } = stockLookup;
 
-          // Server-side shipping calculation
+          // Server-side destination country & shipping validation (BG, RO, GR only; HU disabled)
           const addr = body.address && typeof body.address === "object" ? body.address : {};
+          const resolvedCountryCode = normalizeDeliveryCountryCode(
+            addr.country || "",
+            addr.countryIso || "",
+          );
+          if (!isDestinationCountryAllowed(resolvedCountryCode, OPERATOR_CONFIG)) {
+            if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
+            return jsonResponse(
+              {
+                error:
+                  resolvedCountryCode === "HU"
+                    ? "Delivery to Hungary is currently disabled pending shipping, tax, and legal verification."
+                    : "Delivery is currently supported only in Bulgaria, Romania, and Greece.",
+                code: "UNSUPPORTED_DESTINATION_COUNTRY",
+                countryCode: resolvedCountryCode,
+              },
+              400,
+            );
+          }
           const shippingQuote = calculateBlazoShippingQuote({
             country: addr.country || "",
             countryIso: addr.countryIso || "",
@@ -2293,16 +2374,44 @@ export default {
           }
 
           const stockLookup = await resolveAuthoritativeOrderStocks(graphqlUrl, adminSecret, rawItems, {
-            env,
+            env: paypalEnv,
             locale: body.locale || "",
+            bypassComplianceForAdminTest: requestedTestMode && isPrivilegedSession(session),
           });
           if (stockLookup.error) {
             if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
-            return jsonResponse({ error: stockLookup.error }, stockLookup.status || 400);
+            return jsonResponse(
+              {
+                error: stockLookup.error,
+                ...(stockLookup.code ? { code: stockLookup.code } : {}),
+                ...(stockLookup.unverifiedStockIds
+                  ? { unverifiedStockIds: stockLookup.unverifiedStockIds }
+                  : {}),
+              },
+              stockLookup.status || 400,
+            );
           }
           const { itemsSubtotal, verifiedItems } = stockLookup;
 
           const addr = body.address && typeof body.address === "object" ? body.address : {};
+          const resolvedCountryCode = normalizeDeliveryCountryCode(
+            addr.country || "",
+            addr.countryIso || "",
+          );
+          if (!isDestinationCountryAllowed(resolvedCountryCode, OPERATOR_CONFIG)) {
+            if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
+            return jsonResponse(
+              {
+                error:
+                  resolvedCountryCode === "HU"
+                    ? "Delivery to Hungary is currently disabled pending shipping, tax, and legal verification."
+                    : "Delivery is currently supported only in Bulgaria, Romania, and Greece.",
+                code: "UNSUPPORTED_DESTINATION_COUNTRY",
+                countryCode: resolvedCountryCode,
+              },
+              400,
+            );
+          }
           const shippingQuote = calculateBlazoShippingQuote({
             country: addr.country || "",
             countryIso: addr.countryIso || "",
@@ -2656,6 +2765,38 @@ export default {
           }
 
           PAYPAL_ORDER_CACHE.set(paypalOrderId, { ...cached, order: paidOrder });
+
+          // Best-effort customer order confirmation email (never blocks or fails capture)
+          const recipientEmail = session?.email || capture.payerEmail || "";
+          if (
+            paidOrder.paymentStatus === "payment_received" &&
+            recipientEmail &&
+            paypalEnv?.RESEND_API_KEY
+          ) {
+            const emailPromise = sendResendEmail({
+              to: recipientEmail,
+              template: "order_confirmation",
+              data: {
+                customerName: paidOrder.address?.recipientName || session?.firstName || "Customer",
+                orderNumber: paidOrder.orderNumber,
+                items: (paidOrder.items || []).map((it) => ({
+                  name: it.name,
+                  quantity: it.quantity,
+                  price: `€${Number(it.lineTotalEur ?? it.unitPriceEur ?? 0).toFixed(2)}`,
+                })),
+                subtotal: `€${Number(paidOrder.priceSnapshot?.itemsSubtotal || 0).toFixed(2)}`,
+                shipping: `€${Number(paidOrder.priceSnapshot?.shippingCost || 0).toFixed(2)}`,
+                total: `€${Number(paidOrder.priceSnapshot?.finalTotal || 0).toFixed(2)}`,
+                paymentMethod: "PayPal",
+              },
+              env: paypalEnv,
+              skipLogging: true,
+            }).catch(() => {});
+            if (typeof ctx?.waitUntil === "function") {
+              ctx.waitUntil(emailPromise);
+            }
+          }
+
           return jsonResponse({ ok: true, order: paidOrder }, 200);
         } catch (err) {
           return jsonResponse(
@@ -2728,9 +2869,14 @@ export default {
           }
 
           const paypalEnv = { ...(workerEnv || {}), ...(env || {}) };
+          const isProdWh = String(paypalEnv?.ENVIRONMENT || "").toLowerCase() === "production";
+          const certUrlHeader = String(request.headers.get("paypal-cert-url") || "");
+          const isSandboxCert = /sandbox\.paypal\.com/i.test(certUrlHeader);
+          const whModeOverride = isSandboxCert ? "sandbox" : isProdWh ? "live" : "";
           const verification = await verifyPayPalWebhookSignature(paypalEnv, {
             headers: request.headers,
             webhookEvent,
+            modeOverride: whModeOverride,
           });
           if (!verification.verified) {
             return jsonResponse(
@@ -2746,9 +2892,86 @@ export default {
             resource?.supplementary_data?.related_ids?.order_id ||
             (eventType.startsWith("CHECKOUT.ORDER.") ? resource?.id : null);
           const captureId = resource?.id || null;
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+
+          // Optional DB-backed webhook event idempotency log (gracefully skipped if table not migrated)
+          let webhookTableTracked = false;
+          if (eventId && graphqlUrl && adminSecret) {
+            const insWhRes = await fetch(graphqlUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-hasura-admin-secret": adminSecret,
+              },
+              body: JSON.stringify({
+                query: `mutation InsertPayPalWebhookEvent($obj: paypal_webhook_events_insert_input!) {
+                  insert_paypal_webhook_events_one(object: $obj) { event_id status }
+                }`,
+                variables: {
+                  obj: {
+                    event_id: eventId,
+                    event_type: eventType,
+                    paypal_order_id: paypalOrderId,
+                    status: "processing",
+                  },
+                },
+              }),
+            }).catch(() => null);
+            const insWhJson = insWhRes?.ok ? await insWhRes.json().catch(() => null) : null;
+            if (insWhJson?.data?.insert_paypal_webhook_events_one?.event_id) {
+              webhookTableTracked = true;
+            } else if (
+              insWhJson?.errors?.some((e) =>
+                String(e?.message || "").toLowerCase().includes("uniqueness"),
+              )
+            ) {
+              webhookTableTracked = true;
+              const lookWhRes = await fetch(graphqlUrl, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  "x-hasura-admin-secret": adminSecret,
+                },
+                body: JSON.stringify({
+                  query: `query LookupPayPalWebhookEvent($eventId: String!) {
+                    paypal_webhook_events_by_pk(event_id: $eventId) { event_id status }
+                  }`,
+                  variables: { eventId },
+                }),
+              }).catch(() => null);
+              const lookWhJson = lookWhRes?.ok ? await lookWhRes.json().catch(() => null) : null;
+              const existingStatus = lookWhJson?.data?.paypal_webhook_events_by_pk?.status;
+              if (existingStatus === "processed") {
+                return jsonResponse({ ok: true, duplicate: true }, 200);
+              }
+              if (existingStatus === "failed") {
+                const claimRes = await fetch(graphqlUrl, {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    "x-hasura-admin-secret": adminSecret,
+                  },
+                  body: JSON.stringify({
+                    query: `mutation ClaimFailedPayPalWebhookEvent($eventId: String!) {
+                      update_paypal_webhook_events(
+                        where: { event_id: { _eq: $eventId }, status: { _eq: "failed" } }
+                        _set: { status: "processing", error_message: null }
+                      ) { affected_rows }
+                    }`,
+                    variables: { eventId },
+                  }),
+                }).catch(() => null);
+                const claimJson = claimRes?.ok ? await claimRes.json().catch(() => null) : null;
+                if (!claimJson?.data?.update_paypal_webhook_events?.affected_rows) {
+                  return jsonResponse({ error: "Concurrent webhook event in progress" }, 409);
+                }
+              } else {
+                return jsonResponse({ error: "Concurrent webhook event in progress" }, 409);
+              }
+            }
+          }
 
           if (paypalOrderId) {
-            const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
             let cached = PAYPAL_ORDER_CACHE.get(paypalOrderId) || null;
             if (!cached && graphqlUrl && adminSecret) {
               const lookupRes = await fetch(graphqlUrl, {
@@ -2814,7 +3037,7 @@ export default {
               };
 
               if (cached.dbRowId && graphqlUrl && adminSecret) {
-                await fetch(graphqlUrl, {
+                const updRes = await fetch(graphqlUrl, {
                   method: "POST",
                   headers: {
                     "Content-Type": "application/json",
@@ -2826,10 +3049,54 @@ export default {
                     }`,
                     variables: { id: cached.dbRowId, content: updatedOrder },
                   }),
-                }).catch(() => {});
+                });
+                const updJson = await updRes.json().catch(() => null);
+                if (!updRes.ok || updJson?.errors?.length) {
+                  if (webhookTableTracked && eventId) {
+                    await fetch(graphqlUrl, {
+                      method: "POST",
+                      headers: {
+                        "Content-Type": "application/json",
+                        "x-hasura-admin-secret": adminSecret,
+                      },
+                      body: JSON.stringify({
+                        query: `mutation FailPayPalWebhookEvent($eventId: String!, $errMsg: String!) {
+                          update_paypal_webhook_events_by_pk(
+                            pk_columns: { event_id: $eventId }
+                            _set: { status: "failed", error_message: $errMsg }
+                          ) { event_id }
+                        }`,
+                        variables: {
+                          eventId,
+                          errMsg: String(updJson?.errors?.[0]?.message || `HTTP ${updRes.status}`),
+                        },
+                      }),
+                    }).catch(() => {});
+                  }
+                  return jsonResponse({ error: "Failed to persist webhook order update" }, 500);
+                }
               }
               PAYPAL_ORDER_CACHE.set(paypalOrderId, { ...cached, order: updatedOrder });
             }
+          }
+
+          if (webhookTableTracked && eventId && graphqlUrl && adminSecret) {
+            await fetch(graphqlUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-hasura-admin-secret": adminSecret,
+              },
+              body: JSON.stringify({
+                query: `mutation CompletePayPalWebhookEvent($eventId: String!) {
+                  update_paypal_webhook_events_by_pk(
+                    pk_columns: { event_id: $eventId }
+                    _set: { status: "processed" }
+                  ) { event_id }
+                }`,
+                variables: { eventId },
+              }),
+            }).catch(() => {});
           }
 
           return jsonResponse({ ok: true, eventType }, 200);

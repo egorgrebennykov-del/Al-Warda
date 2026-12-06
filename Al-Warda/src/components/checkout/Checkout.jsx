@@ -128,8 +128,8 @@ export default function Checkout() {
   });
   const [addressError, setAddressError] = useState("");
 
-  // Country selector & phone state (defaults to Italy "IT")
-  const [selectedCountryIso, setSelectedCountryIso] = useState("IT");
+  // Country selector & phone state (defaults to Bulgaria "BG")
+  const [selectedCountryIso, setSelectedCountryIso] = useState("BG");
   const [phoneNumber, setPhoneNumber] = useState("");
   const [primaryPhone, setPrimaryPhone] = useState("");
   const [usePrimaryPhone, setUsePrimaryPhone] = useState(false);
@@ -145,7 +145,7 @@ export default function Checkout() {
   const [isTestOrder, setIsTestOrder] = useState(false);
 
   const selectedCountry = useMemo(
-    () => countries.find((c) => c.iso2 === selectedCountryIso) || countries.find((c) => c.iso2 === "IT") || countries[0],
+    () => countries.find((c) => c.iso2 === selectedCountryIso) || countries.find((c) => c.iso2 === "BG") || countries[0],
     [selectedCountryIso],
   );
 
@@ -165,7 +165,7 @@ export default function Checkout() {
       }
     } else {
       setPhoneNumber("");
-      setSelectedCountryIso("IT");
+      setSelectedCountryIso("BG");
     }
   };
 
@@ -605,6 +605,14 @@ export default function Checkout() {
 
     if (!phoneNumber.trim()) {
       setAddressError(t("checkout.phoneRequired"));
+      return;
+    }
+
+    if (!activeQuote?.supported) {
+      setAddressError(
+        activeQuote?.unsupportedReason ||
+          "Delivery is currently supported only in Bulgaria, Romania, and Greece.",
+      );
       return;
     }
 
@@ -1419,6 +1427,13 @@ export default function Checkout() {
                     </span>
                   </label>
 
+                  {!activeQuote?.supported && (
+                    <div className="checkout__consent-error" role="alert">
+                      {activeQuote?.unsupportedReason ||
+                        "Delivery is currently supported only in Bulgaria, Romania, and Greece. Hungary is not enabled."}
+                    </div>
+                  )}
+
                   {consentError && (
                     <div className="checkout__consent-error" role="alert">
                       {consentError}
@@ -1463,7 +1478,7 @@ export default function Checkout() {
                       clientId={activePayPalClientId}
                       currency={paypalConfig.currency || "EUR"}
                       language={language}
-                      disabled={!hasValidAddress || !termsAccepted || isSubmitting}
+                      disabled={!hasValidAddress || !activeQuote?.supported || !termsAccepted || isSubmitting}
                       buildOrderPayload={() => {
                         const attemptKey =
                           submittedKeyRef.current ||
@@ -1494,7 +1509,7 @@ export default function Checkout() {
                           testMode: isAdminTestMode,
                           locale: language,
                           consents: {
-                            terms: { accepted: true, version: "1.0", acceptedAt: new Date().toISOString() },
+                            terms: { accepted: true, version: "1.1", acceptedAt: new Date().toISOString() },
                             marketing: { accepted: Boolean(marketingConsent), updatedAt: new Date().toISOString() },
                           },
                         };
@@ -1536,11 +1551,35 @@ export default function Checkout() {
                     />
                   ) : null;
                 })()}
-                {!(paymentMethod === "paypal" && ((isPrivileged(user) && isTestOrder) ? Boolean(paypalConfig.sandbox?.enabled) : Boolean(paypalConfig.enabled))) && (
+                {isPrivileged(user) && isTestOrder && (
                   <button
                     type="button"
                     className="button checkout__pay-btn"
-                    disabled={!hasValidAddress || !termsAccepted || isSubmitting}
+                    style={{ marginTop: "0.75rem" }}
+                    disabled={!hasValidAddress || !activeQuote?.supported || !termsAccepted || isSubmitting}
+                    onClick={handlePay}
+                  >
+                    <i className="ri-flask-line" />
+                    {isSubmitting
+                      ? t("checkout.paying")
+                      : language === "ru"
+                        ? "Оформить тестовый заказ без оплаты"
+                        : language === "bg"
+                          ? "Направи тестова поръчка без плащане"
+                          : language === "ro"
+                            ? "Plasează comandă de test fără plată"
+                            : language === "el"
+                              ? "Υποβολή δοκιμαστικής παραγγελίας χωρίς πληρωμή"
+                              : language === "hu"
+                                ? "Teszt rendelés leadása fizetés nélkül"
+                                : "Place test order without payment"}
+                  </button>
+                )}
+                {!(isPrivileged(user) && isTestOrder) && !(paymentMethod === "paypal" && Boolean(paypalConfig.enabled)) && (
+                  <button
+                    type="button"
+                    className="button checkout__pay-btn"
+                    disabled={!hasValidAddress || !activeQuote?.supported || !termsAccepted || isSubmitting}
                     onClick={handlePay}
                   >
                     <i className="ri-shield-check-line" />

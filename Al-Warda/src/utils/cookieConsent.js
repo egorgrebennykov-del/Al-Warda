@@ -1,5 +1,5 @@
 export const COOKIE_CONSENT_KEY = "alwarda_cookie_consent";
-export const COOKIE_CONSENT_VERSION = "1.0";
+export const COOKIE_CONSENT_VERSION = "1.1";
 export const COOKIE_SETTINGS_EVENT = "alwarda-open-cookie-settings";
 export const COOKIE_CONSENT_UPDATED_EVENT = "alwarda-cookie-consent-updated";
 
@@ -39,8 +39,10 @@ function writeConsentCookie(record) {
 function normalizeConsent(raw) {
   if (!raw || typeof raw !== "object") return null;
   if (typeof raw.timestamp !== "string" || !raw.timestamp) return null;
+  // Invalidate stored consent if the consent policy version has changed
+  if (String(raw.version || "") !== COOKIE_CONSENT_VERSION) return null;
   return {
-    version: String(raw.version || COOKIE_CONSENT_VERSION),
+    version: COOKIE_CONSENT_VERSION,
     timestamp: raw.timestamp,
     necessary: true,
     analytics: Boolean(raw.analytics),

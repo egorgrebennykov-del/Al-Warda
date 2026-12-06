@@ -1,7 +1,16 @@
+import {
+  OPERATOR_CONFIG,
+  isDestinationCountryAllowed,
+} from "../src/data/operatorConfig.js";
+
 export const BLAZO_STORE_ID = "01a2226b-a993-7380-b564-3e7457b581a6";
 export const BLAZO_API_URL = "https://api.blazo.bg/v1";
 export const BLAZO_CHECKOUT_URL = "https://yey2ss.blazo.bg/checkout";
 export const BLAZO_TRACK_URL = "https://yey2ss.blazo.bg/track";
+
+export function isShippingCountrySupported(countryCode = "") {
+  return isDestinationCountryAllowed(countryCode, OPERATOR_CONFIG);
+}
 
 const EU_COUNTRY_CODES = new Set([
   "AT", "BE", "BG", "HR", "CY", "CZ", "DK", "EE", "FI", "FR",
@@ -187,9 +196,19 @@ export function calculateBlazoShippingQuote({
     }
   }
 
+  const supported = isShippingCountrySupported(countryCode);
+  const unsupportedReason = supported
+    ? null
+    : countryCode === "HU"
+      ? "Delivery to Hungary is currently disabled pending shipping, tax, and legal verification."
+      : "Delivery is currently available only in Bulgaria, Romania, and Greece.";
+
   return {
     shippingCostEur: Math.round(shippingCostEur * 100) / 100,
     countryCode,
+    supported,
+    unsupportedReason,
+    courierContractConfirmed: Boolean(OPERATOR_CONFIG.courierContractConfirmed),
     methodId: selectedMethod.id,
     carrier: selectedMethod.carrier,
     etaRu: selectedMethod.etaRu,

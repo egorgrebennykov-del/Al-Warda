@@ -1,35 +1,49 @@
-# Al-Warda — Verified Cookie, Storage & Third-Party Inventory (Post-Remediation)
+# Cookie & Browser Storage Inventory (`COOKIE_INVENTORY.md`)
 
-**Updated:** 2026-12-02
+**Last Audited Against Source Code:** 6 December 2026  
+**Consent Policy Version:** `1.1` (`COOKIE_CONSENT_VERSION` in `Al-Warda/src/utils/cookieConsent.js`)
 
 ---
 
-## 1. Cookies
-| Name | Purpose | Category | Consent Required | Personal Data | Retention | Third-Party Shared |
+## 1. Consent Architecture Summary
+
+- **Default State:** All non-essential categories (`analytics`, `marketing`) are **disabled by default** (`false`).
+- **Equal Choice UX (`CookieConsent.jsx`):** "Accept all" and "Reject optional" are presented at equal visual prominence alongside "Manage preferences".
+- **Persistence & Policy Versioning:** Consent choices are stored in both `localStorage` and the first-party cookie `alwarda_cookie_consent` (180-day `max-age`, `SameSite=Lax`, `Secure` on HTTPS). If `COOKIE_CONSENT_VERSION` is incremented, `getCookieConsent()` invalidates stale records (`version !== COOKIE_CONSENT_VERSION`), re-opens the banner, and blocks optional scripts until renewed consent.
+- **Withdrawal:** Reopenable from **"Cookie Settings"** in the footer on every page and from `/cookie-policy` & `/privacy-policy`. Withdrawing consent immediately dispatches `alwarda-cookie-consent-updated`, sets `window["ga-disable-<id>"] = true`, and invokes `window.fbq("consent", "revoke")`.
+- **Zero Pre-Consent Requests:** Neither `index.html` nor any React component loads Google Analytics, Meta Pixel, or Google Fonts statically. `src/utils/tracking.js` injects external scripts **only** when both (a) the corresponding env ID is configured and (b) explicit opt-in consent is active.
+
+---
+
+## 2. Verified First-Party Cookies & Local Storage
+
+| Name / Key | Storage Type | Flags / Scope | Category | Purpose | Duration | Source File |
 |---|---|---|---|---|---|---|
-| `alwarda_session` | HMAC-SHA256 signed server-side auth session (`HttpOnly; SameSite=Lax; Secure`) | Strictly necessary | No | Yes (`uid`, `email`, `status`, `roles` — server-only) | 7 days (revoked in KV on logout) | No |
-| `alwarda_cookie_consent` | Stores cookie consent choices, version (`1.0`), timestamp | Strictly necessary | No | No | 180 days | No |
-| `alwarda_theme` / `theme` | User-selected dark/light UI theme | Functional / UI preference | No | No | 365 days | No |
-| `user` *(REMOVED)* | Legacy JS-accessible cookie — proactively cleared (`max-age=0`); replaced by `GET /api/auth/me` | Removed | N/A | None | Cleared | No |
+| `alwarda_session` | Cookie | `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/` | **Strictly Necessary** | HMAC-signed authenticated user session | 7 days | `Al-Warda/server/authGuard.js` |
+| `alwarda_cookie_consent` | Cookie + `localStorage` | `SameSite=Lax`, `Secure` (HTTPS), `Path=/` | **Strictly Necessary** | Persists user's cookie consent decision, timestamp, and policy version (`1.1`) | 180 days | `Al-Warda/src/utils/cookieConsent.js` |
+| `alwarda_theme` | Cookie + `localStorage` | First-party | **Strictly Necessary (UI)** | Remembers dark/light display theme to prevent flash | 365 days | `Al-Warda/index.html`, `utils/cookies.js` |
+| `warda_currency` | Cookie + `localStorage` | First-party | **Strictly Necessary (UI)** | Remembers selected display currency (`EUR`, `RON`) | 365 days | `Al-Warda/src/context/CurrencyContext.jsx` |
+| `warda_language` | `localStorage` | First-party | **Strictly Necessary (UI)** | Remembers selected interface language (`bg`, `ro`, `el`, `en`, `ru`) | Persistent until cleared | `Al-Warda/src/context/LanguageContext.jsx` |
+| `alwarda_cart` | `localStorage` | First-party | **Strictly Necessary (Requested)** | Persists shopping bag items for guest/logged-in checkout | Persistent until cleared | `Al-Warda/utils/cart.js` |
 
-## 2. Browser Storage (`localStorage` / `sessionStorage`)
-| Key | Storage | Category | Personal Data | Retention | Notes |
-|---|---|---|---|---|---|
-| `alwarda_cookie_consent` | `localStorage` | Strictly necessary | No | Until updated/cleared | Mirror of consent record |
-| `language` / `warda_lang` | `localStorage` | Functional / UI preference | No | Until cleared | User-selected UI language |
-| `warda_dismissed_announcements` | `localStorage` | Functional / UI preference | No | Until cleared | Banner dismissal IDs |
-| `warda_assistant_history_v5` | `sessionStorage` *(migrated from localStorage)* | Functional (user-initiated chat) | Potentially Yes (user free text) | Browser tab session only | Clears on tab close; legacy `localStorage` key removed |
-| `warda_guest_inquiry_email` | `sessionStorage` *(migrated from localStorage)* | Functional (user-initiated support) | Yes (email) | Browser tab session only | Clears on tab close; legacy `localStorage` key removed |
-| `warda_scroll_*` / `warda_visible_*` | `sessionStorage` | Functional / UI preference | No | Browser tab session | Scroll & pagination restoration |
+*Note: Campaign UTM attribution (`src/utils/utmAttribution.js`) is stored strictly **in-memory** (never written to `cookies`, `localStorage`, or `sessionStorage`).*
 
-## 3. Third-Party Services Inventory
-| Service | Origin | Data Transmitted | Personal Data Possible? | Disableable? | Contractual / Legal Verification |
-|---|---|---|---|---|---|
-| Cloudflare Workers / KV | Server / Edge | HTTP metadata, IP, revoked `jti` | Yes (IP) | Hosting core | DPA required (Not verified) |
-| Nhost / Hasura (EU-Central-1) | Server-side only | Accounts, orders, cart, inquiries | Yes | Core DB | DPA required (Not verified) |
-| Resend (`api.resend.com`) | Server-side only | Transactional email, name, message | Yes | Yes (env) | DPA required (Not verified) |
-| Google Gemini (`generativelanguage.googleapis.com`) | Server-side only | Yasmin chat prompt (**PII redacted server-side via `redactPiiForExternalAi`**) | Mitigated (redacted) | Yes (`DISABLE_EXTERNAL_AI=true`) | DPA & US transfer safeguards required (Not verified) |
-| Google Translate (`client=gtx`) | Server-side (dev/test only) | **Disabled in production** (`ENVIRONMENT=production`) | N/A in prod | Disabled in prod | Unofficial endpoint — do not enable in prod |
-| Google Fonts | **Removed from `index.html` & CSP** | None | No | Removed | Eliminated browser IP transfer |
-| Blazo (`api.blazo.bg`) | Server-side / tracking link | Destination city/country, order # | Minimal | Yes | Courier agreement & N-18 verification required |
-| Cloudflare CDN (`cdnjs.cloudflare.com`) | Browser (lazy on inner routes) | IP, User-Agent | Yes (IP) | Replaceable with local SVG | Standard CDN disclosure |
+---
+
+## 3. Verified Third-Party Technologies
+
+| Provider | Cookies / Storage | Category | Loaded When | Purpose |
+|---|---|---|---|---|
+| **Cloudflare, Inc.** | Edge security / bot-management cookies (when challenged) | **Strictly Necessary (Security)** | Edge request | DDoS mitigation, WAF protection, TLS routing |
+| **PayPal (`PayPal (Europe) S.à r.l. et Cie, S.C.A.`)** | PayPal Checkout SDK session & fraud-prevention cookies (`ts`, `tsrce`, `x-pp-s`, etc.) | **Strictly Necessary (Payment)** | **Checkout page only** when PayPal is enabled | Payment authorization, fraud prevention, and checkout session integrity |
+| **Google Analytics 4** | `_ga`, `_ga_<container-id>` | **Analytics (Optional)** | **Blocked by default.** Loaded ONLY if `VITE_GA4_MEASUREMENT_ID` is set AND user opts in to `analytics` | Aggregated traffic measurement (`anonymize_ip: true`, PII stripped) |
+| **Meta Pixel** | `_fbp` | **Marketing (Optional)** | **Blocked by default.** Loaded ONLY if `VITE_META_PIXEL_ID` is set AND user opts in to `marketing` | Advertising attribution (`PageView`, `ViewContent`, `Search`, `Lead`; PII stripped) |
+
+---
+
+## 4. Pre-Launch Live Browser Verification Requirement
+
+Before commercial launch, the owner (or QA) must inspect the deployed production URL in a clean incognito browser session (DevTools -> Network + Application -> Cookies/Storage) to confirm:
+1. Zero requests to `googletagmanager.com`, `google-analytics.com`, `connect.facebook.net`, or `facebook.com` before clicking "Accept all".
+2. Clicking "Reject optional" keeps all optional trackers unloaded across page reloads.
+3. PayPal scripts load only on `/checkout`.
