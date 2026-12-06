@@ -1247,163 +1247,6 @@ export default function Checkout() {
                 </button>
               </div>
 
-              {/* Saved Addresses list if any exist */}
-              {loadingAddresses ? (
-                <div className="checkout__addresses-loading">
-                  <div className="checkout__spinner" />
-                </div>
-              ) : savedAddresses.length > 0 ? (
-                <div className="checkout__saved-section">
-                  <h3 className="checkout__subset-title">
-                    {t("checkout.savedAddresses")}
-                  </h3>
-                  <div className="checkout__saved-grid">
-                    {savedAddresses.map((addr) => {
-                      const isSelected = selectedAddressId === addr.id;
-                      return (
-                        <label
-                          key={addr.id}
-                          className={`checkout__address-card ${isSelected ? "checkout__address-card--selected" : ""}`}
-                          onClick={() => setSelectedAddressId(addr.id)}
-                        >
-                          <div className="checkout__address-radio-wrap">
-                            <input
-                              type="radio"
-                              name="checkoutAddress"
-                              checked={isSelected}
-                              onChange={() => setSelectedAddressId(addr.id)}
-                            />
-                          </div>
-                          <div className="checkout__address-card-body">
-                            {addr.recipientName && (
-                              <strong className="checkout__address-name">
-                                {addr.recipientName}
-                              </strong>
-                            )}
-                            <p className="checkout__address-line">
-                              {addr.street}, {addr.city}
-                              {addr.country ? `, ${addr.country}` : ""}
-                            </p>
-                            {addr.postalCode && (
-                              <span className="checkout__address-postal">
-                                {addr.postalCode}
-                              </span>
-                            )}
-                          </div>
-                          <button
-                            type="button"
-                            className="checkout__address-delete-btn"
-                            title={t("checkout.deleteAddress")}
-                            aria-label={t("checkout.deleteAddress")}
-                            onClick={(e) => handleDeleteAddress(addr.id, e)}
-                          >
-                            <i className="ri-delete-bin-line" />
-                          </button>
-                        </label>
-                      );
-                    })}
-
-                    {/* Option to enter a new address */}
-                    <button
-                      type="button"
-                      className={`checkout__address-card checkout__address-card--new ${selectedAddressId === "new" ? "checkout__address-card--selected" : ""}`}
-                      onClick={() => setSelectedAddressId("new")}
-                    >
-                      <div className="checkout__address-card-body">
-                        <strong>+ {t("checkout.newAddress")}</strong>
-                      </div>
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-
-              {/* Form to enter a new address */}
-              {selectedAddressId === "new" && (
-                <div className="checkout__form-card">
-                  <h3 className="checkout__subset-title">
-                    {t("checkout.newAddress")}
-                  </h3>
-
-                  <div className="checkout__form-grid">
-                    <div className="checkout__form-field checkout__form-field--full">
-                      <label htmlFor="recipientName">{t("checkout.recipientName")}</label>
-                      <input
-                        id="recipientName"
-                        type="text"
-                        value={addressForm.recipientName}
-                        onChange={(e) =>
-                          setAddressForm({ ...addressForm, recipientName: e.target.value })
-                        }
-                      />
-                    </div>
-
-                    <div className="checkout__form-field">
-                      <label htmlFor="country">{t("checkout.country")}</label>
-                      <input
-                        id="country"
-                        type="text"
-                        value={addressForm.country}
-                        onChange={(e) => {
-                          setDeliveryCountryOverride("");
-                          setAddressForm({ ...addressForm, country: e.target.value });
-                        }}
-                      />
-                    </div>
-
-                    <div className="checkout__form-field">
-                      <label htmlFor="city">
-                        {t("checkout.city")} <span className="checkout__required">*</span>
-                      </label>
-                      <input
-                        id="city"
-                        type="text"
-                        required
-                        value={addressForm.city}
-                        onChange={(e) =>
-                          setAddressForm({ ...addressForm, city: e.target.value })
-                        }
-                      />
-                    </div>
-
-                    <div className="checkout__form-field checkout__form-field--full">
-                      <label htmlFor="street">
-                        {t("checkout.street")} <span className="checkout__required">*</span>
-                      </label>
-                      <input
-                        id="street"
-                        type="text"
-                        required
-                        value={addressForm.street}
-                        onChange={(e) =>
-                          setAddressForm({ ...addressForm, street: e.target.value })
-                        }
-                      />
-                    </div>
-
-                    <div className="checkout__form-field">
-                      <label htmlFor="postalCode">{t("checkout.postalCode")}</label>
-                      <input
-                        id="postalCode"
-                        type="text"
-                        value={addressForm.postalCode}
-                        onChange={(e) =>
-                          setAddressForm({ ...addressForm, postalCode: e.target.value })
-                        }
-                      />
-                    </div>
-                  </div>
-
-                  <label className="checkout__checkbox-label">
-                    <input
-                      type="checkbox"
-                      checked={saveAddressOption}
-                      onChange={(e) => setSaveAddressOption(e.target.checked)}
-                    />
-                    <span>{t("checkout.saveAddress")}</span>
-                  </label>
-                </div>
-              )}
-
               {/* Contact phone section */}
               <div className="checkout__form-card checkout__contact-card">
                 <h3 className="checkout__subset-title">
@@ -1663,6 +1506,161 @@ export default function Checkout() {
                         )
                       ) : (
                         <div className="checkout__courier-addr-check">
+                          {/* Saved addresses integrated directly into Courier-to-Address */}
+                          {loadingAddresses ? (
+                            <div className="checkout__addresses-loading">
+                              <div className="checkout__spinner" />
+                            </div>
+                          ) : savedAddresses.length > 0 ? (
+                            <div className="checkout__saved-section" style={{ marginBottom: "0.75rem" }}>
+                              <span className="checkout__courier-label" style={{ display: "block", marginBottom: "0.45rem" }}>
+                                {t("checkout.savedAddresses")}:
+                              </span>
+                              <div className="checkout__saved-grid">
+                                {savedAddresses.map((addr) => {
+                                  const isSelected = selectedAddressId === addr.id;
+                                  return (
+                                    <label
+                                      key={addr.id}
+                                      className={`checkout__address-card ${isSelected ? "checkout__address-card--selected" : ""}`}
+                                      onClick={() => {
+                                        setSelectedAddressId(addr.id);
+                                        setCourierValidation(null);
+                                      }}
+                                    >
+                                      <div className="checkout__address-radio-wrap">
+                                        <input
+                                          type="radio"
+                                          name="checkoutAddress"
+                                          checked={isSelected}
+                                          onChange={() => {
+                                            setSelectedAddressId(addr.id);
+                                            setCourierValidation(null);
+                                          }}
+                                        />
+                                      </div>
+                                      <div className="checkout__address-card-body">
+                                        {addr.recipientName && (
+                                          <strong className="checkout__address-name">
+                                            {addr.recipientName}
+                                          </strong>
+                                        )}
+                                        <p className="checkout__address-line">
+                                          {addr.street}, {addr.city}
+                                          {addr.country ? `, ${addr.country}` : ""}
+                                        </p>
+                                        {addr.postalCode && (
+                                          <span className="checkout__address-postal">
+                                            {addr.postalCode}
+                                          </span>
+                                        )}
+                                      </div>
+                                      <button
+                                        type="button"
+                                        className="checkout__address-delete-btn"
+                                        title={t("checkout.deleteAddress")}
+                                        aria-label={t("checkout.deleteAddress")}
+                                        onClick={(e) => handleDeleteAddress(addr.id, e)}
+                                      >
+                                        <i className="ri-delete-bin-line" />
+                                      </button>
+                                    </label>
+                                  );
+                                })}
+
+                                <button
+                                  type="button"
+                                  className={`checkout__address-card checkout__address-card--new ${selectedAddressId === "new" ? "checkout__address-card--selected" : ""}`}
+                                  onClick={() => {
+                                    setSelectedAddressId("new");
+                                    setCourierValidation(null);
+                                  }}
+                                >
+                                  <div className="checkout__address-card-body">
+                                    <strong>+ {t("checkout.newAddress")}</strong>
+                                  </div>
+                                </button>
+                              </div>
+                            </div>
+                          ) : null}
+
+                          {/* New courier address form */}
+                          {selectedAddressId === "new" && (
+                            <div className="checkout__form-card" style={{ marginBottom: "0.75rem" }}>
+                              <h4 className="checkout__subset-title" style={{ marginBottom: "0.65rem" }}>
+                                {t("checkout.newAddress")}
+                              </h4>
+
+                              <div className="checkout__form-grid">
+                                <div className="checkout__form-field checkout__form-field--full">
+                                  <label htmlFor="recipientName">{t("checkout.recipientName")}</label>
+                                  <input
+                                    id="recipientName"
+                                    type="text"
+                                    value={addressForm.recipientName}
+                                    onChange={(e) =>
+                                      setAddressForm({ ...addressForm, recipientName: e.target.value })
+                                    }
+                                  />
+                                </div>
+
+                                <div className="checkout__form-field">
+                                  <label htmlFor="city">
+                                    {t("checkout.city")} <span className="checkout__required">*</span>
+                                  </label>
+                                  <input
+                                    id="city"
+                                    type="text"
+                                    required
+                                    value={addressForm.city}
+                                    onChange={(e) => {
+                                      setCourierValidation(null);
+                                      setAddressForm({ ...addressForm, city: e.target.value });
+                                    }}
+                                  />
+                                </div>
+
+                                <div className="checkout__form-field">
+                                  <label htmlFor="postalCode">{t("checkout.postalCode")}</label>
+                                  <input
+                                    id="postalCode"
+                                    type="text"
+                                    value={addressForm.postalCode}
+                                    onChange={(e) => {
+                                      setCourierValidation(null);
+                                      setAddressForm({ ...addressForm, postalCode: e.target.value });
+                                    }}
+                                  />
+                                </div>
+
+                                <div className="checkout__form-field checkout__form-field--full">
+                                  <label htmlFor="street">
+                                    {t("checkout.street")} <span className="checkout__required">*</span>
+                                  </label>
+                                  <input
+                                    id="street"
+                                    type="text"
+                                    required
+                                    value={addressForm.street}
+                                    onChange={(e) => {
+                                      setCourierValidation(null);
+                                      setAddressForm({ ...addressForm, street: e.target.value });
+                                    }}
+                                  />
+                                </div>
+                              </div>
+
+                              <label className="checkout__checkbox-label">
+                                <input
+                                  type="checkbox"
+                                  checked={saveAddressOption}
+                                  onChange={(e) => setSaveAddressOption(e.target.checked)}
+                                />
+                                <span>{t("checkout.saveAddress")}</span>
+                              </label>
+                            </div>
+                          )}
+
                           <button
                             type="button"
                             className="checkout__office-change-btn"
