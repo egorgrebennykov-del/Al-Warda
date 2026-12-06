@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   getAromadealProductUrl,
   buildAromadealCartPermalink,
+  buildAromadealAddToCartUrl,
 } from "../utils/aromadealProductUrls.js";
 
 test("getAromadealProductUrl resolves explicit aromadealUrl, handle, or search fallback", () => {
@@ -41,6 +42,12 @@ test("buildAromadealCartPermalink builds Shopify cart permalink with aggregated 
   );
 
   assert.equal(buildAromadealCartPermalink([{ id: "99", quantity: 1 }]), "");
+  assert.equal(
+    buildAromadealAddToCartUrl([
+      { id: "1", aromadealVariantId: "4912345678", quantity: 2 },
+    ]),
+    "https://aromadeal.de/cart/4912345678:2?storefront=true",
+  );
 });
 
 

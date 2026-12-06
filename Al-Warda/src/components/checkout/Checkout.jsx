@@ -38,6 +38,7 @@ import {
   getLocalizedCarrierLabel,
   BLAZO_TRACK_URL,
 } from "../../../utils/blazoDelivery.js";
+import { buildAromadealAddToCartUrl } from "../../../utils/aromadealProductUrls.js";
 import PreLaunchNotify from "../legal/PreLaunchNotify";
 import PayPalCheckoutButtons from "./PayPalCheckoutButtons";
 import DeliveryPointModal from "./DeliveryPointModal";
@@ -963,11 +964,15 @@ export default function Checkout() {
 
       // Display server-confirmed totals & shipping (never trusting client totals)
       const serverSnapshot = confirmedOrder?.priceSnapshot || {};
+      const resolvedAromadealUrl =
+        confirmedOrder?.aromadealCartUrl ||
+        buildAromadealAddToCartUrl(confirmedOrder?.items || items);
       setOrderComplete({
         orderNumber: confirmedOrder.orderNumber,
         isTest: isDryRunTestOrder,
         paymentMethod: confirmedOrder.paymentMethod || paymentMethod,
         paymentStatus: confirmedOrder.paymentStatus || "payment_pending",
+        aromadealCartUrl: resolvedAromadealUrl || "",
         consents: recordedConsents,
         items: [...items],
         address: finalOrderAddress,
@@ -1026,6 +1031,20 @@ export default function Checkout() {
               >
                 {language === "ru" ? "Отследить в Blazo ↗" : "Track via Blazo ↗"}
               </a>
+              {isPrivileged(user) && orderComplete.aromadealCartUrl && (
+                <a
+                  href={orderComplete.aromadealCartUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={{ marginLeft: "0.75rem", color: "#6ee7a0", fontSize: "0.85rem", fontWeight: 600, textDecoration: "underline" }}
+                >
+                  {language === "ru"
+                    ? "Открыть корзину Aromadeal ↗"
+                    : language === "bg"
+                      ? "Отвори количката в Aromadeal ↗"
+                      : "Open Aromadeal Cart ↗"}
+                </a>
+              )}
             </div>
             <div className="checkout__order-info-item">
               <span className="checkout__meta-label">{t("checkout.deliveryAddress")}:</span>
@@ -2052,6 +2071,9 @@ export default function Checkout() {
                           isTest: Boolean(capturedOrder.isTest || isAdminTestMode),
                           paymentMethod: "paypal",
                           paymentStatus: capturedOrder.paymentStatus || "payment_received",
+                          aromadealCartUrl:
+                            capturedOrder.aromadealCartUrl ||
+                            buildAromadealAddToCartUrl(capturedOrder.items || items),
                           paypal: capturedOrder.paypal || null,
                           consents: capturedOrder.consents || null,
                           items: [...items],

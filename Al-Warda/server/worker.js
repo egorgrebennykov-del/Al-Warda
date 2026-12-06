@@ -44,6 +44,7 @@ import {
   validateCourierAddress,
   resolveAndValidateOrderDelivery,
 } from "./deliveryPointsService.js";
+import { buildAromadealAddToCartUrl } from "../utils/aromadealProductUrls.js";
 
 const SITE_ORIGIN = "https://al-warda.egor-grebennykov.workers.dev";
 
@@ -887,12 +888,38 @@ async function resolveAuthoritativeOrderStocks(graphqlUrl, adminSecret, rawItems
     }
     const qty = Number(item.quantity);
     itemsSubtotal += unitPrice * qty;
+    const itemInfo = dbItem.info && typeof dbItem.info === "object" ? dbItem.info : {};
+    let aromadealVariantId = String(itemInfo.aromadealVariantId || "").replace(/[^\d]/g, "");
+    const aromadealHandle = String(itemInfo.aromadealHandle || itemInfo.aromadeal_handle || "").trim();
+    if (!aromadealVariantId && aromadealHandle) {
+      try {
+        const ctrl = typeof AbortController !== "undefined" ? new AbortController() : null;
+        const timer = ctrl ? setTimeout(() => ctrl.abort(), 3500) : null;
+        const r = await fetch(
+          `https://aromadeal.de/products/${encodeURIComponent(aromadealHandle)}.js`,
+          { headers: { Accept: "application/json" }, ...(ctrl ? { signal: ctrl.signal } : {}) },
+        );
+        if (timer) clearTimeout(timer);
+        if (r.ok) {
+          const pj = await r.json().catch(() => null);
+          const firstVid = pj?.variants?.[0]?.id;
+          if (firstVid) aromadealVariantId = String(firstVid).replace(/[^\d]/g, "");
+        }
+      } catch {
+        // Best-effort variant lookup; never blocks order creation
+      }
+    }
     verifiedItems.push({
       id: sid,
       name: dbItem.name || dbItem.title || ref.title || `Product #${sid}`,
       quantity: qty,
       unitPriceEur: Number(unitPrice.toFixed(2)),
       lineTotalEur: Number((unitPrice * qty).toFixed(2)),
+      ...(aromadealVariantId ? { aromadealVariantId } : {}),
+      ...(aromadealHandle ? { aromadealHandle } : {}),
+      ...(itemInfo.aromadealUrl ? { aromadealUrl: itemInfo.aromadealUrl } : {}),
+      ...(itemInfo.aromadealSku ? { aromadealSku: itemInfo.aromadealSku } : {}),
+      ...(itemInfo.aromadealPrice != null ? { aromadealPrice: Number(itemInfo.aromadealPrice) } : {}),
     });
   }
   return { itemsSubtotal: Number(itemsSubtotal.toFixed(2)), verifiedItems };
@@ -2783,6 +2810,8 @@ export default {
             immutable: true,
           };
 
+          const aromadealCartUrl = buildAromadealAddToCartUrl(verifiedItems);
+
           const orderRecord = {
             orderNumber,
             user_id: session ? session.uid : null,
@@ -2790,6 +2819,7 @@ export default {
             paymentMethod: "cash_on_delivery",
             paymentStatus: "payment_pending",
             items: verifiedItems,
+            aromadealCartUrl: aromadealCartUrl || null,
             address: canonicalAddr,
             delivery: verifiedDelivery,
             delivery_provider: verifiedDelivery.delivery_provider,
@@ -2823,6 +2853,7 @@ export default {
                 obj: {
                   user_id: orderRecord.user_id,
                   status: "in_progress",
+                  ...(aromadealCartUrl ? { link: aromadealCartUrl } : {}),
                   content: {
                     ...orderRecord,
                     idempotencyKey: idempotencyKey || null,
@@ -3155,6 +3186,8 @@ export default {
             immutable: true,
           };
 
+          const aromadealCartUrl = buildAromadealAddToCartUrl(verifiedItems);
+
           const orderRecord = {
             orderNumber,
             isTest: requestedTestMode,
@@ -3163,6 +3196,7 @@ export default {
             paymentMethod: "paypal",
             paymentStatus: "payment_pending",
             items: verifiedItems,
+            aromadealCartUrl: aromadealCartUrl || null,
             address: canonicalAddr,
             delivery: verifiedDelivery,
             delivery_provider: verifiedDelivery.delivery_provider,
@@ -3203,6 +3237,7 @@ export default {
                 obj: {
                   user_id: orderRecord.user_id,
                   status: "in_progress",
+                  ...(aromadealCartUrl ? { link: aromadealCartUrl } : {}),
                   content: {
                     ...orderRecord,
                     idempotencyKey: idempotencyKey || null,
@@ -3448,6 +3483,49 @@ export default {
             }).catch(() => {});
             if (typeof ctx?.waitUntil === "function") {
               ctx.waitUntil(emailPromise);
+            }
+          }
+
+          // Best-effort owner fulfillment alert with 1-click Aromadeal add-to-cart link
+          const ownerAlertEmail = paypalEnv?.SUPPORT_EMAIL || "alwardaperf@gmail.com";
+          const paidAromadealUrl =
+            paidOrder.aromadealCartUrl || buildAromadealAddToCartUrl(paidOrder.items || []);
+          if (
+            paidOrder.paymentStatus === "payment_received" &&
+            !paidOrder.isTest &&
+            paypalEnv?.RESEND_API_KEY
+          ) {
+            const itemsSummary = (paidOrder.items || [])
+              .map((it) => `• ${it.name} × ${it.quantity} (€${Number(it.lineTotalEur ?? 0).toFixed(2)})`)
+              .join("\n");
+            const deliveryLine = [
+              paidOrder.delivery_service_name || paidOrder.delivery_provider,
+              paidOrder.delivery_office_name,
+              paidOrder.delivery_full_address || paidOrder.address?.street,
+              paidOrder.delivery_city || paidOrder.address?.city,
+            ]
+              .filter(Boolean)
+              .join(" — ");
+            const ownerEmailPromise = sendResendEmail({
+              to: ownerAlertEmail,
+              subject: `Новый оплаченный заказ #${paidOrder.orderNumber} — Добавить в корзину Aromadeal`,
+              html: `
+                <h2>Новый оплаченный заказ #${paidOrder.orderNumber}</h2>
+                <p><strong>Сумма:</strong> €${Number(paidOrder.priceSnapshot?.finalTotal || 0).toFixed(2)} (PayPal)</p>
+                <p><strong>Доставка:</strong> ${deliveryLine || "—"}</p>
+                <p><strong>Телефон:</strong> ${paidOrder.address?.phone || "—"}</p>
+                <pre style="font-family:inherit;white-space:pre-wrap;">${itemsSummary}</pre>
+                ${
+                  paidAromadealUrl
+                    ? `<p style="margin-top:16px;"><a href="${paidAromadealUrl}" style="display:inline-block;padding:12px 20px;background:#d4af37;color:#120d08;text-decoration:none;border-radius:8px;font-weight:700;">Добавить все духи заказа в корзину Aromadeal ↗</a></p>`
+                    : ""
+                }
+              `,
+              env: paypalEnv,
+              skipLogging: true,
+            }).catch(() => {});
+            if (typeof ctx?.waitUntil === "function") {
+              ctx.waitUntil(ownerEmailPromise);
             }
           }
 

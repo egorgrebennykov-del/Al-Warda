@@ -76,3 +76,12 @@ export function buildAromadealCartPermalink(items = []) {
   );
   return `${AROMADEAL_BASE}/cart/${pairs.join(",")}`;
 }
+
+/**
+ * Builds a Shopify storefront add-to-cart URL (`?storefront=true`) that adds all ordered items
+ * directly into the Aromadeal shopping cart (`/cart`) without forcing immediate checkout.
+ */
+export function buildAromadealAddToCartUrl(items = []) {
+  const base = buildAromadealCartPermalink(items);
+  return base ? `${base}?storefront=true` : "";
+}

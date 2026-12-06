@@ -20,7 +20,7 @@ import {
   createUserByAdmin,
 } from "../../../utils/auth";
 import { getAllOrdersAdmin, updateOrderStatus } from "../../../utils/orders";
-import { buildAromadealCartPermalink } from "../../../utils/aromadealProductUrls";
+import { buildAromadealAddToCartUrl } from "../../../utils/aromadealProductUrls";
 import {
   createCoupon,
   deleteCoupon,
@@ -3969,6 +3969,32 @@ export default function Privileged() {
                   }
                   )
                 </button>
+                {(() => {
+                  const activeOrderItems = orders
+                    .filter((o) => (o.status || "in_progress").toLowerCase() !== "completed")
+                    .flatMap((o) => (Array.isArray(o.content?.items) ? o.content.items : []));
+                  const bulkAromadealUrl = buildAromadealAddToCartUrl(activeOrderItems);
+                  if (!bulkAromadealUrl) return null;
+                  return (
+                    <a
+                      href={bulkAromadealUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="privileged__order-status-btn"
+                      style={{ marginLeft: "auto" }}
+                      title="Добавить духи из всех активных заказов в корзину Aromadeal"
+                    >
+                      <i className="ri-shopping-cart-2-line" />
+                      <span>
+                        {language === "ru"
+                          ? "Все активные в корзину Aromadeal ↗"
+                          : language === "bg"
+                            ? "Всички активни в количка Aromadeal ↗"
+                            : "All active to Aromadeal Cart ↗"}
+                      </span>
+                    </a>
+                  );
+                })()}
               </div>
             </div>
 
@@ -3980,10 +4006,14 @@ export default function Privileged() {
                 const orderNum = content.orderNumber || order.id?.slice(0, 8);
                 const isCompleted =
                   (order.status || "").toLowerCase() === "completed";
-                const aromadealCartUrl =
+                const rawAromadealUrl =
                   order.link ||
                   content.aromadealCartUrl ||
-                  buildAromadealCartPermalink(items);
+                  buildAromadealAddToCartUrl(items);
+                const aromadealCartUrl =
+                  rawAromadealUrl && rawAromadealUrl.includes("/cart/") && !rawAromadealUrl.includes("storefront=true")
+                    ? `${rawAromadealUrl}?storefront=true`
+                    : rawAromadealUrl;
 
                 return (
                   <div className="privileged__order-card" key={order.id}>
