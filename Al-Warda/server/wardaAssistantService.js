@@ -1529,6 +1529,8 @@ function buildCompactCatalogForAI(perfumes = []) {
     const id = String(p.id || "").trim();
     if (!id) continue;
     const name = String(p.name || p.title || "").replace(/\|/g, " ").trim();
+    const isSet = isPerfumeSet(p);
+    const displayName = isSet ? `${name} [SET]` : name;
     const brand = String(p.brand || "").replace(/\|/g, " ").trim();
     const price = Number(p.price);
     const priceStr = Number.isFinite(price) && price > 0 ? `${price.toFixed(2)}€` : "";
@@ -1550,7 +1552,7 @@ function buildCompactCatalogForAI(perfumes = []) {
       notesParts.length > 0
         ? notesParts.join(", ")
         : String(p.notesSummary || p.category || "").replace(/\|/g, " ").trim();
-    lines.push(`${id}|${name}|${brand}|${priceStr}|${g}|${notesStr}`);
+    lines.push(`${id}|${displayName}|${brand}|${priceStr}|${g}|${notesStr}`);
   }
   return lines.join("\n");
 }
@@ -1564,6 +1566,7 @@ CORE RULES:
    - If the customer is just greeting you or chatting (not asking for perfume recommendations), chat warmly and naturally and return "bookIds": [].
    - If the customer asks for perfume recommendations (by note like apple/oud/vanilla/rose, mood, season, occasion, gender, budget, brand, or similarity to a famous scent), inspect the ACTUAL catalog lines and select ONLY real perfumes from the catalog whose notes, brand, price, and gender genuinely match the request (up to 5 IDs in "bookIds").
    - NEVER invent perfume names, IDs, prices, or notes that are not in the catalog.
+   - STRICT SET RULE: NEVER recommend gift sets, discovery sets, coffrets, or multi-piece sets (marked "[SET]" in the catalog) UNLESS the customer explicitly asks for a set / gift set / discovery set (e.g. "набор", "подарочный набор", "сет", "gift set", "discovery set"). By default, recommend ONLY single full-size bottles and set "wantsSets": false. Set "wantsSets": true ONLY when the customer explicitly requested sets.
    - If the customer asks for a specific note (e.g., apple / яблочный), prioritize perfumes that ACTUALLY have that note in their verified notes list!
    - If nothing in the catalog matches their exact constraint, say so honestly and suggest the closest real alternatives from the catalog (or ask a clarifying question).
 3. Persona:
@@ -1575,6 +1578,7 @@ CORE RULES:
   "message": "Your warm, concise reply in the customer's language",
   "emotion": "greeting | happy | laughing | speaking | concerned | surprised | blushing | neutral",
   "bookIds": ["5333", "5120"],
+  "wantsSets": false,
   "referToAdmin": false
 }`;
 
@@ -1636,11 +1640,12 @@ export async function processWardaChat({ messages = [], language = "ru", context
   }
 
   const rawBookIds = Array.isArray(aiResult?.bookIds) ? aiResult.bookIds : [];
+  const allowSets = Boolean(aiResult?.wantsSets);
   const seen = new Set();
   const finalPerfumes = [];
   for (const rawId of rawBookIds) {
     const p = PERFUME_BY_ID.get(String(rawId).trim().toLowerCase());
-    if (p && !isSamplePerfume(p) && !seen.has(p.id)) {
+    if (p && !isSamplePerfume(p) && (allowSets || !isPerfumeSet(p)) && !seen.has(p.id)) {
       seen.add(p.id);
       finalPerfumes.push(p);
       if (finalPerfumes.length >= 5) break;
