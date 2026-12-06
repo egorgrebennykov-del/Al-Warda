@@ -157,6 +157,9 @@ export default function Checkout() {
   const [couponValidating, setCouponValidating] = useState(false);
   // Delivery provider, receive mode & verified pickup point (persisted across reload)
   const [savedDeliveryInit] = useState(() => loadSavedDeliveryState());
+  const [deliveryCountryOverride, setDeliveryCountryOverride] = useState(
+    () => savedDeliveryInit?.countryCode || "",
+  );
   const [deliveryProvider, setDeliveryProvider] = useState(
     () => savedDeliveryInit?.provider || "speedy",
   );
@@ -181,6 +184,7 @@ export default function Checkout() {
       window.sessionStorage.setItem(
         DELIVERY_STORAGE_KEY,
         JSON.stringify({
+          countryCode: deliveryCountryOverride,
           provider: deliveryProvider,
           receiveType: deliveryReceiveType,
           methodId: deliveryMethodId,
@@ -190,7 +194,7 @@ export default function Checkout() {
     } catch {
       // Ignore storage quota errors
     }
-  }, [deliveryProvider, deliveryReceiveType, deliveryMethodId, selectedDeliveryPoint]);
+  }, [deliveryCountryOverride, deliveryProvider, deliveryReceiveType, deliveryMethodId, selectedDeliveryPoint]);
 
   const selectedCountry = useMemo(
     () => countries.find((c) => c.iso2 === selectedCountryIso) || countries.find((c) => c.iso2 === "BG") || countries[0],
@@ -439,11 +443,14 @@ export default function Checkout() {
       ? selectedDeliveryPoint
       : null;
 
+  const effectiveCountryInput = deliveryCountryOverride || currentAddress?.country || "";
+  const effectiveCountryIso = deliveryCountryOverride || selectedCountryIso;
+
   const localQuote = useMemo(
     () =>
       calculateBlazoShippingQuote({
-        country: currentAddress?.country || "",
-        countryIso: selectedCountryIso,
+        country: effectiveCountryInput,
+        countryIso: effectiveCountryIso,
         city: activePickupPoint?.delivery_city || currentAddress?.city || "",
         street: activePickupPoint?.delivery_full_address || currentAddress?.street || "",
         methodId: deliveryMethodId,
@@ -451,11 +458,11 @@ export default function Checkout() {
         hasPickupPoint: Boolean(activePickupPoint),
       }),
     [
-      currentAddress?.country,
+      effectiveCountryInput,
+      effectiveCountryIso,
       currentAddress?.city,
       currentAddress?.street,
       activePickupPoint,
-      selectedCountryIso,
       deliveryMethodId,
       itemsSubtotal,
     ],
@@ -514,8 +521,8 @@ export default function Checkout() {
     if (!loggedIn) return;
     let cancelled = false;
     const payload = {
-      country: currentAddress?.country || "",
-      countryIso: selectedCountryIso,
+      country: effectiveCountryInput,
+      countryIso: effectiveCountryIso,
       city: activePickupPoint?.delivery_city || currentAddress?.city || "",
       street: activePickupPoint?.delivery_full_address || currentAddress?.street || "",
       methodId: deliveryMethodId,
@@ -539,11 +546,11 @@ export default function Checkout() {
     };
   }, [
     loggedIn,
-    currentAddress?.country,
+    effectiveCountryInput,
+    effectiveCountryIso,
     currentAddress?.city,
     currentAddress?.street,
     activePickupPoint,
-    selectedCountryIso,
     deliveryMethodId,
     itemsSubtotal,
   ]);
@@ -1335,9 +1342,10 @@ export default function Checkout() {
                         id="country"
                         type="text"
                         value={addressForm.country}
-                        onChange={(e) =>
-                          setAddressForm({ ...addressForm, country: e.target.value })
-                        }
+                        onChange={(e) => {
+                          setDeliveryCountryOverride("");
+                          setAddressForm({ ...addressForm, country: e.target.value });
+                        }}
                       />
                     </div>
 
@@ -1467,9 +1475,16 @@ export default function Checkout() {
                               aria-checked={activeCountryCode === cnt.code}
                               className={`checkout__courier-pill ${activeCountryCode === cnt.code ? "checkout__courier-pill--active" : ""}`}
                               onClick={() => {
+                                setDeliveryCountryOverride(cnt.code);
                                 setSelectedCountryIso(cnt.code);
                                 setAddressForm((prev) => ({ ...prev, country: cnt.name }));
                                 setCourierValidation(null);
+                                if (
+                                  selectedDeliveryPoint &&
+                                  selectedDeliveryPoint.countryCode !== cnt.code
+                                ) {
+                                  setSelectedDeliveryPoint(null);
+                                }
                               }}
                             >
                               {cnt.label}
