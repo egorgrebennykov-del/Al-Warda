@@ -90,7 +90,29 @@
   font-size: 2rem;
   margin-bottom: 1.15rem;
   flex-shrink: 0;
+  overflow: hidden;
   transition: transform 0.2s ease;
+}
+
+.warda-confirm-avatar-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.warda-confirm-avatar-text {
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  user-select: none;
+}
+
+.warda-confirm-svg {
+  display: block;
+  flex-shrink: 0;
 }
 
 /* Danger (delete, destructive) */

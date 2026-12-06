@@ -234,6 +234,12 @@ export default function Header({ theme, isLight, onSearch }) {
 
   const handleLogout = async () => {
     setIsDropdownOpen(false);
+    const avatarText = String(
+      user?.firstName || user?.firstname || user?.lastName || user?.lastname || user?.email || "",
+    )
+      .trim()
+      .charAt(0)
+      .toUpperCase();
     const confirmed = await confirm({
       title: t("auth.logoutConfirmTitle"),
       message: t("auth.logoutConfirmMessage"),
@@ -241,6 +247,8 @@ export default function Header({ theme, isLight, onSearch }) {
       cancelText: t("auth.logoutCancelBtn"),
       type: "warning",
       icon: "ri-logout-box-r-line",
+      avatarUrl: user?.avatarUrl || "",
+      avatarText,
     });
     if (!confirmed) return;
     authLogout();

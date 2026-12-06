@@ -147,6 +147,7 @@ export default function Profile() {
   const { user, isLoggedIn: loggedIn, logout: authLogout, refreshUser } = useAuth();
   const [profile, setProfile] = useState(() => user);
   const [notice, setNotice] = useState(null);
+  const [avatarImgFailed, setAvatarImgFailed] = useState(false);
 
   useEffect(() => {
     if (!loggedIn) return;
@@ -162,6 +163,13 @@ export default function Profile() {
   if (!loggedIn) return <Navigate to="/login" replace />;
 
   const handleLogout = async () => {
+    const activeUser = profile || user;
+    const avatarText = String(
+      activeUser?.firstName || activeUser?.firstname || activeUser?.lastName || activeUser?.lastname || activeUser?.email || "",
+    )
+      .trim()
+      .charAt(0)
+      .toUpperCase();
     const confirmed = await confirm({
       title: t("auth.logoutConfirmTitle"),
       message: t("auth.logoutConfirmMessage"),
@@ -169,6 +177,8 @@ export default function Profile() {
       cancelText: t("auth.logoutCancelBtn"),
       type: "warning",
       icon: "ri-logout-box-r-line",
+      avatarUrl: activeUser?.avatarUrl || "",
+      avatarText,
     });
     if (!confirmed) return;
     authLogout();
@@ -193,10 +203,13 @@ export default function Profile() {
   };
 
   const fullName = profile
-    ? `${profile.firstName} ${profile.lastName}`.trim()
+    ? `${profile.firstName || ""} ${profile.lastName || ""}`.trim()
     : "";
   const initials = profile
-    ? `${profile.firstName?.[0] ?? ""}${profile.lastName?.[0] ?? ""}`.toUpperCase()
+    ? (
+        `${profile.firstName?.[0] ?? ""}${profile.lastName?.[0] ?? ""}`.trim() ||
+        String(profile.email || "").trim().charAt(0)
+      ).toUpperCase()
     : "";
 
   return (
@@ -215,7 +228,17 @@ export default function Profile() {
             <div
               className={`profile__avatar ${isPrivileged(profile) ? "profile__avatar--privileged" : ""}`}
             >
-              {initials || "?"}
+              {profile.avatarUrl && !avatarImgFailed ? (
+                <img
+                  src={profile.avatarUrl}
+                  alt={fullName || "Avatar"}
+                  className="profile__avatar-img"
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarImgFailed(true)}
+                />
+              ) : (
+                initials || "?"
+              )}
             </div>
             <div className="profile__name-wrap">
               <TruncatedField

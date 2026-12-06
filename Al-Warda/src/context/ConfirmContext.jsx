@@ -11,6 +11,76 @@ import "../components/common/ConfirmModal.css";
 
 const ConfirmContext = createContext(null);
 
+function renderConfirmSvg(iconName, type, size = 30) {
+  const key = String(iconName || "").toLowerCase();
+  const commonProps = {
+    width: size,
+    height: size,
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: "2",
+    strokeLinecap: "round",
+    strokeLinejoin: "round",
+    "aria-hidden": "true",
+    className: "warda-confirm-svg",
+  };
+
+  if (key.includes("logout")) {
+    return (
+      <svg {...commonProps}>
+        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+        <polyline points="16 17 21 12 16 7" />
+        <line x1="21" y1="12" x2="9" y2="12" />
+      </svg>
+    );
+  }
+  if (key.includes("delete") || type === "danger") {
+    return (
+      <svg {...commonProps}>
+        <polyline points="3 6 5 6 21 6" />
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+        <path d="M10 11v6" />
+        <path d="M14 11v6" />
+        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+      </svg>
+    );
+  }
+  if (key.includes("check") || type === "success") {
+    return (
+      <svg {...commonProps}>
+        <circle cx="12" cy="12" r="10" />
+        <polyline points="9 12 11.5 14.5 16 9.5" />
+      </svg>
+    );
+  }
+  if (key.includes("info") || type === "info") {
+    return (
+      <svg {...commonProps}>
+        <circle cx="12" cy="12" r="10" />
+        <line x1="12" y1="16" x2="12" y2="12" />
+        <line x1="12" y1="8" x2="12.01" y2="8" />
+      </svg>
+    );
+  }
+  if (key.includes("alert") || type === "warning") {
+    return (
+      <svg {...commonProps}>
+        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+        <line x1="12" y1="9" x2="12" y2="13" />
+        <line x1="12" y1="17" x2="12.01" y2="17" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...commonProps}>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+      <line x1="12" y1="17" x2="12.01" y2="17" />
+    </svg>
+  );
+}
+
 export function ConfirmProvider({ children }) {
   const { language, t } = useLanguage();
   const [modalState, setModalState] = useState({
@@ -21,12 +91,15 @@ export function ConfirmProvider({ children }) {
     cancelText: "",
     type: "danger", // "danger" | "warning" | "info" | "primary"
     icon: null,
+    avatarUrl: "",
+    avatarText: "",
     isAlert: false,
     showInput: false,
     inputLabel: "",
     inputPlaceholder: "",
   });
 
+  const [avatarImgFailed, setAvatarImgFailed] = useState(false);
   const [inputValue, setInputValue] = useState("");
   const inputValueRef = useRef("");
   const isPromptRef = useRef(false);
@@ -41,6 +114,7 @@ export function ConfirmProvider({ children }) {
         isPromptRef.current = false;
         inputValueRef.current = "";
         setInputValue("");
+        setAvatarImgFailed(false);
         resolverRef.current = resolve;
         setModalState({
           isOpen: true,
@@ -50,6 +124,8 @@ export function ConfirmProvider({ children }) {
           cancelText: options.cancelText || "",
           type: options.type || "danger",
           icon: options.icon || null,
+          avatarUrl: options.avatarUrl || "",
+          avatarText: options.avatarText || "",
           isAlert: false,
           showInput: false,
           inputLabel: "",
@@ -76,6 +152,7 @@ export function ConfirmProvider({ children }) {
         isPromptRef.current = true;
         inputValueRef.current = initialVal;
         setInputValue(initialVal);
+        setAvatarImgFailed(false);
         checkboxValueRef.current = initialChecked;
         setCheckboxValue(initialChecked);
         resolverRef.current = resolve;
@@ -87,6 +164,8 @@ export function ConfirmProvider({ children }) {
           cancelText: options.cancelText || "",
           type: options.type || "warning",
           icon: options.icon || null,
+          avatarUrl: options.avatarUrl || "",
+          avatarText: options.avatarText || "",
           isAlert: false,
           showInput: true,
           inputLabel: options.inputLabel || "",
@@ -108,6 +187,7 @@ export function ConfirmProvider({ children }) {
         isPromptRef.current = false;
         inputValueRef.current = "";
         setInputValue("");
+        setAvatarImgFailed(false);
         resolverRef.current = resolve;
         setModalState({
           isOpen: true,
@@ -117,6 +197,8 @@ export function ConfirmProvider({ children }) {
           cancelText: "",
           type: options.type || "info",
           icon: options.icon || null,
+          avatarUrl: options.avatarUrl || "",
+          avatarText: options.avatarText || "",
           isAlert: true,
           showInput: false,
           inputLabel: "",
@@ -228,11 +310,25 @@ export function ConfirmProvider({ children }) {
               ×
             </button>
 
-            {/* Icon Wrap */}
+            {/* Icon / Avatar Wrap */}
             <div
               className={`warda-confirm-icon-wrap warda-confirm-icon-wrap--${modalState.type}`}
             >
-              <i className={iconClass} />
+              {modalState.avatarUrl && !avatarImgFailed ? (
+                <img
+                  src={modalState.avatarUrl}
+                  alt=""
+                  className="warda-confirm-avatar-img"
+                  referrerPolicy="no-referrer"
+                  onError={() => setAvatarImgFailed(true)}
+                />
+              ) : modalState.avatarText ? (
+                <span className="warda-confirm-avatar-text">
+                  {modalState.avatarText}
+                </span>
+              ) : (
+                renderConfirmSvg(iconClass, modalState.type, 30)
+              )}
             </div>
 
             {/* Title & Message */}
@@ -324,7 +420,8 @@ export function ConfirmProvider({ children }) {
                 onClick={handleConfirm}
                 autoFocus={!modalState.showInput}
               >
-                {modalState.type === "danger" && <i className="ri-delete-bin-line" />}
+                {modalState.type === "danger" &&
+                  renderConfirmSvg("delete", "danger", 16)}
                 {confirmText}
               </button>
             </div>
