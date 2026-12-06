@@ -98,7 +98,7 @@ function buildCookieSsr() {
     <h2>1. Technologies Used</h2>
     <ul>
       <li><code>alwarda_session</code> — Strictly necessary HttpOnly, Secure, SameSite=Lax authentication cookie (7 days).</li>
-      <li><code>alwarda_cookie_consent</code> — Strictly necessary cookie/localStorage recording consent choices and policy version (180 days).</li>
+      <li><code>alwarda_cookie_consent</code> — Strictly necessary <code>localStorage</code> entry (with 180-day cookie fallback) recording your cookie consent choices, Privacy Policy acknowledgment, policy versions, and timestamp.</li>
       <li><code>alwarda_theme</code> &amp; <code>warda_currency</code> — Strictly necessary UI preferences (365 days).</li>
       <li><code>warda_language</code> &amp; <code>alwarda_cart</code> — Strictly necessary localStorage for language and shopping bag.</li>
       <li>PayPal checkout cookies — Strictly necessary payment security cookies loaded only on Checkout.</li>

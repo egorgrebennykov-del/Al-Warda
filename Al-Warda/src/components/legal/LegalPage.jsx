@@ -600,9 +600,12 @@ function PrivacyPolicyContent({ meta }) {
           protection metadata, and server error logs (with PII redaction).
         </li>
         <li>
-          <strong>Preferences &amp; consent records:</strong> cookie consent
-          choices, selected language, currency, and theme stored in your
-          browser.
+          <strong>Preferences &amp; consent records:</strong> your cookie
+          consent choices and Privacy Policy acknowledgment (policy versions,
+          selected categories, and timestamp) stored locally in your browser&apos;s{" "}
+          <code>localStorage</code> (<code>alwarda_cookie_consent</code>, with a
+          matching technical cookie fallback), along with selected language,
+          currency, and display theme.
         </li>
       </ul>
 
@@ -782,11 +785,13 @@ function PrivacyPolicyContent({ meta }) {
               </td>
             </tr>
             <tr>
-              <td>Cookie consent preferences</td>
+              <td>Cookie &amp; privacy consent preferences (<code>localStorage</code>)</td>
               <td>
-                Stored in your browser for up to <strong>180 days</strong> (or
-                until you change preferences or the consent policy version
-                updates).
+                Stored locally in your browser&apos;s <code>localStorage</code>{" "}
+                under <code>alwarda_cookie_consent</code> (and a technical
+                cookie fallback valid up to <strong>180 days</strong>) until you
+                change your preferences, clear browser storage, or the consent
+                policy version updates.
               </td>
             </tr>
           </tbody>
@@ -941,10 +946,14 @@ function CookiePolicyContent({ meta }) {
               <td>
                 <code>alwarda_cookie_consent</code>
               </td>
-              <td>Cookie &amp; localStorage</td>
+              <td><code>localStorage</code> (primary) &amp; Cookie fallback</td>
               <td>Strictly necessary</td>
-              <td>Stores your cookie consent choices and policy version</td>
-              <td>180 days</td>
+              <td>
+                Stores your cookie consent choices, Privacy Policy
+                acknowledgment, policy versions, and timestamp so your decision
+                persists across visits
+              </td>
+              <td>Until cleared or policy version changes (cookie fallback: 180 days)</td>
             </tr>
             <tr>
               <td>

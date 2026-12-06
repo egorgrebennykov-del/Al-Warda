@@ -56,8 +56,13 @@ test("Cookie consent: defaults to disabled for optional categories and gates scr
     // Accept all
     const accepted = acceptAllCookies();
     assert.equal(accepted.version, COOKIE_CONSENT_VERSION);
+    assert.equal(accepted.privacyPolicyAcknowledged, true);
+    assert.equal(accepted.cookiesConsentSaved, true);
     assert.equal(accepted.analytics, true);
     assert.equal(accepted.marketing, true);
+    const persisted = JSON.parse(globalThis.localStorage.getItem(COOKIE_CONSENT_KEY));
+    assert.equal(persisted.privacyPolicyAcknowledged, true);
+    assert.equal(persisted.cookiesConsentSaved, true);
     assert.equal(hasConsentFor("analytics"), true);
     assert.equal(runIfConsented("analytics", () => { ran = true; }), true);
     assert.equal(ran, true);

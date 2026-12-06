@@ -20,7 +20,7 @@
 | Name / Key | Storage Type | Flags / Scope | Category | Purpose | Duration | Source File |
 |---|---|---|---|---|---|---|
 | `alwarda_session` | Cookie | `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/` | **Strictly Necessary** | HMAC-signed authenticated user session | 7 days | `Al-Warda/server/authGuard.js` |
-| `alwarda_cookie_consent` | Cookie + `localStorage` | `SameSite=Lax`, `Secure` (HTTPS), `Path=/` | **Strictly Necessary** | Persists user's cookie consent decision, timestamp, and policy version (`1.1`) | 180 days | `Al-Warda/src/utils/cookieConsent.js` |
+| `alwarda_cookie_consent` | `localStorage` (primary) + Cookie fallback | `SameSite=Lax`, `Secure` (HTTPS), `Path=/` | **Strictly Necessary** | Persists user's cookie consent decision, Privacy Policy acknowledgment (`1.4`), cookie policy version (`1.1`), and timestamp | Until cleared or policy version updates (cookie fallback: 180 days) | `Al-Warda/src/utils/cookieConsent.js` |
 | `alwarda_theme` | Cookie + `localStorage` | First-party | **Strictly Necessary (UI)** | Remembers dark/light display theme to prevent flash | 365 days | `Al-Warda/index.html`, `utils/cookies.js` |
 | `warda_currency` | Cookie + `localStorage` | First-party | **Strictly Necessary (UI)** | Remembers selected display currency (`EUR`, `RON`) | 365 days | `Al-Warda/src/context/CurrencyContext.jsx` |
 | `warda_language` | `localStorage` | First-party | **Strictly Necessary (UI)** | Remembers selected interface language (`bg`, `ro`, `el`, `en`, `ru`) | Persistent until cleared | `Al-Warda/src/context/LanguageContext.jsx` |

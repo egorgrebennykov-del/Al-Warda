@@ -1,5 +1,6 @@
 export const COOKIE_CONSENT_KEY = "alwarda_cookie_consent";
 export const COOKIE_CONSENT_VERSION = "1.1";
+export const PRIVACY_POLICY_VERSION = "1.4";
 export const COOKIE_SETTINGS_EVENT = "alwarda-open-cookie-settings";
 export const COOKIE_CONSENT_UPDATED_EVENT = "alwarda-cookie-consent-updated";
 
@@ -43,6 +44,9 @@ function normalizeConsent(raw) {
   if (String(raw.version || "") !== COOKIE_CONSENT_VERSION) return null;
   return {
     version: COOKIE_CONSENT_VERSION,
+    privacyPolicyVersion: String(raw.privacyPolicyVersion || PRIVACY_POLICY_VERSION),
+    privacyPolicyAcknowledged: raw.privacyPolicyAcknowledged !== false,
+    cookiesConsentSaved: true,
     timestamp: raw.timestamp,
     necessary: true,
     analytics: Boolean(raw.analytics),
@@ -75,9 +79,13 @@ export function saveCookieConsent({
   analytics = false,
   marketing = false,
   decision = "custom",
+  privacyPolicyAcknowledged = true,
 } = {}) {
   const record = {
     version: COOKIE_CONSENT_VERSION,
+    privacyPolicyVersion: PRIVACY_POLICY_VERSION,
+    privacyPolicyAcknowledged: Boolean(privacyPolicyAcknowledged),
+    cookiesConsentSaved: true,
     timestamp: new Date().toISOString(),
     necessary: true,
     analytics: Boolean(analytics),
