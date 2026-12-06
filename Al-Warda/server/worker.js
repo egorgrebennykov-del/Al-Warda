@@ -30,6 +30,9 @@ const SITE_ORIGIN = "https://al-warda.egor-grebennykov.workers.dev";
 
 const ROBOTS_TXT_BODY = `User-agent: *
 Allow: /
+Allow: /llms.txt
+Allow: /llms-full.txt
+Allow: /catalog.json
 Disallow: /privileged
 Disallow: /admin
 Disallow: /login
@@ -41,12 +44,53 @@ Disallow: /cart
 Disallow: /checkout
 Disallow: /api/
 
+User-agent: GPTBot
+Allow: /
+Disallow: /privileged
+Disallow: /admin
+Disallow: /api/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /privileged
+Disallow: /admin
+Disallow: /api/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /privileged
+Disallow: /admin
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /privileged
+Disallow: /admin
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /privileged
+Disallow: /admin
+Disallow: /api/
+
+User-agent: Google-Extended
+Allow: /
+Disallow: /privileged
+Disallow: /admin
+Disallow: /api/
+
 Sitemap: ${SITE_ORIGIN}/sitemap.xml
 `;
 
 const LLMS_TXT_BODY = `# Al-Warda Parfumes
 
-> Online boutique offering authentic, factory-sealed Arabian and niche luxury fragrances (full-size bottles, official discovery/gift sets, and official manufacturer samples).
+> Online boutique offering authentic, factory-sealed Arabian and niche luxury fragrances (full-size bottles, official discovery/gift sets, and official manufacturer samples). Target launch markets: Bulgaria (BG), Romania (RO), and Greece (GR).
+
+## Machine-Readable Endpoints for AI & Agents
+- [Full Markdown Catalog & Store Guide (llms-full.txt)](${SITE_ORIGIN}/llms-full.txt): Complete live catalog of in-stock perfumes with brands, prices, verified olfactory notes, direct URLs, and store policies.
+- [Public JSON Catalog (catalog.json)](${SITE_ORIGIN}/catalog.json): Structured JSON feed of visible products, brands, prices, and verified notes.
+- [XML Sitemap (sitemap.xml)](${SITE_ORIGIN}/sitemap.xml): Full list of indexable storefront and product URLs.
 
 ## Catalog & Key Pages
 - [Home](${SITE_ORIGIN}/): Featured fragrance families, bestsellers, and frequently asked questions.
@@ -55,7 +99,7 @@ const LLMS_TXT_BODY = `# Al-Warda Parfumes
 - [About Al-Warda](${SITE_ORIGIN}/about): Brand story and authenticity commitment.
 
 ## Brands Featured
-Lattafa, Armaf, Afnan, Rasasi, Al Haramain, Swiss Arabian, Ajmal, Amouage, Maison Alhambra.
+Lattafa, Armaf, Afnan, Rasasi, Al Haramain, Swiss Arabian, Ajmal, Amouage, Maison Alhambra, Ahmed Al Maghribi, Ard Al Zaafaran.
 
 ## Legal & Customer Policies
 - [Terms and Conditions](${SITE_ORIGIN}/terms)
@@ -196,7 +240,12 @@ async function fetchProductForSeo(slugOrId, env) {
 
   const clean = decodeURIComponent(String(slugOrId)).trim();
   if (!clean) return null;
-  const numericId = /^\d+$/.test(clean) ? Number(clean) : null;
+  const trailingIdMatch = /-(\d+)$/.exec(clean);
+  const numericId = /^\d+$/.test(clean)
+    ? Number(clean)
+    : trailingIdMatch
+      ? Number(trailingIdMatch[1])
+      : null;
 
   try {
     const res = await fetch(graphqlUrl, {
@@ -226,6 +275,177 @@ async function fetchProductForSeo(slugOrId, env) {
   } catch {
     return null;
   }
+}
+
+function extractVerifiedNotesSummary(info) {
+  if (!info || info.notesVerified !== true) return null;
+  const notesObj = info.notes || info.fragranceNotes || info.pyramid || null;
+  if (!notesObj || typeof notesObj !== "object") return null;
+  const pick = (bucket) => {
+    const raw = bucket?.en || bucket;
+    if (Array.isArray(raw)) return raw.map((x) => String(x || "").trim()).filter(Boolean);
+    if (typeof raw === "string") return raw.split(",").map((x) => x.trim()).filter(Boolean);
+    return [];
+  };
+  const top = pick(notesObj.top || notesObj.topNotes);
+  const heart = pick(notesObj.heart || notesObj.middle || notesObj.heartNotes);
+  const base = pick(notesObj.base || notesObj.baseNotes);
+  if (top.length === 0 && heart.length === 0 && base.length === 0) return null;
+  return { top, heart, base };
+}
+
+function buildPublicProductPath(row) {
+  const rawSlug = String(row?.slug || "").trim();
+  const id = row?.id != null ? String(row.id) : "";
+  if (rawSlug && id && !rawSlug.endsWith(`-${id}`)) {
+    return `/perfume/${encodeURIComponent(`${rawSlug}-${id}`)}`;
+  }
+  return `/perfume/${encodeURIComponent(rawSlug || id)}`;
+}
+
+async function fetchPublicAiCatalog(env, { limit = 600 } = {}) {
+  const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+  if (!graphqlUrl || !adminSecret) return [];
+  try {
+    const res = await fetch(graphqlUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-hasura-admin-secret": adminSecret,
+      },
+      body: JSON.stringify({
+        query: `query PublicAiCatalog($limit: Int!) {
+          stocks(where: { in_stock: { _eq: true } }, order_by: { id: asc }, limit: $limit) {
+            id slug name title brand category price currency description in_stock info
+          }
+        }`,
+        variables: { limit },
+      }),
+    });
+    if (!res.ok) return [];
+    const json = await res.json().catch(() => null);
+    const rows = json?.data?.stocks || [];
+    const out = [];
+    for (const row of rows) {
+      const info = row?.info || {};
+      if (info?.imageGeneration?.status !== "completed") continue;
+      if (info?.googleTrends?.hiddenFromSite === true) continue;
+      const name = String(row.title || row.name || "").trim();
+      if (!name) continue;
+      const rawPrice = Number(row.price || 0);
+      const retailPrice = calculateDefaultRetailPriceEur(rawPrice) || rawPrice;
+      const verifiedNotes = extractVerifiedNotesSummary(info);
+      out.push({
+        id: row.id,
+        name,
+        brand: String(row.brand || "").trim() || "Al-Warda",
+        category: String(row.category || "").trim() || "Fragrance",
+        priceEur: Number(Number(retailPrice || 0).toFixed(2)),
+        currency: "EUR",
+        inStock: row.in_stock !== false,
+        url: `${SITE_ORIGIN}${buildPublicProductPath(row)}`,
+        path: buildPublicProductPath(row),
+        description: String(row.description || "").trim().slice(0, 320),
+        ...(verifiedNotes ? { verifiedNotes } : {}),
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function buildLlmsFullTxt(env) {
+  const items = await fetchPublicAiCatalog(env, { limit: 600 });
+  const brands = [...new Set(items.map((i) => i.brand).filter(Boolean))].sort();
+  const lines = [
+    "# Al-Warda Parfumes — Full AI & LLM Store Index",
+    "",
+    `> Website: ${SITE_ORIGIN}`,
+    `> Operator: ${OPERATOR_CONFIG.legalName} (${OPERATOR_CONFIG.legalForm})`,
+    `> Contact: ${OPERATOR_CONFIG.contactEmail} | ${OPERATOR_CONFIG.phone}`,
+    `> Address: ${OPERATOR_CONFIG.postalAddress}`,
+    "> Target Delivery Markets: Bulgaria (BG), Romania (RO), Greece (GR). Hungary (HU) is currently disabled.",
+    "> Payment Method: PayPal Business (no Cash on Delivery).",
+    "> Authenticity: Only original, factory-sealed full-size bottles, official discovery/gift sets, and official manufacturer samples. No decants.",
+    "> Consumer Rights: 14-day EU statutory right of withdrawal (subject to narrow Art. 16(e) sealed-cosmetics hygiene exception if unsealed after delivery) and 2-year statutory legal guarantee.",
+    "",
+    "## Key Pages",
+    `- Home: ${SITE_ORIGIN}/`,
+    `- Full Catalog: ${SITE_ORIGIN}/featured`,
+    `- Discovery & Gift Sets: ${SITE_ORIGIN}/sets`,
+    `- About: ${SITE_ORIGIN}/about`,
+    `- Public JSON Catalog: ${SITE_ORIGIN}/catalog.json`,
+    `- Terms: ${SITE_ORIGIN}/terms`,
+    `- Privacy Policy: ${SITE_ORIGIN}/privacy-policy`,
+    `- Cookie Policy: ${SITE_ORIGIN}/cookie-policy`,
+    `- Returns & Refunds: ${SITE_ORIGIN}/returns-refunds`,
+    `- Shipping: ${SITE_ORIGIN}/shipping`,
+    `- Legal Information: ${SITE_ORIGIN}/legal-information`,
+    `- Contact: ${SITE_ORIGIN}/contact`,
+    "",
+    `## Available Brands (${brands.length})`,
+    brands.length > 0 ? brands.join(", ") : "Lattafa, Armaf, Afnan, Rasasi, Al Haramain, Swiss Arabian, Ajmal, Amouage, Maison Alhambra",
+    "",
+    `## Live In-Stock Fragrance Catalog (${items.length} products)`,
+  ];
+
+  for (const item of items) {
+    const notesParts = [];
+    if (item.verifiedNotes?.top?.length) notesParts.push(`Top: ${item.verifiedNotes.top.join(", ")}`);
+    if (item.verifiedNotes?.heart?.length) notesParts.push(`Heart: ${item.verifiedNotes.heart.join(", ")}`);
+    if (item.verifiedNotes?.base?.length) notesParts.push(`Base: ${item.verifiedNotes.base.join(", ")}`);
+    const notesStr = notesParts.length > 0 ? ` | Verified Notes: ${notesParts.join("; ")}` : "";
+    lines.push(
+      `- [${item.name}](${item.url}) — Brand: ${item.brand} | Price: €${item.priceEur.toFixed(2)} EUR | Category: ${item.category}${notesStr}`,
+    );
+  }
+
+  return `${lines.join("\n")}\n`;
+}
+
+function injectCatalogOrAboutSsrIntoHtml(html, pathname, items = []) {
+  const cleanPath = String(pathname || "").replace(/\/+$/, "") || "/";
+  if (cleanPath === "/about") {
+    const aboutMain = `<main class="warda-ssr-fallback" style="max-width:960px;margin:0 auto;padding:2rem;color:#f7ede2;">
+      <h1>About Al-Warda Parfumes</h1>
+      <p>Al-Warda Parfumes is an online luxury Arabian and niche fragrance boutique focused on Bulgaria, Romania, and Greece. We offer only 100% original, factory-sealed full-size bottles, official discovery/gift sets, and official manufacturer samples — never decants.</p>
+      <p>Operator: ${escapeHtmlAttr(OPERATOR_CONFIG.legalName)} | Contact: ${escapeHtmlAttr(OPERATOR_CONFIG.contactEmail)} | ${escapeHtmlAttr(OPERATOR_CONFIG.phone)}</p>
+      <p><a href="/featured">Browse Full Catalog</a> | <a href="/sets">Discovery &amp; Gift Sets</a> | <a href="/legal-information">Legal Information</a></p>
+    </main>`;
+    return html
+      .replace(/<title>[^<]*<\/title>/i, "<title>About Al-Warda Parfumes</title>")
+      .replace(/<main\s+class="warda-ssr-fallback"[\s\S]*?<\/main>/i, aboutMain);
+  }
+
+  if (cleanPath === "/featured" || cleanPath === "/shop" || cleanPath === "/sets") {
+    const isSets = cleanPath === "/sets";
+    const filtered = isSets
+      ? items.filter((it) => /set|gift|discovery|sample|kit/i.test(`${it.name} ${it.category}`))
+      : items;
+    const shown = filtered.slice(0, 120);
+    const listHtml = shown
+      .map((it) => {
+        const notes = it.verifiedNotes
+          ? ` — Notes: ${[...(it.verifiedNotes.top || []), ...(it.verifiedNotes.heart || []), ...(it.verifiedNotes.base || [])].slice(0, 8).join(", ")}`
+          : "";
+        return `<li><a href="${escapeHtmlAttr(it.path)}">${escapeHtmlAttr(it.name)}</a> (${escapeHtmlAttr(it.brand)}) — €${it.priceEur.toFixed(2)}${escapeHtmlAttr(notes)}</li>`;
+      })
+      .join("\n");
+    const heading = isSets
+      ? "Official Perfume Gift Sets & Discovery Sets — Al-Warda Parfumes"
+      : "Full Arabian & Niche Perfume Catalog — Al-Warda Parfumes";
+    const catalogMain = `<main class="warda-ssr-fallback" style="max-width:960px;margin:0 auto;padding:2rem;color:#f7ede2;">
+      <h1>${heading}</h1>
+      <p>Authentic factory-sealed Arabian and niche perfumes. Showing ${shown.length} of ${filtered.length} available fragrances. Full machine-readable feeds: <a href="/llms-full.txt">/llms-full.txt</a> | <a href="/catalog.json">/catalog.json</a>.</p>
+      <ul>${listHtml}</ul>
+    </main>`;
+    return html
+      .replace(/<title>[^<]*<\/title>/i, `<title>${heading}</title>`)
+      .replace(/<main\s+class="warda-ssr-fallback"[\s\S]*?<\/main>/i, catalogMain);
+  }
+
+  return html;
 }
 
 function injectProductSeoIntoHtml(html, product, pathname) {
@@ -295,9 +515,30 @@ function injectProductSeoIntoHtml(html, product, pathname) {
     )
     .replace(/<\/head>/i, `${seoHeadAdditions}\n  </head>`);
 
-  // Inject semantic product summary inside <div id="root"> so crawlers see real content before JS hydration
-  const ssrSnippet = `<article class="seo-ssr-product" style="position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden;"><h1>${escapeHtmlAttr(name)}</h1><p>${escapeHtmlAttr(brand)} — ${escapeHtmlAttr(price)} ${escapeHtmlAttr(currency)}</p><p>${escapeHtmlAttr(desc)}</p></article>`;
-  out = out.replace(/<div id="root"[^>]*>/i, (m) => `${m}${ssrSnippet}`);
+  // Replace <main class="warda-ssr-fallback"> with full readable product details (including verified notes) for AI & crawlers
+  const verifiedNotes = extractVerifiedNotesSummary(product.info);
+  const notesHtml = verifiedNotes
+    ? `<h2>Verified Olfactory Pyramid</h2><ul>${
+        verifiedNotes.top.length ? `<li><strong>Top notes:</strong> ${escapeHtmlAttr(verifiedNotes.top.join(", "))}</li>` : ""
+      }${
+        verifiedNotes.heart.length ? `<li><strong>Heart notes:</strong> ${escapeHtmlAttr(verifiedNotes.heart.join(", "))}</li>` : ""
+      }${
+        verifiedNotes.base.length ? `<li><strong>Base notes:</strong> ${escapeHtmlAttr(verifiedNotes.base.join(", "))}</li>` : ""
+      }</ul>`
+    : "";
+  const fullDesc = String(product.description || desc).trim();
+  const productMain = `<main class="warda-ssr-fallback" style="max-width:960px;margin:0 auto;padding:2rem;color:#f7ede2;">
+    <h1>${escapeHtmlAttr(name)}</h1>
+    <p><strong>Brand:</strong> ${escapeHtmlAttr(brand)} | <strong>Price:</strong> ${escapeHtmlAttr(price)} ${escapeHtmlAttr(currency)} | <strong>Availability:</strong> ${product.in_stock === false ? "Out of stock" : "In stock"}</p>
+    <p>${escapeHtmlAttr(fullDesc)}</p>
+    ${notesHtml}
+    <p><a href="/featured">Back to Full Catalog</a> | <a href="/shipping">Shipping</a> | <a href="/returns-refunds">Returns &amp; Refunds</a></p>
+  </main>`;
+  if (/<main\s+class="warda-ssr-fallback"[\s\S]*?<\/main>/i.test(out)) {
+    out = out.replace(/<main\s+class="warda-ssr-fallback"[\s\S]*?<\/main>/i, productMain);
+  } else {
+    out = out.replace(/<div id="root"[^>]*>/i, (m) => `${m}\n${productMain}`);
+  }
   return out;
 }
 
@@ -3141,9 +3382,49 @@ export default {
         const headers = new Headers({
           "Content-Type": "text/plain; charset=utf-8",
           "Cache-Control": "public, max-age=3600",
+          "Access-Control-Allow-Origin": "*",
         });
         applySecurityHeaders(headers);
         return new Response(method === "HEAD" ? null : LLMS_TXT_BODY, {
+          status: 200,
+          headers,
+        });
+      }
+
+      // GEO: /llms-full.txt full live Markdown catalog & policies for AI assistants
+      if ((method === "GET" || method === "HEAD") && pathname === "/llms-full.txt") {
+        const md = await buildLlmsFullTxt(env);
+        const headers = new Headers({
+          "Content-Type": "text/markdown; charset=utf-8",
+          "Cache-Control": "public, max-age=1800, stale-while-revalidate=86400",
+          "Access-Control-Allow-Origin": "*",
+        });
+        applySecurityHeaders(headers);
+        return new Response(method === "HEAD" ? null : md, {
+          status: 200,
+          headers,
+        });
+      }
+
+      // GEO: /catalog.json machine-readable public catalog for AI agents & crawlers
+      if ((method === "GET" || method === "HEAD") && pathname === "/catalog.json") {
+        const items = await fetchPublicAiCatalog(env, { limit: 600 });
+        const payload = JSON.stringify({
+          store: OPERATOR_CONFIG.tradingName,
+          website: SITE_ORIGIN,
+          targetCountries: OPERATOR_CONFIG.supportedCountries.map((c) => c.code),
+          currency: "EUR",
+          updatedAt: new Date().toISOString(),
+          count: items.length,
+          items,
+        });
+        const headers = new Headers({
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "public, max-age=1800, stale-while-revalidate=86400",
+          "Access-Control-Allow-Origin": "*",
+        });
+        applySecurityHeaders(headers);
+        return new Response(method === "HEAD" ? null : payload, {
           status: 200,
           headers,
         });
@@ -3223,6 +3504,11 @@ export default {
             } else if (product === null && nhostCfg.graphqlUrl && nhostCfg.adminSecret) {
               finalStatus = 404;
             }
+          } else if (/^\/(?:featured|shop|sets|about)\/?$/i.test(pathname)) {
+            const items = /^\/about\/?$/i.test(pathname)
+              ? []
+              : await fetchPublicAiCatalog(env, { limit: 200 });
+            htmlBody = injectCatalogOrAboutSsrIntoHtml(htmlBody, pathname, items);
           } else {
             htmlBody = injectLegalSsrIntoHtml(htmlBody, pathname);
           }
