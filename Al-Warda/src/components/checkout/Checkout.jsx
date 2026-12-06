@@ -461,10 +461,54 @@ export default function Checkout() {
     ],
   );
 
-  const isBgCourierSelector = localQuote.countryCode === "BG";
+  const isSupportedCourierSelector =
+    localQuote.countryCode === "BG" ||
+    localQuote.countryCode === "RO" ||
+    localQuote.countryCode === "GR";
+  const isBgCourierSelector = isSupportedCourierSelector;
+  const activeCountryCode = localQuote.countryCode;
+
+  // In RO and GR, Econt delivers by courier to address only (no Econt pickup offices outside BG)
+  const econtSupportsPickup = activeCountryCode === "BG";
+  const effectiveReceiveType =
+    deliveryProvider === "econt" && !econtSupportsPickup
+      ? "courier"
+      : deliveryReceiveType;
+
+  // Keep deliveryReceiveType, deliveryMethodId & pickup point synced when switching countries
+  useEffect(() => {
+    if (!isSupportedCourierSelector) return;
+    if (deliveryProvider === "econt" && !econtSupportsPickup && deliveryReceiveType !== "courier") {
+      setDeliveryReceiveType("courier");
+      setDeliveryMethodId("econt_courier");
+      setSelectedDeliveryPoint(null);
+      return;
+    }
+    const expectedMethodId = `${deliveryProvider}_${effectiveReceiveType}`;
+    if (deliveryMethodId !== expectedMethodId) {
+      setDeliveryMethodId(expectedMethodId);
+    }
+    if (
+      selectedDeliveryPoint &&
+      selectedDeliveryPoint.countryCode &&
+      selectedDeliveryPoint.countryCode !== activeCountryCode
+    ) {
+      setSelectedDeliveryPoint(null);
+    }
+  }, [
+    isSupportedCourierSelector,
+    activeCountryCode,
+    deliveryProvider,
+    econtSupportsPickup,
+    deliveryReceiveType,
+    effectiveReceiveType,
+    deliveryMethodId,
+    selectedDeliveryPoint,
+  ]);
+
   const isPickupMode =
-    isBgCourierSelector &&
-    (deliveryReceiveType === "office" || deliveryReceiveType === "locker");
+    isSupportedCourierSelector &&
+    (effectiveReceiveType === "office" || effectiveReceiveType === "locker");
 
   useEffect(() => {
     if (!loggedIn) return;
@@ -517,10 +561,18 @@ export default function Checkout() {
     : hasValidHomeAddress;
 
   const handleSelectProvider = (nextProvider) => {
+    const nextReceiveType =
+      nextProvider === "econt" && activeCountryCode !== "BG"
+        ? "courier"
+        : deliveryReceiveType;
     setDeliveryProvider(nextProvider);
-    setDeliveryMethodId(`${nextProvider}_${deliveryReceiveType}`);
+    setDeliveryReceiveType(nextReceiveType);
+    setDeliveryMethodId(`${nextProvider}_${nextReceiveType}`);
     setCourierValidation(null);
-    if (selectedDeliveryPoint && selectedDeliveryPoint.delivery_provider !== nextProvider) {
+    if (
+      nextReceiveType === "courier" ||
+      (selectedDeliveryPoint && selectedDeliveryPoint.delivery_provider !== nextProvider)
+    ) {
       setSelectedDeliveryPoint(null);
     }
   };
@@ -1393,6 +1445,42 @@ export default function Checkout() {
                       <div className="checkout__courier-group">
                         <span className="checkout__courier-label">
                           {language === "bg"
+                            ? "Държава на доставка:"
+                            : language === "ru"
+                              ? "Страна доставки:"
+                              : language === "ro"
+                                ? "Țara de livrare:"
+                                : language === "el"
+                                  ? "Χώρα παράδοσης:"
+                                  : "Destination country:"}
+                        </span>
+                        <div className="checkout__courier-pills checkout__courier-pills--types" role="radiogroup" aria-label="Destination country">
+                          {[
+                            { code: "BG", name: "Bulgaria", label: language === "bg" ? "България" : language === "ru" ? "Болгария" : "Bulgaria" },
+                            { code: "RO", name: "Romania", label: language === "bg" ? "Румъния" : language === "ru" ? "Румыния" : language === "ro" ? "România" : "Romania" },
+                            { code: "GR", name: "Greece", label: language === "bg" ? "Гърция" : language === "ru" ? "Греция" : language === "el" ? "Ελλάδα" : "Greece" },
+                          ].map((cnt) => (
+                            <button
+                              key={cnt.code}
+                              type="button"
+                              role="radio"
+                              aria-checked={activeCountryCode === cnt.code}
+                              className={`checkout__courier-pill ${activeCountryCode === cnt.code ? "checkout__courier-pill--active" : ""}`}
+                              onClick={() => {
+                                setSelectedCountryIso(cnt.code);
+                                setAddressForm((prev) => ({ ...prev, country: cnt.name }));
+                                setCourierValidation(null);
+                              }}
+                            >
+                              {cnt.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="checkout__courier-group">
+                        <span className="checkout__courier-label">
+                          {language === "bg"
                             ? "Куриерска служба (Blazo):"
                             : language === "ru"
                               ? "Служба доставки (Blazo):"
@@ -1400,8 +1488,14 @@ export default function Checkout() {
                         </span>
                         <div className="checkout__courier-pills" role="radiogroup" aria-label="Delivery carrier">
                           {[
-                            { id: "speedy", label: "Speedy" },
-                            { id: "econt", label: "Econt" },
+                            {
+                              id: "speedy",
+                              label: activeCountryCode === "BG" ? "Speedy" : "Speedy / DPD",
+                            },
+                            {
+                              id: "econt",
+                              label: activeCountryCode === "BG" ? "Econt" : "Econt International",
+                            },
                           ].map((c) => (
                             <button
                               key={c.id}
@@ -1423,54 +1517,75 @@ export default function Checkout() {
                             ? "Начин на получаване:"
                             : language === "ru"
                               ? "Способ получения:"
-                              : "Delivery option:"}
+                              : language === "ro"
+                                ? "Mod de livrare:"
+                                : language === "el"
+                                  ? "Τρόπος παραλαβής:"
+                                  : "Delivery option:"}
                         </span>
                         <div className="checkout__courier-pills checkout__courier-pills--types" role="radiogroup" aria-label="Delivery type">
-                          {[
-                            {
-                              id: "office",
-                              label: language === "bg" ? "Офис" : language === "ru" ? "Офис" : "Office",
-                              price: 3.9,
-                            },
-                            {
-                              id: "locker",
-                              label:
-                                deliveryProvider === "econt"
-                                  ? language === "bg"
-                                    ? "Еконтомат"
+                          {(() => {
+                            const pickupPrice = activeCountryCode === "BG" ? 3.9 : 4.9;
+                            const courierPrice = activeCountryCode === "BG" ? 4.9 : 5.9;
+                            const allOpts = [
+                              {
+                                id: "office",
+                                supported: deliveryProvider === "speedy" || econtSupportsPickup,
+                                label:
+                                  language === "bg"
+                                    ? "Офис"
                                     : language === "ru"
+                                      ? "Офис"
+                                      : language === "ro"
+                                        ? "Oficiu"
+                                        : language === "el"
+                                          ? "Κατάστημα"
+                                          : "Office",
+                                price: pickupPrice,
+                              },
+                              {
+                                id: "locker",
+                                supported: deliveryProvider === "speedy" || econtSupportsPickup,
+                                label:
+                                  deliveryProvider === "econt"
+                                    ? language === "bg" || language === "ru"
                                       ? "Еконтомат"
                                       : "Econtomat"
-                                  : language === "bg"
-                                    ? "Автомат (APT)"
-                                    : language === "ru"
+                                    : language === "bg" || language === "ru"
                                       ? "Автомат (APT)"
                                       : "Locker (APT)",
-                              price: 3.9,
-                            },
-                            {
-                              id: "courier",
-                              label:
-                                language === "bg"
-                                  ? "Куриер до адрес"
-                                  : language === "ru"
-                                    ? "Курьер до адреса"
-                                    : "Courier to address",
-                              price: 4.9,
-                            },
-                          ].map((opt) => (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              role="radio"
-                              aria-checked={deliveryReceiveType === opt.id}
-                              className={`checkout__courier-pill ${deliveryReceiveType === opt.id ? "checkout__courier-pill--active" : ""}`}
-                              onClick={() => handleSelectReceiveType(opt.id)}
-                            >
-                              <span>{opt.label}</span>
-                              <small>{formatPrice(opt.price, "EUR", language)}</small>
-                            </button>
-                          ))}
+                                price: pickupPrice,
+                              },
+                              {
+                                id: "courier",
+                                supported: true,
+                                label:
+                                  language === "bg"
+                                    ? "Куриер до адрес"
+                                    : language === "ru"
+                                      ? "Курьер до адреса"
+                                      : language === "ro"
+                                        ? "Curier la adresă"
+                                        : language === "el"
+                                          ? "Courier στη διεύθυνση"
+                                          : "Courier to address",
+                                price: courierPrice,
+                              },
+                            ].filter((o) => o.supported);
+                            return allOpts.map((opt) => (
+                              <button
+                                key={opt.id}
+                                type="button"
+                                role="radio"
+                                aria-checked={effectiveReceiveType === opt.id}
+                                className={`checkout__courier-pill ${effectiveReceiveType === opt.id ? "checkout__courier-pill--active" : ""}`}
+                                onClick={() => handleSelectReceiveType(opt.id)}
+                              >
+                                <span>{opt.label}</span>
+                                <small>{formatPrice(opt.price, "EUR", language)}</small>
+                              </button>
+                            ));
+                          })()}
                         </div>
                       </div>
 

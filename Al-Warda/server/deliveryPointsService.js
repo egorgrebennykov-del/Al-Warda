@@ -66,8 +66,12 @@ export function normalizeDeliveryType(deliveryType = "") {
 export function parseDeliveryMethodId(methodId = "") {
   const id = String(methodId || "").trim().toLowerCase();
   if (id === "speedy_office") return { provider: "speedy", deliveryType: "office" };
-  if (id === "speedy_locker" || id === "speedy_apt") return { provider: "speedy", deliveryType: "locker" };
-  if (id === "speedy_courier" || id === "speedy_door") return { provider: "speedy", deliveryType: "courier" };
+  if (id === "speedy_locker" || id === "speedy_apt" || id === "ro_locker" || id === "gr_locker") {
+    return { provider: "speedy", deliveryType: "locker" };
+  }
+  if (id === "speedy_courier" || id === "speedy_door" || id === "ro_door" || id === "gr_door") {
+    return { provider: "speedy", deliveryType: "courier" };
+  }
   if (id === "econt_office") return { provider: "econt", deliveryType: "office" };
   if (id === "econt_locker" || id === "econt_aps" || id === "econt_econtomat") return { provider: "econt", deliveryType: "locker" };
   if (id === "econt_courier" || id === "econt_door") return { provider: "econt", deliveryType: "courier" };
@@ -535,6 +539,14 @@ export async function verifyDeliveryPoint({
     let verifiedPoint = null;
 
     if (normProvider === "econt") {
+      if (normCountry !== "BG") {
+        return {
+          ok: false,
+          status: 400,
+          code: "OFFICE_NOT_AVAILABLE_IN_COUNTRY",
+          error: "Econt pickup offices and lockers are available only in Bulgaria. Please choose Speedy pickup or courier delivery.",
+        };
+      }
       const offices = await fetchEcontOffices({ countryCode: normCountry, env, fetchImpl });
       verifiedPoint =
         offices.find(
@@ -684,6 +696,22 @@ export async function validateCourierAddress({
       });
 
       if (!res.ok) {
+        // Econt returns HTTP 517 for ExInvalidCity / ExInvalidParam validation responses (not an API outage)
+        if (res.status === 517 || res.status === 400) {
+          return {
+            ok: true,
+            status: 200,
+            validationScope: "courier_address_only",
+            delivery_provider: "econt",
+            delivery_type: "courier",
+            delivery_service_name: buildDeliveryServiceName("econt", "courier"),
+            delivery_city: cleanCity,
+            delivery_full_address: [cleanCity, cleanStreet, cleanPostal].filter(Boolean).join(", "),
+            delivery_latitude: null,
+            delivery_longitude: null,
+            delivery_validation_status: "needs_review",
+          };
+        }
         throw new Error(`Econt address validation HTTP ${res.status}`);
       }
       const data = await res.json();

@@ -88,6 +88,27 @@ const MODAL_TEXT = {
     chooseHint: "Selectați un punct pe hartă și confirmați mai jos.",
     closeAria: "Închide harta",
   },
+  el: {
+    titleSpeedyOffice: "Επιλέξτε κατάστημα Speedy / DPD στον χάρτη",
+    titleSpeedyLocker: "Επιλέξτε Locker (APT) Speedy / DPD στον χάρτη",
+    titleEcontOffice: "Επιλέξτε κατάστημα Econt στον χάρτη",
+    titleEcontLocker: "Επιλέξτε Econtomat στον χάρτη",
+    tabMap: "Διαδραστικός χάρτης",
+    tabList: "Αναζήτηση στη λίστα",
+    searchPlaceholder: "Αναζήτηση πόλης, διεύθυνσης ή καταστήματος...",
+    loadingPoints: "Φόρτωση σημείων παραλαβής...",
+    verifying: "Επαλήθευση επιλεγμένου σημείου...",
+    verifiedBadge: "Επιβεβαιωμένο από τον μεταφορέα",
+    selectBtn: "Επιλογή σημείου",
+    confirmBtn: "Επιβεβαίωση επιλογής",
+    cancelBtn: "Ακύρωση",
+    officeIdLabel: "ID / Κωδικός",
+    hoursLabel: "Ωράριο λειτουργίας",
+    emptyList: "Δεν βρέθηκαν σημεία παραλαβής.",
+    speedyListHint: "Χρησιμοποιήστε τον διαδραστικό χάρτη για Speedy / DPD.",
+    chooseHint: "Επιλέξτε ένα σημείο στον χάρτη και επιβεβαιώστε παρακάτω.",
+    closeAria: "Κλείσιμο χάρτη",
+  },
 };
 
 function getTexts(language = "bg") {

@@ -336,3 +336,53 @@ test("11. Blazo shipping quote compatibility preserved across all Speedy/Econt/l
   assert.equal(q2.methodId, "econt_courier");
   assert.equal(q2.shippingCostEur, 4.9);
 });
+
+test("12. Romania (RO) and Greece (GR): Speedy pickup & courier supported, Econt pickup rejected in RO/GR, Econt RO address validated", async () => {
+  clearDeliveryPointsCache();
+
+  const roQuote = calculateBlazoShippingQuote({
+    country: "Romania",
+    countryIso: "RO",
+    methodId: "speedy_office",
+    hasPickupPoint: true,
+    subtotalEur: 60,
+  });
+  assert.equal(roQuote.supported, true);
+  assert.equal(roQuote.countryCode, "RO");
+  assert.equal(roQuote.shippingCostEur, 4.9);
+
+  const grQuote = calculateBlazoShippingQuote({
+    country: "Greece",
+    countryIso: "GR",
+    methodId: "speedy_courier",
+    city: "Athens",
+    street: "Ermou 1",
+    subtotalEur: 60,
+  });
+  assert.equal(grQuote.supported, true);
+  assert.equal(grQuote.countryCode, "GR");
+  assert.equal(grQuote.shippingCostEur, 5.9);
+
+  // Econt offices/lockers outside BG are explicitly rejected server-side
+  const econtRoOffice = await verifyDeliveryPoint({
+    provider: "econt",
+    deliveryType: "office",
+    officeId: "1053",
+    countryCode: "RO",
+    fetchImpl: createMockFetch(),
+  });
+  assert.equal(econtRoOffice.ok, false);
+  assert.equal(econtRoOffice.code, "OFFICE_NOT_AVAILABLE_IN_COUNTRY");
+
+  // Econt courier to Romania validates address cleanly
+  const econtRoCourier = await resolveAndValidateOrderDelivery({
+    deliveryMethodId: "econt_courier",
+    deliverySelection: { provider: "econt", deliveryType: "courier" },
+    address: { city: "Bucuresti", street: "Calea Victoriei 1", postalCode: "010061" },
+    countryCode: "RO",
+    fetchImpl: createMockFetch(),
+  });
+  assert.equal(econtRoCourier.ok, true);
+  assert.equal(econtRoCourier.delivery.delivery_provider, "econt");
+  assert.equal(econtRoCourier.delivery.delivery_type, "courier");
+});
