@@ -12,6 +12,9 @@ import {
   showValidationTooltip,
   hideValidationTooltip,
 } from "../../utils/validationTooltip";
+import GoogleAuthButton, {
+  getGoogleOAuthErrorMessage,
+} from "../common/GoogleAuthButton";
 
 export default function Login({ onSignUp, onClose }) {
   const { t, language } = useLanguage();
@@ -43,6 +46,13 @@ export default function Login({ onSignUp, onClose }) {
   const resetCodeRef = useRef(null);
   const newPasswordRef = useRef(null);
   const repeatNewPasswordRef = useRef(null);
+
+  useEffect(() => {
+    const oauthErr = params.get("oauth_error");
+    if (oauthErr) {
+      setError(getGoogleOAuthErrorMessage(oauthErr, language));
+    }
+  }, [params, language]);
 
   useEffect(() => {
     return () => {
@@ -402,6 +412,12 @@ export default function Login({ onSignUp, onClose }) {
             >
               {t("auth.loginBtn")}
             </button>
+            <GoogleAuthButton
+              language={language}
+              mode="login"
+              redirect={params.get("redirect") || "/"}
+              disabled={submitting}
+            />
           </div>
         </form>
       )}

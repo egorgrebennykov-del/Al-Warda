@@ -3,6 +3,7 @@ import { LanguageContext } from "./languageContext";
 import { DEFAULT_LANGUAGE, getBundledTranslation, loadTranslation } from "./translations";
 
 const STORAGE_KEY = "warda_language";
+const MANUAL_FLAG_KEY = "warda_language_manual";
 const LANGUAGE_CODES = ["ru", "en", "hu", "bg", "el", "ro"];
 
 export const COUNTRY_TO_LANGUAGE = {
@@ -17,9 +18,31 @@ export function resolveLanguageFromCountry(countryCode) {
   return COUNTRY_TO_LANGUAGE[code] || DEFAULT_LANGUAGE;
 }
 
-function getSavedLanguagePreference() {
+function resolveLanguageFromBrowser() {
+  if (typeof navigator === "undefined") return null;
+  const langs = Array.isArray(navigator.languages) && navigator.languages.length > 0
+    ? navigator.languages
+    : [navigator.language];
+  for (const raw of langs) {
+    const base = String(raw || "").trim().toLowerCase().slice(0, 2);
+    if (LANGUAGE_CODES.includes(base)) return base;
+  }
+  return null;
+}
+
+function getInjectedGeoCountry() {
+  if (typeof window === "undefined") return "";
+  const raw = window.__WARDA_GEO_COUNTRY__;
+  return typeof raw === "string" && /^[A-Z]{2}$/i.test(raw.trim())
+    ? raw.trim().toUpperCase()
+    : "";
+}
+
+function getManualLanguagePreference() {
   if (typeof window === "undefined") return null;
   try {
+    // Only treat stored language as explicit user override when manually selected
+    if (window.localStorage.getItem(MANUAL_FLAG_KEY) !== "1") return null;
     const saved = window.localStorage.getItem(STORAGE_KEY);
     if (LANGUAGE_CODES.includes(saved)) return saved;
   } catch {
@@ -29,12 +52,20 @@ function getSavedLanguagePreference() {
 }
 
 export function getInitialLanguage() {
-  return getSavedLanguagePreference() || DEFAULT_LANGUAGE;
+  const manual = getManualLanguagePreference();
+  if (manual) return manual;
+  const injectedCountry = getInjectedGeoCountry();
+  if (injectedCountry && COUNTRY_TO_LANGUAGE[injectedCountry]) {
+    return COUNTRY_TO_LANGUAGE[injectedCountry];
+  }
+  return DEFAULT_LANGUAGE;
 }
 
 let geoCountryPromise = null;
 function fetchVisitorCountry() {
   if (typeof window === "undefined") return Promise.resolve("");
+  const injected = getInjectedGeoCountry();
+  if (injected) return Promise.resolve(injected);
   if (!geoCountryPromise) {
     geoCountryPromise = fetch("/api/geo", { cache: "no-store" })
       .then((res) => (res.ok ? res.json() : null))
@@ -45,9 +76,9 @@ function fetchVisitorCountry() {
 }
 
 export default function LanguageProvider({ children, initialLanguage, initialDict }) {
-  const hasExplicitPrefRef = useRef(Boolean(initialLanguage || getSavedLanguagePreference()));
+  const hasExplicitPrefRef = useRef(Boolean(initialLanguage || getManualLanguagePreference()));
   const [language, setLanguageState] = useState(() => initialLanguage || getInitialLanguage());
-  const [detectedCountry, setDetectedCountry] = useState("");
+  const [detectedCountry, setDetectedCountry] = useState(() => getInjectedGeoCountry());
   const [dictionaries, setDictionaries] = useState(() => {
     const dicts = { [DEFAULT_LANGUAGE]: getBundledTranslation(DEFAULT_LANGUAGE) };
     if (initialDict) dicts[initialLanguage || DEFAULT_LANGUAGE] = initialDict;
@@ -57,6 +88,12 @@ export default function LanguageProvider({ children, initialLanguage, initialDic
   const setLanguage = (nextLang) => {
     hasExplicitPrefRef.current = true;
     setLanguageState(nextLang);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, nextLang);
+      window.localStorage.setItem(MANUAL_FLAG_KEY, "1");
+    } catch {
+      // Ignore localStorage errors
+    }
   };
 
   useEffect(() => {
@@ -66,8 +103,8 @@ export default function LanguageProvider({ children, initialLanguage, initialDic
       if (cancelled) return;
       if (country) setDetectedCountry(country);
       if (!hasExplicitPrefRef.current) {
-        const detected = resolveLanguageFromCountry(country);
-        hasExplicitPrefRef.current = true;
+        const mappedFromCountry = country && COUNTRY_TO_LANGUAGE[country] ? COUNTRY_TO_LANGUAGE[country] : null;
+        const detected = mappedFromCountry || resolveLanguageFromBrowser() || DEFAULT_LANGUAGE;
         setLanguageState(detected);
       }
     });
@@ -89,19 +126,20 @@ export default function LanguageProvider({ children, initialLanguage, initialDic
 
   useEffect(() => {
     document.documentElement.lang = language;
-    if (!hasExplicitPrefRef.current) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, language);
-    } catch {
-      // Ignore localStorage errors
-    }
   }, [language]);
 
   const toggleLanguage = () => {
     hasExplicitPrefRef.current = true;
     setLanguageState((current) => {
       const index = LANGUAGE_CODES.indexOf(current);
-      return LANGUAGE_CODES[(index + 1) % LANGUAGE_CODES.length];
+      const next = LANGUAGE_CODES[(index + 1) % LANGUAGE_CODES.length];
+      try {
+        window.localStorage.setItem(STORAGE_KEY, next);
+        window.localStorage.setItem(MANUAL_FLAG_KEY, "1");
+      } catch {
+        // Ignore localStorage errors
+      }
+      return next;
     });
   };
 

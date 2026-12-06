@@ -64,7 +64,7 @@ const PUBLIC_READ_TABLES = new Set([
 
 const ALLOWED_METHODS = new Set(["GET", "HEAD", "POST", "PATCH", "DELETE"]);
 
-function getSessionSecret(env) {
+export function getSessionSecret(env) {
   const configured = String(
     env?.SESSION_SECRET ||
       env?.NHOST_ADMIN_SECRET ||
@@ -136,11 +136,24 @@ export async function signSessionToken(user, env, { ttlMs = SESSION_TTL_MS } = {
   }
   const now = Date.now();
   const jti = generateJti();
-  const roles = Array.isArray(user?.roles)
-    ? user.roles
-    : typeof user?.role === "string"
-      ? [user.role]
-      : ["user"];
+  let roles = ["user"];
+  if (Array.isArray(user?.roles)) {
+    roles = user.roles;
+  } else if (Array.isArray(user?.role)) {
+    roles = user.role;
+  } else if (typeof user?.role === "string" && user.role.trim()) {
+    const trimmedRole = user.role.trim();
+    if (trimmedRole.startsWith("[")) {
+      try {
+        const parsed = JSON.parse(trimmedRole);
+        roles = Array.isArray(parsed) && parsed.length > 0 ? parsed : [trimmedRole];
+      } catch {
+        roles = [trimmedRole];
+      }
+    } else {
+      roles = [trimmedRole];
+    }
+  }
   const payload = {
     iss: SESSION_ISSUER,
     aud: SESSION_AUDIENCE,

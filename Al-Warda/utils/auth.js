@@ -478,6 +478,17 @@ async function fetchProfile() {
     roles: userRoles,
   });
 
+  const rawAdresses = Array.isArray(row?.adresses)
+    ? row.adresses
+    : row?.adresses && typeof row.adresses === "object"
+      ? [row.adresses]
+      : [];
+  const googleMeta =
+    rawAdresses.find((a) => a && typeof a === "object" && a.__type === "oauth_google") || null;
+  const cleanAdresses = rawAdresses.filter(
+    (a) => !(a && typeof a === "object" && a.__type === "oauth_google"),
+  );
+
   return {
     id: cookieUser.id,
     firstName: userFirstName,
@@ -486,8 +497,10 @@ async function fetchProfile() {
     status: userStatus,
     role: primaryRole,
     roles: userRoles,
-    adresses: [],
     ...(row || {}),
+    adresses: cleanAdresses,
+    googleId: googleMeta?.googleId || null,
+    avatarUrl: googleMeta?.picture || "",
     firstName: userFirstName,
     lastName: userLastName,
     phone: primaryPhone,
@@ -777,9 +790,7 @@ export async function deleteUserPhone(userId, phoneToDelete) {
   return updated;
 }
 
-export async function getUserAddresses(userId) {
-  const id = userId ?? getCookieUser()?.id;
-  if (!id) return [];
+async function getRawUserAdresses(id) {
   const response = await fetch(
     `${TABLE_URL}?select=adresses&id=eq.${encodeURIComponent(id)}&limit=1`,
     { headers },
@@ -792,10 +803,23 @@ export async function getUserAddresses(userId) {
   return [];
 }
 
+export async function getUserAddresses(userId) {
+  const id = userId ?? getCookieUser()?.id;
+  if (!id) return [];
+  const raw = await getRawUserAdresses(id);
+  return raw.filter((item) => !(item && typeof item === "object" && item.__type === "oauth_google"));
+}
+
 export async function saveUserAddress(userId, newAddress) {
   const id = userId ?? getCookieUser()?.id;
   if (!id) throw new Error("User ID is required");
-  const current = await getUserAddresses(id);
+  const raw = await getRawUserAdresses(id);
+  const metaEntries = raw.filter(
+    (item) => item && typeof item === "object" && item.__type === "oauth_google",
+  );
+  const current = raw.filter(
+    (item) => !(item && typeof item === "object" && item.__type === "oauth_google"),
+  );
   const addressToSave = {
     id:
       newAddress.id ||
@@ -807,7 +831,7 @@ export async function saveUserAddress(userId, newAddress) {
     postalCode: newAddress.postalCode || "",
     savedAt: new Date().toISOString(),
   };
-  const updated = [...current, addressToSave];
+  const updated = [...current, addressToSave, ...metaEntries];
   const response = await fetch(`${TABLE_URL}?id=eq.${encodeURIComponent(id)}`, {
     method: "PATCH",
     headers: { ...headers, Prefer: "return=representation" },
@@ -822,15 +846,22 @@ export async function saveUserAddress(userId, newAddress) {
 export async function deleteUserAddress(userId, addressId) {
   const id = userId ?? getCookieUser()?.id;
   if (!id) throw new Error("User ID is required");
-  const current = await getUserAddresses(id);
-  const updated = current.filter((addr) => addr.id !== addressId);
+  const raw = await getRawUserAdresses(id);
+  const metaEntries = raw.filter(
+    (item) => item && typeof item === "object" && item.__type === "oauth_google",
+  );
+  const updatedAddresses = raw.filter(
+    (addr) =>
+      !(addr && typeof addr === "object" && addr.__type === "oauth_google") &&
+      addr.id !== addressId,
+  );
   const response = await fetch(`${TABLE_URL}?id=eq.${encodeURIComponent(id)}`, {
     method: "PATCH",
     headers: { ...headers, Prefer: "return=representation" },
-    body: JSON.stringify({ adresses: updated }),
+    body: JSON.stringify({ adresses: [...updatedAddresses, ...metaEntries] }),
   });
   if (!response.ok) {
     throw new Error("Could not delete address");
   }
-  return updated;
+  return updatedAddresses;
 }

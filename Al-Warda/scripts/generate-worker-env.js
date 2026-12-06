@@ -51,6 +51,9 @@ const KEYS = [
   "PAYPAL_MODE",
   "PAYPAL_ENV",
   "PAYPAL_WEBHOOK_ID",
+  "GOOGLE_CLIENT_ID",
+  "GOOGLE_CLIENT_SECRET",
+  "GOOGLE_REDIRECT_URI",
 ];
 
 // Always write workerEnv.js — even with an empty object — so the static

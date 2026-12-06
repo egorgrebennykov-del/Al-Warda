@@ -25,6 +25,19 @@ import {
   capturePayPalOrder,
   verifyPayPalWebhookSignature,
 } from "./paypalService.js";
+import {
+  GOOGLE_OAUTH_COOKIE_NAME,
+  checkStateMatches,
+  consumeOAuthStateReplayGuard,
+  createGoogleAuthRequest,
+  exchangeGoogleAuthCode,
+  extractGoogleMetaFromAdresses,
+  getGoogleOAuthConfig,
+  mergeGoogleMetaIntoAdresses,
+  parseCookieHeaderValue,
+  verifyGoogleIdToken,
+  verifyOAuthStatePayload,
+} from "./googleAuthService.js";
 
 const SITE_ORIGIN = "https://al-warda.egor-grebennykov.workers.dev";
 
@@ -600,7 +613,7 @@ const ENFORCED_CSP = [
   "script-src 'self' 'unsafe-inline' https://www.paypal.com https://www.sandbox.paypal.com",
   "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
   "font-src 'self' https://cdnjs.cloudflare.com data:",
-  "img-src 'self' data: blob: https://raw.githubusercontent.com https://cdn.aromadeal.de https://aromadeal.de https://*.qogita.com https://www.paypalobjects.com https://flagcdn.com",
+  "img-src 'self' data: blob: https://raw.githubusercontent.com https://cdn.aromadeal.de https://aromadeal.de https://*.qogita.com https://www.paypalobjects.com https://flagcdn.com https://lh3.googleusercontent.com",
   "connect-src 'self' https://raw.githubusercontent.com https://www.paypal.com https://www.sandbox.paypal.com https://api-m.paypal.com https://api-m.sandbox.paypal.com",
   "frame-src 'self' https://www.paypal.com https://www.sandbox.paypal.com",
   "object-src 'none'",
@@ -1750,6 +1763,248 @@ export default {
 
       if (method === "GET" && pathname === "/api/actions-status") {
         return jsonResponse({ actions: actionStatuses });
+      }
+
+      if (method === "GET" && pathname === "/api/auth/google/config") {
+        const cfg = getGoogleOAuthConfig(env, request.url);
+        return jsonResponse({ enabled: cfg.configured }, 200);
+      }
+
+      if (method === "GET" && pathname === "/api/auth/google/start") {
+        const isHttps = new URL(request.url).protocol === "https:";
+        const mode = urlObj.searchParams.get("mode") === "signup" ? "signup" : "login";
+        const redirectTarget = urlObj.searchParams.get("redirect") || "/";
+        const failPath = mode === "signup" ? "/sign-up" : "/login";
+
+        const cfg = getGoogleOAuthConfig(env, request.url);
+        if (!cfg.configured) {
+          const errUrl = new URL(failPath, urlObj.origin);
+          errUrl.searchParams.set("oauth_error", "not_configured");
+          return Response.redirect(errUrl.toString(), 302);
+        }
+
+        try {
+          const authReq = await createGoogleAuthRequest({
+            env,
+            requestUrl: request.url,
+            redirect: redirectTarget,
+            mode,
+          });
+          const headers = new Headers({
+            Location: authReq.authorizationUrl,
+            "Cache-Control": "no-store",
+          });
+          headers.append(
+            "Set-Cookie",
+            `${GOOGLE_OAUTH_COOKIE_NAME}=${encodeURIComponent(authReq.stateCookieValue)}; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=${authReq.maxAgeSec}${isHttps ? "; Secure" : ""}`,
+          );
+          return new Response(null, { status: 302, headers });
+        } catch {
+          const errUrl = new URL(failPath, urlObj.origin);
+          errUrl.searchParams.set("oauth_error", "failed");
+          return Response.redirect(errUrl.toString(), 302);
+        }
+      }
+
+      if (method === "GET" && pathname === "/api/auth/google/callback") {
+        const isHttps = new URL(request.url).protocol === "https:";
+        const clearOAuthCookie = `${GOOGLE_OAUTH_COOKIE_NAME}=; Path=/api/auth/google; HttpOnly; SameSite=Lax; Max-Age=0${isHttps ? "; Secure" : ""}`;
+        const redirectWithError = (errorCode, mode = "login") => {
+          const failPath = mode === "signup" ? "/sign-up" : "/login";
+          const errUrl = new URL(failPath, urlObj.origin);
+          errUrl.searchParams.set("oauth_error", errorCode);
+          const headers = new Headers({
+            Location: errUrl.toString(),
+            "Cache-Control": "no-store",
+          });
+          headers.append("Set-Cookie", clearOAuthCookie);
+          return new Response(null, { status: 302, headers });
+        };
+
+        // Always read & verify the signed HttpOnly state cookie first
+        const rawCookie = parseCookieHeaderValue(
+          request.headers.get("cookie") || "",
+          GOOGLE_OAUTH_COOKIE_NAME,
+        );
+        const stateRecord = rawCookie ? await verifyOAuthStatePayload(rawCookie, env) : null;
+        const returnMode = stateRecord?.mode === "signup" ? "signup" : "login";
+
+        // 1. User cancelled or Google returned an OAuth error
+        const googleErr = urlObj.searchParams.get("error");
+        if (googleErr) {
+          const code = googleErr === "access_denied" ? "cancelled" : "oauth_error";
+          return redirectWithError(code, returnMode);
+        }
+
+        // 2. Validate code, state, and CSRF match
+        const code = String(urlObj.searchParams.get("code") || "").trim();
+        const returnedState = String(urlObj.searchParams.get("state") || "").trim();
+        if (!code || !returnedState || !stateRecord) {
+          return redirectWithError("invalid_state", returnMode);
+        }
+        if (!checkStateMatches(returnedState, stateRecord.state)) {
+          return redirectWithError("invalid_state", returnMode);
+        }
+
+        // 3. Protect callback against replay reuse
+        const isFreshState = await consumeOAuthStateReplayGuard(returnedState, env);
+        if (!isFreshState) {
+          return redirectWithError("replay", returnMode);
+        }
+
+        try {
+          const cfg = getGoogleOAuthConfig(env, request.url);
+          if (!cfg.configured) {
+            return redirectWithError("not_configured", returnMode);
+          }
+
+          // 4. Exchange authorization code + PKCE code_verifier server-side
+          const tokenResp = await exchangeGoogleAuthCode({
+            code,
+            codeVerifier: stateRecord.codeVerifier,
+            env,
+            requestUrl: request.url,
+          });
+
+          // 5. Cryptographically verify ID token (RS256 JWKS, iss, aud, exp, nonce, email_verified === true)
+          let googleProfile;
+          try {
+            googleProfile = await verifyGoogleIdToken({
+              idToken: tokenResp.id_token,
+              expectedClientId: cfg.clientId,
+              expectedNonce: stateRecord.nonce,
+            });
+          } catch (verifyErr) {
+            if (verifyErr?.code === "UNVERIFIED_EMAIL") {
+              return redirectWithError("unverified_email", returnMode);
+            }
+            return redirectWithError("invalid_token", returnMode);
+          }
+
+          // 6. Find or safely link/create user in existing Nhost app_user table
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+          if (!graphqlUrl || !adminSecret) {
+            return redirectWithError("service_unavailable", returnMode);
+          }
+
+          const gqlHeaders = {
+            "Content-Type": "application/json",
+            "x-hasura-admin-secret": adminSecret,
+          };
+
+          // 6a. Lookup by linked Google ID first, then by verified email
+          const lookupRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: gqlHeaders,
+            body: JSON.stringify({
+              query: `query GoogleUserLookup($googleContains: jsonb!, $email: String!) {
+                byGoogle: app_user(where: { adresses: { _contains: $googleContains } }, limit: 1) {
+                  id firstname lastname email adresses phone status role
+                }
+                byEmail: app_user(where: { email: { _ilike: $email } }, limit: 1) {
+                  id firstname lastname email adresses phone status role
+                }
+              }`,
+              variables: {
+                googleContains: [{ __type: "oauth_google", googleId: googleProfile.googleId }],
+                email: googleProfile.email,
+              },
+            }),
+          });
+          if (!lookupRes.ok) {
+            return redirectWithError("service_unavailable", returnMode);
+          }
+          const lookupJson = await lookupRes.json().catch(() => null);
+          let userRow =
+            lookupJson?.data?.byGoogle?.[0] || lookupJson?.data?.byEmail?.[0] || null;
+
+          if (userRow) {
+            // Existing account: safely link/refresh Google metadata while preserving roles, status, password, addresses & phone
+            const existingMeta = extractGoogleMetaFromAdresses(userRow.adresses);
+            if (existingMeta?.googleId && existingMeta.googleId !== googleProfile.googleId) {
+              return redirectWithError("account_conflict", returnMode);
+            }
+            const mergedAdresses = mergeGoogleMetaIntoAdresses(userRow.adresses, googleProfile);
+            const patchObj = { adresses: mergedAdresses };
+            if (!userRow.firstname && googleProfile.firstName) {
+              patchObj.firstname = googleProfile.firstName;
+            }
+            if (!userRow.lastname && googleProfile.lastName) {
+              patchObj.lastname = googleProfile.lastName;
+            }
+            await fetch(graphqlUrl, {
+              method: "POST",
+              headers: gqlHeaders,
+              body: JSON.stringify({
+                query: `mutation LinkGoogleUser($id: uuid!, $changes: app_user_set_input!) {
+                  update_app_user(where: { id: { _eq: $id } }, _set: $changes) {
+                    returning { id firstname lastname email adresses phone status role }
+                  }
+                }`,
+                variables: { id: userRow.id, changes: patchObj },
+              }),
+            }).catch(() => {});
+          } else {
+            // New user: create in app_user with unguessable non-bcrypt placeholder password_hash
+            const randBytes = new Uint8Array(24);
+            crypto.getRandomValues(randBytes);
+            const randHex = Array.from(randBytes)
+              .map((b) => b.toString(16).padStart(2, "0"))
+              .join("");
+            const newAdresses = mergeGoogleMetaIntoAdresses([], googleProfile);
+            const insertRes = await fetch(graphqlUrl, {
+              method: "POST",
+              headers: gqlHeaders,
+              body: JSON.stringify({
+                query: `mutation InsertGoogleUser($obj: app_user_insert_input!) {
+                  insert_app_user_one(object: $obj) {
+                    id firstname lastname email adresses phone status role
+                  }
+                }`,
+                variables: {
+                  obj: {
+                    firstname: googleProfile.firstName,
+                    lastname: googleProfile.lastName,
+                    email: googleProfile.email,
+                    password_hash: `google-oauth-only:${randHex}`,
+                    status: "user",
+                    role: JSON.stringify(["user"]),
+                    adresses: newAdresses,
+                  },
+                },
+              }),
+            });
+            const insertJson = insertRes.ok ? await insertRes.json().catch(() => null) : null;
+            userRow = insertJson?.data?.insert_app_user_one || null;
+            if (!userRow?.id) {
+              return redirectWithError("failed", returnMode);
+            }
+          }
+
+          // 7. Issue standard signed HttpOnly alwarda_session cookie (preserves existing roles & status)
+          const safeUser = {
+            id: userRow.id,
+            firstName: userRow.firstname || googleProfile.firstName || "",
+            lastName: userRow.lastname || googleProfile.lastName || "",
+            email: userRow.email || googleProfile.email,
+            status: userRow.status || "user",
+            role: userRow.role || "user",
+          };
+          const signedToken = await signSessionToken(safeUser, env);
+          const successUrl = new URL(stateRecord.redirect || "/", urlObj.origin);
+          const headers = new Headers({
+            Location: successUrl.toString(),
+            "Cache-Control": "no-store",
+          });
+          headers.append("Set-Cookie", clearOAuthCookie);
+          headers.append(
+            "Set-Cookie",
+            `alwarda_session=${encodeURIComponent(signedToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 60 * 60}${isHttps ? "; Secure" : ""}`,
+          );
+          return new Response(null, { status: 302, headers });
+        } catch {
+          return redirectWithError("failed", returnMode);
+        }
       }
 
       if (method === "POST" && pathname === "/api/auth/login") {
@@ -3512,6 +3767,17 @@ export default {
           }
 
           if (finalStatus === 200) {
+            const visitorCountry = String(
+              request.cf?.country || request.headers.get("cf-ipcountry") || "",
+            )
+              .trim()
+              .toUpperCase();
+            if (/^[A-Z]{2}$/.test(visitorCountry)) {
+              htmlBody = htmlBody.replace(
+                /<\/head>/i,
+                `  <script>window.__WARDA_GEO_COUNTRY__=${JSON.stringify(visitorCountry)};</script>\n  </head>`,
+              );
+            }
             const initialAnns = await fetchInitialSmallAnnouncements(env);
             if (Array.isArray(initialAnns)) {
               const safeJson = JSON.stringify(initialAnns).replace(/</g, "\\u003c");
