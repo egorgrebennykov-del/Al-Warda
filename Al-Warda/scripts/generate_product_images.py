@@ -1578,32 +1578,66 @@ def composite_original_product(source_bytes, background_bytes, segmentation_sess
 
 
 def save_generated_image(image_bytes):
+    """Save a single canonical 1024x1024 RGBA WebP cutout (no duplicate .png or -card.webp)."""
     if len(image_bytes) > MAX_STATIC_IMAGE_BYTES:
         raise ValueError("Generated image exceeds the Cloudflare static asset size limit")
     digest = hashlib.sha256(image_bytes).hexdigest()
     GENERATED_DIR.mkdir(parents=True, exist_ok=True)
-    path = GENERATED_DIR / f"{digest}.png"
-    path.write_bytes(image_bytes)
+    webp_path = GENERATED_DIR / f"{digest}.webp"
+    with Image.open(io.BytesIO(image_bytes)) as im:
+        im.save(webp_path, format="WEBP", quality=90, method=6)
+
+    # Remove any legacy duplicate variants for this hash if they exist
+    for legacy_name in (f"{digest}.png", f"{digest}-card.webp"):
+        legacy_path = GENERATED_DIR / legacy_name
+        if legacy_path.exists():
+            try:
+                legacy_path.unlink()
+            except Exception:
+                pass
 
     if DIST_GENERATED_DIR.parent.parent.is_dir():
         try:
             DIST_GENERATED_DIR.mkdir(parents=True, exist_ok=True)
-            (DIST_GENERATED_DIR / f"{digest}.png").write_bytes(image_bytes)
+            (DIST_GENERATED_DIR / f"{digest}.webp").write_bytes(webp_path.read_bytes())
         except Exception:
             pass
 
-    try:
-        webp_path = GENERATED_DIR / f"{digest}.webp"
-        with Image.open(io.BytesIO(image_bytes)) as im:
-            im.save(webp_path, format="WEBP", quality=85, method=6)
-        if DIST_GENERATED_DIR.parent.parent.is_dir():
-            try:
-                (DIST_GENERATED_DIR / f"{digest}.webp").write_bytes(webp_path.read_bytes())
-            except Exception:
-                pass
-    except Exception as e:
-        print(f"Warning: could not create WebP variant for {digest}: {e}", file=sys.stderr)
-    return f"{GENERATED_URL}{digest}.png"
+    return f"{GENERATED_URL}{digest}.webp"
+
+
+def prune_orphan_generated_images(active_hashes):
+    """Remove duplicate (.png, -card.webp) and orphan image files not referenced in DB stocks."""
+    if not GENERATED_DIR.is_dir():
+        return {"deleted_duplicates": 0, "deleted_orphans": 0, "kept": 0}
+    active = {str(h).lower() for h in (active_hashes or []) if h}
+    deleted_duplicates = 0
+    deleted_orphans = 0
+    kept = 0
+    for f in GENERATED_DIR.iterdir():
+        if not f.is_file():
+            continue
+        m = re.fullmatch(r"([a-f0-9]{64})(-card)?\.(png|webp)", f.name, re.IGNORECASE)
+        if not m:
+            f.unlink(missing_ok=True)
+            deleted_orphans += 1
+            continue
+        h = m.group(1).lower()
+        is_card = bool(m.group(2))
+        ext = m.group(3).lower()
+        if h not in active:
+            f.unlink(missing_ok=True)
+            deleted_orphans += 1
+        elif is_card or ext == "png":
+            f.unlink(missing_ok=True)
+            deleted_duplicates += 1
+        else:
+            kept += 1
+    return {
+        "deleted_duplicates": deleted_duplicates,
+        "deleted_orphans": deleted_orphans,
+        "kept": kept,
+    }
 
 
 def transparent_product_image(image_bytes, segmentation_session, allow_arbitrary_dimensions=False):

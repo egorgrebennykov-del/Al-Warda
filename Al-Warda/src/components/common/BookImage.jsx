@@ -28,10 +28,15 @@ export default function BookImage({
   let resolvedSrc = overrideSrc ?? enhancedImageUrl(src);
   if (
     typeof resolvedSrc === "string" &&
-    resolvedSrc.startsWith("/assets/img/generated-products/") &&
-    !resolvedSrc.includes("?v=")
+    resolvedSrc.startsWith("/assets/img/generated-products/")
   ) {
-    resolvedSrc = `${resolvedSrc}?v=cutout-clean-v11`;
+    resolvedSrc = resolvedSrc.replace(
+      /^(\/assets\/img\/generated-products\/[a-f0-9]{64})(?:-card)?\.(?:png|webp)(\?.*)?$/i,
+      "$1.webp$2",
+    );
+    if (!resolvedSrc.includes("?v=")) {
+      resolvedSrc = `${resolvedSrc}?v=cutout-clean-v11`;
+    }
   }
   const currentSrc = resolvedSrc;
 
@@ -102,11 +107,14 @@ export default function BookImage({
           // 4. Carteamea high-res failed -> try raw thumbnail
           setOverrideSrc(src);
         } else if (
-          /^\/assets\/img\/generated-products\/[a-f0-9]{64}\.png$/.test(currentSrc)
+          /^\/assets\/img\/generated-products\/[a-f0-9]{64}\.(?:png|webp)(\?.*)?$/i.test(currentSrc)
         ) {
-          // 5. Generated product image -> fallback to GitHub raw repository
+          // 5. Generated product image -> fallback to GitHub raw repository (single .webp file)
+          const cleanWebp = currentSrc
+            .split("?")[0]
+            .replace(/\.png$/i, ".webp");
           setOverrideSrc(
-            `https://raw.githubusercontent.com/egorgrebennykov-del/Al-Warda/main/Al-Warda/public${currentSrc}`
+            `https://raw.githubusercontent.com/egorgrebennykov-del/Al-Warda/main/Al-Warda/public${cleanWebp}`
           );
         } else if (
           currentSrc.includes("raw.githubusercontent.com") &&

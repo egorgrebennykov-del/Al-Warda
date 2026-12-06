@@ -1041,30 +1041,28 @@ async function serveGeneratedProductImage(request, pathname, env, ctx) {
     }
   }
 
-  // 3. Try serving from env.ASSETS first if available
+  // 3. Try serving the single canonical 1024x1024 WebP from env.ASSETS first
   if (env?.ASSETS) {
     try {
-      if (supportsWebp) {
-        const webpReq = new Request(
-          new URL(`/assets/img/generated-products/${hash}.webp`, request.url),
+      const canonicalWebpReq = new Request(
+        new URL(`/assets/img/generated-products/${baseHash}.webp`, request.url),
+      );
+      const webpRes = await env.ASSETS.fetch(canonicalWebpReq);
+      if (webpRes && webpRes.ok) {
+        const headers = new Headers(webpRes.headers);
+        headers.set("Content-Type", "image/webp");
+        headers.set(
+          "Cache-Control",
+          "public, max-age=31536000, s-maxage=31536000, immutable",
         );
-        const webpRes = await env.ASSETS.fetch(webpReq);
-        if (webpRes && webpRes.ok) {
-          const headers = new Headers(webpRes.headers);
-          headers.set("Content-Type", "image/webp");
-          headers.set(
-            "Cache-Control",
-            "public, max-age=31536000, s-maxage=31536000, immutable",
-          );
-          headers.set("ETag", etag);
-          headers.set("Access-Control-Allow-Origin", "*");
-          headers.set("Vary", "Accept");
-          const finalRes = new Response(webpRes.body, { status: 200, headers });
-          if (cache && ctx?.waitUntil) {
-            ctx.waitUntil(cache.put(cacheKey, finalRes.clone()));
-          }
-          return finalRes;
+        headers.set("ETag", etag);
+        headers.set("Access-Control-Allow-Origin", "*");
+        headers.set("Vary", "Accept");
+        const finalRes = new Response(webpRes.body, { status: 200, headers });
+        if (cache && ctx?.waitUntil) {
+          ctx.waitUntil(cache.put(cacheKey, finalRes.clone()));
         }
+        return finalRes;
       }
 
       const assetRes = await env.ASSETS.fetch(request);
