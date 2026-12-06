@@ -53,6 +53,54 @@ export function normalizeDeliveryCountryCode(countryInput = "", fallbackIso = ""
   return "EU";
 }
 
+export function getLocalizedCarrierLabel(provider = "speedy", countryCode = "BG", language = "en") {
+  const prov = String(provider || "speedy").toLowerCase();
+  const country = String(countryCode || "BG").toUpperCase();
+  const lang = String(language || "en").toLowerCase().slice(0, 2);
+
+  if (prov === "econt") {
+    if (country === "BG") {
+      return lang === "bg" || lang === "ru" ? "Еконт (Econt)" : "Econt";
+    }
+    const intlByLang = {
+      bg: "Еконт Международна",
+      ru: "Econt Международная",
+      ro: "Econt Internațional",
+      el: "Econt Διεθνής",
+      hu: "Econt Nemzetközi",
+      en: "Econt International",
+    };
+    return intlByLang[lang] || intlByLang.en;
+  }
+
+  // Speedy / DPD group network by destination country
+  if (country === "RO") {
+    const roByLang = {
+      bg: "DPD Румъния (Speedy)",
+      ru: "DPD Румыния (Speedy)",
+      ro: "DPD România",
+      el: "DPD Ρουμανίας",
+      hu: "DPD Románia",
+      en: "DPD Romania",
+    };
+    return roByLang[lang] || roByLang.en;
+  }
+
+  if (country === "GR") {
+    const grByLang = {
+      bg: "DPD Гърция (Speedy)",
+      ru: "DPD Греция (Speedy)",
+      ro: "DPD Grecia",
+      el: "DPD Ελλάδας",
+      hu: "DPD Görögország",
+      en: "DPD Greece",
+    };
+    return grByLang[lang] || grByLang.en;
+  }
+
+  return lang === "bg" || lang === "ru" ? "Спиди (Speedy)" : "Speedy";
+}
+
 export function getAvailableDeliveryMethods(countryCode = "EU") {
   const code = String(countryCode || "EU").toUpperCase();
   if (code === "BG") {

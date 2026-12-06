@@ -35,6 +35,7 @@ import {
 import { countries } from "./countryPhoneCodes.js";
 import {
   calculateBlazoShippingQuote,
+  getLocalizedCarrierLabel,
   BLAZO_TRACK_URL,
 } from "../../../utils/blazoDelivery.js";
 import PreLaunchNotify from "../legal/PreLaunchNotify";
@@ -1505,11 +1506,11 @@ export default function Checkout() {
                           {[
                             {
                               id: "speedy",
-                              label: activeCountryCode === "BG" ? "Speedy" : "Speedy / DPD",
+                              label: getLocalizedCarrierLabel("speedy", activeCountryCode, language),
                             },
                             {
                               id: "econt",
-                              label: activeCountryCode === "BG" ? "Econt" : "Econt International",
+                              label: getLocalizedCarrierLabel("econt", activeCountryCode, language),
                             },
                           ].map((c) => (
                             <button

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { getLocalizedCarrierLabel } from "../../../utils/blazoDelivery";
 import "./DeliveryPointModal.css";
 
 const SPEEDY_COUNTRY_IDS = { BG: 100, RO: 642, GR: 300 };
@@ -172,12 +173,30 @@ export default function DeliveryPointModal({
   const [verifiedCandidate, setVerifiedCandidate] = useState(null);
   const verifySeqRef = useRef(0);
 
+  const carrierDisplayName = useMemo(
+    () => getLocalizedCarrierLabel(provider, countryCode, language),
+    [provider, countryCode, language],
+  );
+
   const modalTitle = useMemo(() => {
-    if (provider === "speedy") {
-      return deliveryType === "locker" ? txt.titleSpeedyLocker : txt.titleSpeedyOffice;
+    const lang = String(language || "bg").toLowerCase().slice(0, 2);
+    if (deliveryType === "locker") {
+      if (provider === "econt") return txt.titleEcontLocker;
+      if (lang === "bg") return `Избери автомат (APT) на ${carrierDisplayName} от картата`;
+      if (lang === "ru") return `Выберите автомат (APT) ${carrierDisplayName} на карте`;
+      if (lang === "ro") return `Selectați un locker ${carrierDisplayName} pe hartă`;
+      if (lang === "el") return `Επιλέξτε Locker ${carrierDisplayName} στον χάρτη`;
+      if (lang === "hu") return `Válasszon ${carrierDisplayName} csomagautomatát a térképen`;
+      return `Select a ${carrierDisplayName} Locker on the Map`;
     }
-    return deliveryType === "locker" ? txt.titleEcontLocker : txt.titleEcontOffice;
-  }, [provider, deliveryType, txt]);
+    if (provider === "econt") return txt.titleEcontOffice;
+    if (lang === "bg") return `Избери офис на ${carrierDisplayName} от картата`;
+    if (lang === "ru") return `Выберите офис ${carrierDisplayName} на карте`;
+    if (lang === "ro") return `Selectați un oficiu ${carrierDisplayName} pe hartă`;
+    if (lang === "el") return `Επιλέξτε κατάστημα ${carrierDisplayName} στον χάρτη`;
+    if (lang === "hu") return `Válasszon ${carrierDisplayName} átvételi pontot a térképen`;
+    return `Select a ${carrierDisplayName} Office on the Map`;
+  }, [provider, deliveryType, language, carrierDisplayName, txt]);
 
   const iframeUrl = useMemo(
     () =>
@@ -359,7 +378,13 @@ export default function DeliveryPointModal({
         <header className="dp-modal__header">
           <div className="dp-modal__header-left">
             <span className={`dp-modal__carrier-pill dp-modal__carrier-pill--${provider}`}>
-              {provider === "speedy" ? "SPEEDY" : "ECONT"}
+              {provider === "speedy"
+                ? countryCode === "RO"
+                  ? "DPD RO"
+                  : countryCode === "GR"
+                    ? "DPD GR"
+                    : "SPEEDY"
+                : "ECONT"}
             </span>
             <h2 id="dp-modal-title" className="dp-modal__title">
               {modalTitle}
