@@ -735,41 +735,46 @@ export default function Checkout() {
     setConsentError("");
     setError("");
 
-    // Validate delivery selection: pickup point for office/locker, or full address for courier
-    if (isPickupMode) {
-      if (!activePickupPoint) {
+    const isDryRunTestOrder = isPrivileged(user) && isTestOrder;
+
+    // Validate delivery selection, phone, country & terms for real orders
+    // (privileged dry-run test orders can be placed without address/office/phone)
+    if (!isDryRunTestOrder) {
+      if (isPickupMode) {
+        if (!activePickupPoint) {
+          setAddressError(
+            language === "bg"
+              ? "Моля, изберете офис или автомат от картата преди да завършите поръчката."
+              : language === "ru"
+                ? "Пожалуйста, выберите офис или автомат на карте перед оформлением заказа."
+                : "Please select a pickup office or locker on the map before placing your order.",
+          );
+          return;
+        }
+      } else if (selectedAddressId === "new") {
+        if (!addressForm.city.trim() || !addressForm.street.trim()) {
+          setAddressError(t("checkout.fillRequired"));
+          return;
+        }
+      }
+
+      if (!phoneNumber.trim()) {
+        setAddressError(t("checkout.phoneRequired"));
+        return;
+      }
+
+      if (!activeQuote?.supported) {
         setAddressError(
-          language === "bg"
-            ? "Моля, изберете офис или автомат от картата преди да завършите поръчката."
-            : language === "ru"
-              ? "Пожалуйста, выберите офис или автомат на карте перед оформлением заказа."
-              : "Please select a pickup office or locker on the map before placing your order.",
+          activeQuote?.unsupportedReason ||
+            "Delivery is currently supported only in Bulgaria, Romania, and Greece.",
         );
         return;
       }
-    } else if (selectedAddressId === "new") {
-      if (!addressForm.city.trim() || !addressForm.street.trim()) {
-        setAddressError(t("checkout.fillRequired"));
+
+      if (!termsAccepted) {
+        setConsentError("You must read and agree to the Terms and Conditions before placing an order.");
         return;
       }
-    }
-
-    if (!phoneNumber.trim()) {
-      setAddressError(t("checkout.phoneRequired"));
-      return;
-    }
-
-    if (!activeQuote?.supported) {
-      setAddressError(
-        activeQuote?.unsupportedReason ||
-          "Delivery is currently supported only in Bulgaria, Romania, and Greece.",
-      );
-      return;
-    }
-
-    if (!termsAccepted) {
-      setConsentError("You must read and agree to the Terms and Conditions before placing an order.");
-      return;
     }
 
     const attemptKey =
@@ -779,8 +784,6 @@ export default function Checkout() {
     setIsSubmitting(true);
     try {
       let finalShippingAddress = currentAddress;
-
-      const isDryRunTestOrder = isPrivileged(user) && isTestOrder;
 
       // Save address if user opted in for new address (saves address only, not phone)
       if (!isDryRunTestOrder && selectedAddressId === "new" && saveAddressOption) {
@@ -967,12 +970,24 @@ export default function Checkout() {
             <div className="checkout__order-info-item">
               <span className="checkout__meta-label">{t("checkout.deliveryAddress")}:</span>
               <span>
-                {orderComplete.address.recipientName && (
+                {orderComplete.address?.recipientName && (
                   <strong>{orderComplete.address.recipientName}, </strong>
                 )}
-                {orderComplete.address.street}, {orderComplete.address.city}
-                {orderComplete.address.country ? `, ${orderComplete.address.country}` : ""}
-                {orderComplete.address.postalCode ? ` (${orderComplete.address.postalCode})` : ""}
+                {[
+                  orderComplete.address?.street,
+                  orderComplete.address?.city,
+                  orderComplete.address?.country,
+                ]
+                  .filter((p) => p && String(p).trim())
+                  .join(", ") ||
+                  (orderComplete.isTest
+                    ? language === "ru"
+                      ? "Тестовый заказ без адреса"
+                      : language === "bg"
+                        ? "Тестова поръчка без адрес"
+                        : "Test order (no address)"
+                    : "—")}
+                {orderComplete.address?.postalCode ? ` (${orderComplete.address.postalCode})` : ""}
               </span>
             </div>
             <div className="checkout__order-info-item">
@@ -1946,7 +1961,7 @@ export default function Checkout() {
                     type="button"
                     className="button checkout__pay-btn"
                     style={{ marginTop: "0.75rem" }}
-                    disabled={!hasValidAddress || !activeQuote?.supported || !termsAccepted || isSubmitting}
+                    disabled={isSubmitting}
                     onClick={handlePay}
                   >
                     <i className="ri-flask-line" />
