@@ -39,6 +39,11 @@ import {
   BLAZO_API_URL,
   BLAZO_STORE_ID,
 } from "../utils/blazoDelivery.js";
+import {
+  listDeliveryPoints,
+  verifyDeliveryPoint,
+  validateCourierAddress,
+} from "./deliveryPointsService.js";
 import qogitaClient, { QogitaClient } from "./qogitaClient.js";
 import {
   handleInboundWebhook,
@@ -1206,11 +1211,66 @@ const server = createServer(async (req, res) => {
         street: body?.street || "",
         methodId: body?.methodId || "",
         subtotalEur: Number(body?.subtotalEur || 0),
+        hasPickupPoint: Boolean(body?.hasPickupPoint),
         blazoConfig,
       });
       respond(res, 200, quote);
     } catch (err) {
       respond(res, 500, { error: err.message });
+    }
+    return;
+  }
+
+  // Live Speedy & Econt Delivery Points API
+  if (req.method === "GET" && pathname === "/api/delivery/points") {
+    const result = await listDeliveryPoints({
+      provider: urlObj.searchParams.get("provider") || "",
+      deliveryType: urlObj.searchParams.get("deliveryType") || "",
+      countryCode: urlObj.searchParams.get("country") || "BG",
+      city: urlObj.searchParams.get("city") || "",
+      query: urlObj.searchParams.get("q") || "",
+      limit: Number(urlObj.searchParams.get("limit") || 80),
+      env: process.env,
+    });
+    respond(res, result.ok ? 200 : result.status || 400, result);
+    return;
+  }
+
+  // Server-side verification of selected Speedy/Econt office or locker
+  if (req.method === "POST" && pathname === "/api/delivery/verify-point") {
+    try {
+      const body = await readJson(req);
+      const result = await verifyDeliveryPoint({
+        provider: body?.provider || body?.delivery_provider || "",
+        deliveryType: body?.deliveryType || body?.delivery_type || "",
+        officeId: body?.officeId ?? body?.delivery_office_id ?? body?.id ?? "",
+        officeCode: body?.officeCode ?? body?.delivery_office_code ?? body?.code ?? "",
+        countryCode: body?.countryCode || body?.country || "BG",
+        env: process.env,
+      });
+      respond(res, result.ok ? 200 : result.status || 400, result);
+    } catch {
+      respond(res, 400, { ok: false, code: "INVALID_JSON", error: "Invalid request body" });
+    }
+    return;
+  }
+
+  // Separate courier home address validation
+  if (req.method === "POST" && pathname === "/api/delivery/validate-address") {
+    try {
+      const body = await readJson(req);
+      const result = await validateCourierAddress({
+        provider: body?.provider || "econt",
+        countryCode: body?.countryCode || body?.country || "BG",
+        city: body?.city || "",
+        street: body?.street || "",
+        streetNum: body?.streetNum || "",
+        postalCode: body?.postalCode || "",
+        env: process.env,
+      });
+      respond(res, result.ok ? 200 : result.status || 400, result);
+    } catch {
+      respond(res, 400, { ok: false, code: "INVALID_JSON", error: "Invalid request body" });
     }
     return;
   }

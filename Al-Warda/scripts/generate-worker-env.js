@@ -54,6 +54,13 @@ const KEYS = [
   "GOOGLE_CLIENT_ID",
   "GOOGLE_CLIENT_SECRET",
   "GOOGLE_REDIRECT_URI",
+  "SPEEDY_API_USERNAME",
+  "SPEEDY_API_PASSWORD",
+  "ECONT_API_USERNAME",
+  "ECONT_API_PASSWORD",
+  "BLAZO_API_URL",
+  "BLAZO_STORE_ID",
+  "BLAZO_APP_SECRET",
 ];
 
 // Always write workerEnv.js — even with an empty object — so the static

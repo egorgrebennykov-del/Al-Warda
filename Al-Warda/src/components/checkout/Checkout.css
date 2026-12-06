@@ -1453,3 +1453,209 @@
   border-radius: 6px;
   padding: 0.5rem 0.7rem;
 }
+
+/* ==========================================================================
+   SPEEDY & ECONT DELIVERY PICKER & CONFIRMED OFFICE CARD
+   ========================================================================== */
+
+.checkout__courier-picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-bottom: 1rem;
+  padding: 0.95rem;
+  border-radius: 12px;
+  border: 1px solid rgba(212, 175, 55, 0.24);
+  background: rgba(14, 11, 8, 0.82);
+}
+
+.checkout__courier-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.checkout__courier-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: #c5a059;
+  letter-spacing: 0.02em;
+}
+
+.checkout__courier-pills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+}
+
+.checkout__courier-pills--types {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.checkout__courier-pill {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  padding: 0.6rem 0.65rem;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 175, 55, 0.22);
+  background: rgba(22, 17, 12, 0.85);
+  color: #dfd3bf;
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+  text-align: center;
+}
+
+.checkout__courier-pill small {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #a99880;
+}
+
+.checkout__courier-pill:hover {
+  border-color: rgba(212, 175, 55, 0.55);
+  color: #fff8ea;
+}
+
+.checkout__courier-pill--active {
+  border-color: #d4af37;
+  background: rgba(212, 175, 55, 0.16);
+  color: #fde49b;
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.28);
+}
+
+.checkout__courier-pill--active small {
+  color: #f3d478;
+}
+
+.checkout__map-open-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.8rem 1rem;
+  border-radius: 10px;
+  border: 1px solid #d4af37;
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.24), rgba(183, 141, 40, 0.16));
+  color: #fce29a;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.checkout__map-open-btn:hover {
+  background: linear-gradient(135deg, rgba(212, 175, 55, 0.36), rgba(183, 141, 40, 0.26));
+  color: #fff;
+  transform: translateY(-1px);
+}
+
+.checkout__office-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 10px;
+  border: 1px solid rgba(212, 175, 55, 0.42);
+  background: rgba(212, 175, 55, 0.08);
+}
+
+.checkout__office-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.checkout__office-service {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #d4af37;
+}
+
+.checkout__office-verified {
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(46, 204, 113, 0.15);
+  border: 1px solid rgba(46, 204, 113, 0.38);
+  color: #6ee7a0;
+}
+
+.checkout__office-name {
+  font-size: 0.94rem;
+  color: #fff7e8;
+}
+
+.checkout__office-address {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #d5c6b0;
+  line-height: 1.4;
+}
+
+.checkout__office-meta {
+  display: flex;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  font-size: 0.76rem;
+  color: #a99880;
+}
+
+.checkout__office-change-btn {
+  align-self: flex-start;
+  margin-top: 0.35rem;
+  padding: 0.45rem 0.85rem;
+  border-radius: 8px;
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  background: transparent;
+  color: #f3d478;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+
+.checkout__office-change-btn:hover:not(:disabled) {
+  background: rgba(212, 175, 55, 0.16);
+  color: #fff;
+}
+
+.checkout__office-change-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.checkout__courier-addr-check {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.checkout__courier-check-status {
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.checkout__courier-check-status--ok {
+  color: #6ee7a0;
+}
+
+.checkout__courier-check-status--warn {
+  color: #f5c26b;
+}
+
+@media screen and (max-width: 540px) {
+  .checkout__courier-pills--types {
+    grid-template-columns: 1fr;
+  }
+}

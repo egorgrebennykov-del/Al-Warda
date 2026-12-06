@@ -39,7 +39,22 @@ import {
 } from "../../../utils/blazoDelivery.js";
 import PreLaunchNotify from "../legal/PreLaunchNotify";
 import PayPalCheckoutButtons from "./PayPalCheckoutButtons";
+import DeliveryPointModal from "./DeliveryPointModal";
 import "./Checkout.css";
+
+const DELIVERY_STORAGE_KEY = "warda_checkout_delivery_v1";
+
+function loadSavedDeliveryState() {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(DELIVERY_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 
 const IS_PRE_LAUNCH_MODE =
   typeof import.meta !== "undefined" &&
@@ -140,9 +155,42 @@ export default function Checkout() {
   const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [couponError, setCouponError] = useState("");
   const [couponValidating, setCouponValidating] = useState(false);
-  const [deliveryMethodId, setDeliveryMethodId] = useState("");
+  // Delivery provider, receive mode & verified pickup point (persisted across reload)
+  const [savedDeliveryInit] = useState(() => loadSavedDeliveryState());
+  const [deliveryProvider, setDeliveryProvider] = useState(
+    () => savedDeliveryInit?.provider || "speedy",
+  );
+  const [deliveryReceiveType, setDeliveryReceiveType] = useState(
+    () => savedDeliveryInit?.receiveType || "office",
+  );
+  const [selectedDeliveryPoint, setSelectedDeliveryPoint] = useState(
+    () => savedDeliveryInit?.point || null,
+  );
+  const [isDeliveryModalOpen, setIsDeliveryModalOpen] = useState(false);
+  const [courierValidation, setCourierValidation] = useState(null);
+  const [validatingCourierAddr, setValidatingCourierAddr] = useState(false);
+  const [deliveryMethodId, setDeliveryMethodId] = useState(
+    () => savedDeliveryInit?.methodId || "speedy_office",
+  );
   const [blazoQuote, setBlazoQuote] = useState(null);
   const [isTestOrder, setIsTestOrder] = useState(false);
+
+  // Persist delivery selection across page refreshes
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem(
+        DELIVERY_STORAGE_KEY,
+        JSON.stringify({
+          provider: deliveryProvider,
+          receiveType: deliveryReceiveType,
+          methodId: deliveryMethodId,
+          point: selectedDeliveryPoint,
+        }),
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [deliveryProvider, deliveryReceiveType, deliveryMethodId, selectedDeliveryPoint]);
 
   const selectedCountry = useMemo(
     () => countries.find((c) => c.iso2 === selectedCountryIso) || countries.find((c) => c.iso2 === "BG") || countries[0],
@@ -383,26 +431,40 @@ export default function Checkout() {
     : "";
 
   const currentAddress = selectedSavedAddress || addressForm;
+  const activePickupPoint =
+    selectedDeliveryPoint &&
+    selectedDeliveryPoint.delivery_provider === deliveryProvider &&
+    selectedDeliveryPoint.delivery_type === deliveryReceiveType &&
+    selectedDeliveryPoint.delivery_validation_status === "verified"
+      ? selectedDeliveryPoint
+      : null;
 
   const localQuote = useMemo(
     () =>
       calculateBlazoShippingQuote({
         country: currentAddress?.country || "",
         countryIso: selectedCountryIso,
-        city: currentAddress?.city || "",
-        street: currentAddress?.street || "",
+        city: activePickupPoint?.delivery_city || currentAddress?.city || "",
+        street: activePickupPoint?.delivery_full_address || currentAddress?.street || "",
         methodId: deliveryMethodId,
         subtotalEur: itemsSubtotal,
+        hasPickupPoint: Boolean(activePickupPoint),
       }),
     [
       currentAddress?.country,
       currentAddress?.city,
       currentAddress?.street,
+      activePickupPoint,
       selectedCountryIso,
       deliveryMethodId,
       itemsSubtotal,
     ],
   );
+
+  const isBgCourierSelector = localQuote.countryCode === "BG";
+  const isPickupMode =
+    isBgCourierSelector &&
+    (deliveryReceiveType === "office" || deliveryReceiveType === "locker");
 
   useEffect(() => {
     if (!loggedIn) return;
@@ -410,10 +472,11 @@ export default function Checkout() {
     const payload = {
       country: currentAddress?.country || "",
       countryIso: selectedCountryIso,
-      city: currentAddress?.city || "",
-      street: currentAddress?.street || "",
+      city: activePickupPoint?.delivery_city || currentAddress?.city || "",
+      street: activePickupPoint?.delivery_full_address || currentAddress?.street || "",
       methodId: deliveryMethodId,
       subtotalEur: itemsSubtotal,
+      hasPickupPoint: Boolean(activePickupPoint),
     };
     fetch("/api/delivery/quote", {
       method: "POST",
@@ -435,6 +498,7 @@ export default function Checkout() {
     currentAddress?.country,
     currentAddress?.city,
     currentAddress?.street,
+    activePickupPoint,
     selectedCountryIso,
     deliveryMethodId,
     itemsSubtotal,
@@ -444,10 +508,86 @@ export default function Checkout() {
 
   // Shipping cost calculation tied to Blazo delivery platform
   const baseShippingCost = activeQuote.shippingCostEur;
-  const hasValidAddress = Boolean(
+  const hasValidHomeAddress = Boolean(
     (currentAddress.city && currentAddress.city.trim().length > 0) &&
       (currentAddress.street && currentAddress.street.trim().length > 0),
   );
+  const hasValidAddress = isPickupMode
+    ? Boolean(activePickupPoint)
+    : hasValidHomeAddress;
+
+  const handleSelectProvider = (nextProvider) => {
+    setDeliveryProvider(nextProvider);
+    setDeliveryMethodId(`${nextProvider}_${deliveryReceiveType}`);
+    setCourierValidation(null);
+    if (selectedDeliveryPoint && selectedDeliveryPoint.delivery_provider !== nextProvider) {
+      setSelectedDeliveryPoint(null);
+    }
+  };
+
+  const handleSelectReceiveType = (nextType) => {
+    setDeliveryReceiveType(nextType);
+    setDeliveryMethodId(`${deliveryProvider}_${nextType}`);
+    setCourierValidation(null);
+    if (
+      nextType === "courier" ||
+      (selectedDeliveryPoint && selectedDeliveryPoint.delivery_type !== nextType)
+    ) {
+      setSelectedDeliveryPoint(null);
+    }
+  };
+
+  const handleConfirmDeliveryPoint = (verifiedDelivery) => {
+    setSelectedDeliveryPoint(verifiedDelivery);
+    setIsDeliveryModalOpen(false);
+    setAddressError("");
+    if (verifiedDelivery?.delivery_city && !addressForm.city.trim()) {
+      setAddressForm((prev) => ({
+        ...prev,
+        city: verifiedDelivery.delivery_city,
+      }));
+    }
+  };
+
+  const handleValidateCourierAddress = async () => {
+    setCourierValidation(null);
+    if (!currentAddress?.city?.trim() || !currentAddress?.street?.trim()) {
+      setAddressError(t("checkout.fillRequired"));
+      return;
+    }
+    setValidatingCourierAddr(true);
+    try {
+      const res = await fetch("/api/delivery/validate-address", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          provider: deliveryProvider,
+          countryCode: activeQuote?.countryCode || selectedCountryIso || "BG",
+          city: currentAddress.city,
+          street: currentAddress.street,
+          postalCode: currentAddress.postalCode || "",
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.ok) {
+        setCourierValidation(data);
+        setAddressError("");
+      } else {
+        setCourierValidation({
+          ok: false,
+          error: data?.error || "Could not validate courier address right now.",
+        });
+      }
+    } catch {
+      setCourierValidation({
+        ok: false,
+        error: "Network error while validating courier address.",
+      });
+    } finally {
+      setValidatingCourierAddr(false);
+    }
+  };
 
   // Validate coupon against current cart & address state
   const couponValidation = useMemo(() => {
@@ -595,8 +735,19 @@ export default function Checkout() {
     setConsentError("");
     setError("");
 
-    // Validate address if typing a new one
-    if (selectedAddressId === "new") {
+    // Validate delivery selection: pickup point for office/locker, or full address for courier
+    if (isPickupMode) {
+      if (!activePickupPoint) {
+        setAddressError(
+          language === "bg"
+            ? "Моля, изберете офис или автомат от картата преди да завършите поръчката."
+            : language === "ru"
+              ? "Пожалуйста, выберите офис или автомат на карте перед оформлением заказа."
+              : "Please select a pickup office or locker on the map before placing your order.",
+        );
+        return;
+      }
+    } else if (selectedAddressId === "new") {
       if (!addressForm.city.trim() || !addressForm.street.trim()) {
         setAddressError(t("checkout.fillRequired"));
         return;
@@ -661,11 +812,32 @@ export default function Checkout() {
       }
 
       const consentTimestamp = new Date().toISOString();
-      const finalOrderAddress = {
-        ...finalShippingAddress,
-        countryIso: selectedCountryIso,
-        phone: fullPhone,
-      };
+      const finalOrderAddress = isPickupMode && activePickupPoint
+        ? {
+            ...finalShippingAddress,
+            country: finalShippingAddress?.country || "Bulgaria",
+            countryIso: selectedCountryIso,
+            city: activePickupPoint.delivery_city || finalShippingAddress?.city || "",
+            street: activePickupPoint.delivery_full_address || activePickupPoint.delivery_office_name || "",
+            postalCode: activePickupPoint.postCode || finalShippingAddress?.postalCode || "",
+            phone: fullPhone,
+          }
+        : {
+            ...finalShippingAddress,
+            countryIso: selectedCountryIso,
+            phone: fullPhone,
+          };
+
+      const deliverySelectionPayload = isPickupMode && activePickupPoint
+        ? {
+            provider: activePickupPoint.delivery_provider,
+            deliveryType: activePickupPoint.delivery_type,
+            officeId: activePickupPoint.delivery_office_id,
+            officeCode: activePickupPoint.delivery_office_code,
+          }
+        : isBgCourierSelector
+          ? { provider: deliveryProvider, deliveryType: "courier" }
+          : null;
 
       const recordedConsents = {
         terms: {
@@ -711,6 +883,7 @@ export default function Checkout() {
           items,
           address: finalOrderAddress,
           deliveryMethodId: activeQuote?.methodId || deliveryMethodId || "",
+          deliverySelection: deliverySelectionPayload,
           paymentMethod,
           consents: recordedConsents,
           idempotencyKey: attemptKey,
@@ -718,8 +891,11 @@ export default function Checkout() {
         });
       }
 
-      // Clear cart only after server confirms order creation
+      // Clear cart & persisted delivery selection only after server confirms order creation
       await clearCart(user?.id);
+      try {
+        window.sessionStorage.removeItem(DELIVERY_STORAGE_KEY);
+      } catch {}
       submittedKeyRef.current = null;
 
       // Display server-confirmed totals & shipping (never trusting client totals)
@@ -1197,7 +1373,191 @@ export default function Checkout() {
                 </h3>
 
                 <div className="checkout__summary-rows">
-                  {Array.isArray(activeQuote?.methods) && activeQuote.methods.length > 1 && (
+                  {isBgCourierSelector ? (
+                    <div className="checkout__courier-picker">
+                      <div className="checkout__courier-group">
+                        <span className="checkout__courier-label">
+                          {language === "bg"
+                            ? "Куриерска служба (Blazo):"
+                            : language === "ru"
+                              ? "Служба доставки (Blazo):"
+                              : "Delivery carrier (Blazo):"}
+                        </span>
+                        <div className="checkout__courier-pills" role="radiogroup" aria-label="Delivery carrier">
+                          {[
+                            { id: "speedy", label: "Speedy" },
+                            { id: "econt", label: "Econt" },
+                          ].map((c) => (
+                            <button
+                              key={c.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={deliveryProvider === c.id}
+                              className={`checkout__courier-pill ${deliveryProvider === c.id ? "checkout__courier-pill--active" : ""}`}
+                              onClick={() => handleSelectProvider(c.id)}
+                            >
+                              {c.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="checkout__courier-group">
+                        <span className="checkout__courier-label">
+                          {language === "bg"
+                            ? "Начин на получаване:"
+                            : language === "ru"
+                              ? "Способ получения:"
+                              : "Delivery option:"}
+                        </span>
+                        <div className="checkout__courier-pills checkout__courier-pills--types" role="radiogroup" aria-label="Delivery type">
+                          {[
+                            {
+                              id: "office",
+                              label: language === "bg" ? "Офис" : language === "ru" ? "Офис" : "Office",
+                              price: 3.9,
+                            },
+                            {
+                              id: "locker",
+                              label:
+                                deliveryProvider === "econt"
+                                  ? language === "bg"
+                                    ? "Еконтомат"
+                                    : language === "ru"
+                                      ? "Еконтомат"
+                                      : "Econtomat"
+                                  : language === "bg"
+                                    ? "Автомат (APT)"
+                                    : language === "ru"
+                                      ? "Автомат (APT)"
+                                      : "Locker (APT)",
+                              price: 3.9,
+                            },
+                            {
+                              id: "courier",
+                              label:
+                                language === "bg"
+                                  ? "Куриер до адрес"
+                                  : language === "ru"
+                                    ? "Курьер до адреса"
+                                    : "Courier to address",
+                              price: 4.9,
+                            },
+                          ].map((opt) => (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              role="radio"
+                              aria-checked={deliveryReceiveType === opt.id}
+                              className={`checkout__courier-pill ${deliveryReceiveType === opt.id ? "checkout__courier-pill--active" : ""}`}
+                              onClick={() => handleSelectReceiveType(opt.id)}
+                            >
+                              <span>{opt.label}</span>
+                              <small>{formatPrice(opt.price, "EUR", language)}</small>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+
+                      {isPickupMode ? (
+                        activePickupPoint ? (
+                          <div className="checkout__office-card">
+                            <div className="checkout__office-card-top">
+                              <span className="checkout__office-service">
+                                {activePickupPoint.delivery_service_name}
+                              </span>
+                              <span className="checkout__office-verified">
+                                ✓ {language === "bg" ? "Потвърден" : language === "ru" ? "Подтверждён" : "Verified"}
+                              </span>
+                            </div>
+                            <strong className="checkout__office-name">
+                              {activePickupPoint.delivery_office_name}
+                            </strong>
+                            <p className="checkout__office-address">
+                              {activePickupPoint.delivery_full_address}
+                            </p>
+                            <div className="checkout__office-meta">
+                              <span>
+                                ID: <strong>{activePickupPoint.delivery_office_code || activePickupPoint.delivery_office_id}</strong>
+                              </span>
+                              {activePickupPoint.workingHours && (
+                                <span>{activePickupPoint.workingHours}</span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              className="checkout__office-change-btn"
+                              onClick={() => setIsDeliveryModalOpen(true)}
+                            >
+                              {language === "bg"
+                                ? "Промени офис"
+                                : language === "ru"
+                                  ? "Изменить офис"
+                                  : "Change office"}
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="checkout__map-open-btn"
+                            onClick={() => setIsDeliveryModalOpen(true)}
+                          >
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                              <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                              <circle cx="12" cy="10" r="3" />
+                            </svg>
+                            <span>
+                              {language === "bg"
+                                ? "Избери офис от картата"
+                                : language === "ru"
+                                  ? "Выбрать офис на карте"
+                                  : "Select office on the map"}
+                            </span>
+                          </button>
+                        )
+                      ) : (
+                        <div className="checkout__courier-addr-check">
+                          <button
+                            type="button"
+                            className="checkout__office-change-btn"
+                            disabled={validatingCourierAddr || !hasValidHomeAddress}
+                            onClick={handleValidateCourierAddress}
+                          >
+                            {validatingCourierAddr
+                              ? language === "bg"
+                                ? "Проверка на адреса..."
+                                : language === "ru"
+                                  ? "Проверка адреса..."
+                                  : "Validating address..."
+                              : language === "bg"
+                                ? "Провери адреса с куриера"
+                                : language === "ru"
+                                  ? "Проверить адрес через курьера"
+                                  : "Validate address with courier"}
+                          </button>
+                          {courierValidation && (
+                            <span
+                              className={`checkout__courier-check-status ${
+                                courierValidation.ok && courierValidation.delivery_validation_status === "verified"
+                                  ? "checkout__courier-check-status--ok"
+                                  : "checkout__courier-check-status--warn"
+                              }`}
+                            >
+                              {courierValidation.ok
+                                ? courierValidation.delivery_validation_status === "verified"
+                                  ? `✓ ${courierValidation.delivery_full_address}`
+                                  : language === "bg"
+                                    ? "Адресът е приет (ще бъде доуточнен от куриера)"
+                                    : language === "ru"
+                                      ? "Адрес принят (будет уточнён курьером)"
+                                      : "Address format accepted"
+                                : courierValidation.error}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ) : Array.isArray(activeQuote?.methods) && activeQuote.methods.length > 1 ? (
                     <div className="checkout__delivery-methods" style={{ marginBottom: "0.85rem" }}>
                       <label
                         htmlFor="blazo-delivery-method"
@@ -1226,7 +1586,7 @@ export default function Checkout() {
                         ))}
                       </select>
                     </div>
-                  )}
+                  ) : null}
                   <div className="checkout__summary-row">
                     <span>{t("checkout.itemsTotal")}</span>
                     <span>{formatPrice(itemsSubtotal, "EUR", language)}</span>
@@ -1490,6 +1850,36 @@ export default function Checkout() {
                           selectedAddressId === "new"
                             ? addressForm
                             : savedAddresses.find((a) => String(a.id) === String(selectedAddressId)) || addressForm;
+                        const resolvedOrderAddr =
+                          isPickupMode && activePickupPoint
+                            ? {
+                                ...chosenAddr,
+                                country: chosenAddr?.country || "Bulgaria",
+                                countryIso: selectedCountryIso,
+                                city: activePickupPoint.delivery_city || chosenAddr?.city || "",
+                                street:
+                                  activePickupPoint.delivery_full_address ||
+                                  activePickupPoint.delivery_office_name ||
+                                  "",
+                                postalCode: activePickupPoint.postCode || chosenAddr?.postalCode || "",
+                                phone: fullPhone || phoneNumber,
+                              }
+                            : {
+                                ...chosenAddr,
+                                countryIso: selectedCountryIso,
+                                phone: fullPhone || phoneNumber,
+                              };
+                        const deliverySelection =
+                          isPickupMode && activePickupPoint
+                            ? {
+                                provider: activePickupPoint.delivery_provider,
+                                deliveryType: activePickupPoint.delivery_type,
+                                officeId: activePickupPoint.delivery_office_id,
+                                officeCode: activePickupPoint.delivery_office_code,
+                              }
+                            : isBgCourierSelector
+                              ? { provider: deliveryProvider, deliveryType: "courier" }
+                              : null;
                         return {
                           items: items.map((i) => ({
                             id: i.perfume_id || i.id,
@@ -1498,12 +1888,9 @@ export default function Checkout() {
                             title: i.title || i.name || "",
                             quantity: Number(i.quantity) || 1,
                           })),
-                          address: {
-                            ...chosenAddr,
-                            countryIso: selectedCountryIso,
-                            phone: phoneNumber,
-                          },
+                          address: resolvedOrderAddr,
                           deliveryMethodId: activeQuote?.methodId || deliveryMethodId || "",
+                          deliverySelection,
                           couponCode: appliedCoupon?.code || null,
                           idempotencyKey: attemptKey,
                           testMode: isAdminTestMode,
@@ -1516,6 +1903,9 @@ export default function Checkout() {
                       }}
                       onPaymentCaptured={async (capturedOrder) => {
                         await clearCart(user?.id);
+                        try {
+                          window.sessionStorage.removeItem(DELIVERY_STORAGE_KEY);
+                        } catch {}
                         submittedKeyRef.current = null;
                         const serverSnapshot = capturedOrder?.priceSnapshot || {};
                         setOrderComplete({
@@ -1591,6 +1981,18 @@ export default function Checkout() {
           )}
         </div>
       )}
+
+      <DeliveryPointModal
+        isOpen={isDeliveryModalOpen}
+        provider={deliveryProvider}
+        deliveryType={deliveryReceiveType === "locker" ? "locker" : "office"}
+        countryCode={activeQuote?.countryCode || selectedCountryIso || "BG"}
+        initialCity={currentAddress?.city || ""}
+        language={language}
+        currentSelection={activePickupPoint}
+        onClose={() => setIsDeliveryModalOpen(false)}
+        onConfirm={handleConfirmDeliveryPoint}
+      />
     </section>
   );
 }

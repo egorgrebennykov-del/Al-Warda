@@ -58,28 +58,73 @@ export function getAvailableDeliveryMethods(countryCode = "EU") {
   if (code === "BG") {
     return [
       {
-        id: "econt_office",
-        carrier: "Econt",
-        labelRu: "Econt — Офис / Еконтомат",
-        labelEn: "Econt — Office / Locker",
-        etaRu: "1–2 рабочих дня",
-        etaEn: "1–2 business days",
-        priceEur: 3.9,
-      },
-      {
         id: "speedy_office",
+        provider: "speedy",
+        deliveryType: "office",
         carrier: "Speedy",
-        labelRu: "Speedy — Офис / Автомат",
-        labelEn: "Speedy — Office / Locker",
+        labelRu: "Speedy — Офис",
+        labelEn: "Speedy — Office",
+        labelBg: "Speedy — Офис",
         etaRu: "1–2 рабочих дня",
         etaEn: "1–2 business days",
         priceEur: 3.9,
       },
       {
-        id: "bg_door",
-        carrier: "Econt / Speedy",
-        labelRu: "Курьер до двери (Econt / Speedy)",
-        labelEn: "Courier to Door (Econt / Speedy)",
+        id: "speedy_locker",
+        provider: "speedy",
+        deliveryType: "locker",
+        carrier: "Speedy",
+        labelRu: "Speedy — Автомат (APT)",
+        labelEn: "Speedy — Locker (APT)",
+        labelBg: "Speedy — Автомат (APT)",
+        etaRu: "1–2 рабочих дня",
+        etaEn: "1–2 business days",
+        priceEur: 3.9,
+      },
+      {
+        id: "speedy_courier",
+        provider: "speedy",
+        deliveryType: "courier",
+        carrier: "Speedy",
+        labelRu: "Speedy — Курьер до адреса",
+        labelEn: "Speedy — Courier to address",
+        labelBg: "Speedy — Куриер до адрес",
+        etaRu: "1–2 рабочих дня",
+        etaEn: "1–2 business days",
+        priceEur: 4.9,
+      },
+      {
+        id: "econt_office",
+        provider: "econt",
+        deliveryType: "office",
+        carrier: "Econt",
+        labelRu: "Econt — Офис",
+        labelEn: "Econt — Office",
+        labelBg: "Econt — Офис",
+        etaRu: "1–2 рабочих дня",
+        etaEn: "1–2 business days",
+        priceEur: 3.9,
+      },
+      {
+        id: "econt_locker",
+        provider: "econt",
+        deliveryType: "locker",
+        carrier: "Econt",
+        labelRu: "Econt — Еконтомат (APS)",
+        labelEn: "Econt — Econtomat (Locker)",
+        labelBg: "Econt — Еконтомат (Автомат)",
+        etaRu: "1–2 рабочих дня",
+        etaEn: "1–2 business days",
+        priceEur: 3.9,
+      },
+      {
+        id: "econt_courier",
+        provider: "econt",
+        deliveryType: "courier",
+        carrier: "Econt",
+        labelRu: "Econt — Курьер до адреса",
+        labelEn: "Econt — Courier to address",
+        labelBg: "Econt — Куриер до адрес",
         etaRu: "1–2 рабочих дня",
         etaEn: "1–2 business days",
         priceEur: 4.9,
@@ -167,14 +212,18 @@ export function calculateBlazoShippingQuote({
   street = "",
   methodId = "",
   subtotalEur = 0,
+  hasPickupPoint = false,
   blazoConfig = null,
 } = {}) {
   const countryCode = normalizeDeliveryCountryCode(country, countryIso);
   const methods = getAvailableDeliveryMethods(countryCode);
-  const selectedMethod = methods.find((m) => m.id === methodId) || methods[0];
+  const normalizedMethodId = methodId === "bg_door" ? "econt_courier" : methodId;
+  const selectedMethod = methods.find((m) => m.id === normalizedMethodId) || methods[0];
 
   const hasAddress = Boolean(
-    String(city || "").trim().length > 0 || String(street || "").trim().length > 0,
+    hasPickupPoint ||
+      String(city || "").trim().length > 0 ||
+      String(street || "").trim().length > 0,
   );
 
   let shippingCostEur = hasAddress ? Number(selectedMethod.priceEur || 0) : 0;

@@ -38,6 +38,12 @@ import {
   verifyGoogleIdToken,
   verifyOAuthStatePayload,
 } from "./googleAuthService.js";
+import {
+  listDeliveryPoints,
+  verifyDeliveryPoint,
+  validateCourierAddress,
+  resolveAndValidateOrderDelivery,
+} from "./deliveryPointsService.js";
 
 const SITE_ORIGIN = "https://al-warda.egor-grebennykov.workers.dev";
 
@@ -615,7 +621,7 @@ const ENFORCED_CSP = [
   "font-src 'self' https://cdnjs.cloudflare.com data:",
   "img-src 'self' data: blob: https://raw.githubusercontent.com https://cdn.aromadeal.de https://aromadeal.de https://*.qogita.com https://www.paypalobjects.com https://flagcdn.com https://lh3.googleusercontent.com",
   "connect-src 'self' https://raw.githubusercontent.com https://www.paypal.com https://www.sandbox.paypal.com https://api-m.paypal.com https://api-m.sandbox.paypal.com",
-  "frame-src 'self' https://www.paypal.com https://www.sandbox.paypal.com",
+  "frame-src 'self' https://www.paypal.com https://www.sandbox.paypal.com https://services.speedy.bg https://officelocator.econt.com https://offices.econt.com",
   "object-src 'none'",
   "base-uri 'self'",
   "frame-ancestors 'none'",
@@ -1475,12 +1481,62 @@ export default {
             street: body?.street || "",
             methodId: body?.methodId || "",
             subtotalEur: Number(body?.subtotalEur || 0),
+            hasPickupPoint: Boolean(body?.hasPickupPoint),
             blazoConfig,
           });
           return jsonResponse(quote);
         } catch (err) {
           return jsonResponse({ error: err.message }, 500);
         }
+      }
+
+      // Live Speedy & Econt Delivery Points API (Office & Locker lookup)
+      if (method === "GET" && pathname === "/api/delivery/points") {
+        const result = await listDeliveryPoints({
+          provider: urlObj.searchParams.get("provider") || "",
+          deliveryType: urlObj.searchParams.get("deliveryType") || "",
+          countryCode: urlObj.searchParams.get("country") || "BG",
+          city: urlObj.searchParams.get("city") || "",
+          query: urlObj.searchParams.get("q") || "",
+          limit: Number(urlObj.searchParams.get("limit") || 80),
+          env,
+        });
+        return jsonResponse(result, result.ok ? 200 : result.status || 400);
+      }
+
+      // Server-side verification of a customer-selected Speedy or Econt office/locker
+      if (method === "POST" && pathname === "/api/delivery/verify-point") {
+        const body = await request.json().catch(() => null);
+        if (!body || typeof body !== "object") {
+          return jsonResponse({ ok: false, code: "INVALID_JSON", error: "Invalid request body" }, 400);
+        }
+        const result = await verifyDeliveryPoint({
+          provider: body.provider || body.delivery_provider || "",
+          deliveryType: body.deliveryType || body.delivery_type || "",
+          officeId: body.officeId ?? body.delivery_office_id ?? body.id ?? "",
+          officeCode: body.officeCode ?? body.delivery_office_code ?? body.code ?? "",
+          countryCode: body.countryCode || body.country || "BG",
+          env,
+        });
+        return jsonResponse(result, result.ok ? 200 : result.status || 400);
+      }
+
+      // Separate validation for courier home delivery addresses (distinct from pickup point & identity)
+      if (method === "POST" && pathname === "/api/delivery/validate-address") {
+        const body = await request.json().catch(() => null);
+        if (!body || typeof body !== "object") {
+          return jsonResponse({ ok: false, code: "INVALID_JSON", error: "Invalid request body" }, 400);
+        }
+        const result = await validateCourierAddress({
+          provider: body.provider || "econt",
+          countryCode: body.countryCode || body.country || "BG",
+          city: body.city || "",
+          street: body.street || "",
+          streetNum: body.streetNum || "",
+          postalCode: body.postalCode || "",
+          env,
+        });
+        return jsonResponse(result, result.ok ? 200 : result.status || 400);
       }
 
       // Stocks API (Supabase proxy / fallback)
@@ -2605,13 +2661,53 @@ export default {
               400,
             );
           }
+          // Server-side delivery point & courier address verification (never trust frontend office details)
+          const deliveryCheck = await resolveAndValidateOrderDelivery({
+            deliveryMethodId: body.deliveryMethodId || "",
+            deliverySelection: body.deliverySelection || body.delivery || null,
+            address: addr,
+            countryCode: resolvedCountryCode,
+            env,
+          });
+          if (!deliveryCheck.ok) {
+            if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
+            return jsonResponse(
+              {
+                error: deliveryCheck.error || "Invalid delivery selection",
+                code: deliveryCheck.code || "DELIVERY_VALIDATION_FAILED",
+              },
+              deliveryCheck.status || 400,
+            );
+          }
+          const verifiedDelivery = deliveryCheck.delivery;
+          const canonicalAddr =
+            verifiedDelivery?.delivery_type === "office" ||
+            verifiedDelivery?.delivery_type === "locker"
+              ? {
+                  ...addr,
+                  city: verifiedDelivery.delivery_city || addr.city || "",
+                  street:
+                    verifiedDelivery.delivery_full_address ||
+                    verifiedDelivery.delivery_office_name ||
+                    addr.street ||
+                    "",
+                  postalCode: verifiedDelivery.postCode || addr.postalCode || "",
+                  officeId: verifiedDelivery.delivery_office_id,
+                  officeCode: verifiedDelivery.delivery_office_code,
+                  officeName: verifiedDelivery.delivery_office_name,
+                  deliveryProvider: verifiedDelivery.delivery_provider,
+                  deliveryType: verifiedDelivery.delivery_type,
+                }
+              : addr;
+
           const shippingQuote = calculateBlazoShippingQuote({
-            country: addr.country || "",
-            countryIso: addr.countryIso || "",
-            city: addr.city || "",
-            street: addr.street || "",
+            country: canonicalAddr.country || "",
+            countryIso: canonicalAddr.countryIso || "",
+            city: canonicalAddr.city || "",
+            street: canonicalAddr.street || "",
             methodId: body.deliveryMethodId || "",
             subtotalEur: itemsSubtotal,
+            hasPickupPoint: Boolean(verifiedDelivery?.delivery_office_id),
           });
           let shippingCost = Number((shippingQuote?.shippingCostEur ?? 0).toFixed(2));
 
@@ -2694,7 +2790,19 @@ export default {
             paymentMethod: "cash_on_delivery",
             paymentStatus: "payment_pending",
             items: verifiedItems,
-            address: addr,
+            address: canonicalAddr,
+            delivery: verifiedDelivery,
+            delivery_provider: verifiedDelivery.delivery_provider,
+            delivery_type: verifiedDelivery.delivery_type,
+            delivery_office_id: verifiedDelivery.delivery_office_id,
+            delivery_office_code: verifiedDelivery.delivery_office_code,
+            delivery_office_name: verifiedDelivery.delivery_office_name,
+            delivery_city: verifiedDelivery.delivery_city,
+            delivery_full_address: verifiedDelivery.delivery_full_address,
+            delivery_latitude: verifiedDelivery.delivery_latitude,
+            delivery_longitude: verifiedDelivery.delivery_longitude,
+            delivery_service_name: verifiedDelivery.delivery_service_name,
+            delivery_validation_status: verifiedDelivery.delivery_validation_status,
             coupon: appliedCouponSnapshot,
             priceSnapshot,
             consents: body.consents,
@@ -2906,13 +3014,53 @@ export default {
               400,
             );
           }
+          // Server-side delivery point & courier address verification (never trust frontend office details)
+          const deliveryCheck = await resolveAndValidateOrderDelivery({
+            deliveryMethodId: body.deliveryMethodId || "",
+            deliverySelection: body.deliverySelection || body.delivery || null,
+            address: addr,
+            countryCode: resolvedCountryCode,
+            env,
+          });
+          if (!deliveryCheck.ok) {
+            if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
+            return jsonResponse(
+              {
+                error: deliveryCheck.error || "Invalid delivery selection",
+                code: deliveryCheck.code || "DELIVERY_VALIDATION_FAILED",
+              },
+              deliveryCheck.status || 400,
+            );
+          }
+          const verifiedDelivery = deliveryCheck.delivery;
+          const canonicalAddr =
+            verifiedDelivery?.delivery_type === "office" ||
+            verifiedDelivery?.delivery_type === "locker"
+              ? {
+                  ...addr,
+                  city: verifiedDelivery.delivery_city || addr.city || "",
+                  street:
+                    verifiedDelivery.delivery_full_address ||
+                    verifiedDelivery.delivery_office_name ||
+                    addr.street ||
+                    "",
+                  postalCode: verifiedDelivery.postCode || addr.postalCode || "",
+                  officeId: verifiedDelivery.delivery_office_id,
+                  officeCode: verifiedDelivery.delivery_office_code,
+                  officeName: verifiedDelivery.delivery_office_name,
+                  deliveryProvider: verifiedDelivery.delivery_provider,
+                  deliveryType: verifiedDelivery.delivery_type,
+                }
+              : addr;
+
           const shippingQuote = calculateBlazoShippingQuote({
-            country: addr.country || "",
-            countryIso: addr.countryIso || "",
-            city: addr.city || "",
-            street: addr.street || "",
+            country: canonicalAddr.country || "",
+            countryIso: canonicalAddr.countryIso || "",
+            city: canonicalAddr.city || "",
+            street: canonicalAddr.street || "",
             methodId: body.deliveryMethodId || "",
             subtotalEur: itemsSubtotal,
+            hasPickupPoint: Boolean(verifiedDelivery?.delivery_office_id),
           });
           let shippingCost = Number((shippingQuote?.shippingCostEur ?? 0).toFixed(2));
 
@@ -3015,7 +3163,19 @@ export default {
             paymentMethod: "paypal",
             paymentStatus: "payment_pending",
             items: verifiedItems,
-            address: addr,
+            address: canonicalAddr,
+            delivery: verifiedDelivery,
+            delivery_provider: verifiedDelivery.delivery_provider,
+            delivery_type: verifiedDelivery.delivery_type,
+            delivery_office_id: verifiedDelivery.delivery_office_id,
+            delivery_office_code: verifiedDelivery.delivery_office_code,
+            delivery_office_name: verifiedDelivery.delivery_office_name,
+            delivery_city: verifiedDelivery.delivery_city,
+            delivery_full_address: verifiedDelivery.delivery_full_address,
+            delivery_latitude: verifiedDelivery.delivery_latitude,
+            delivery_longitude: verifiedDelivery.delivery_longitude,
+            delivery_service_name: verifiedDelivery.delivery_service_name,
+            delivery_validation_status: verifiedDelivery.delivery_validation_status,
             coupon: appliedCouponSnapshot,
             priceSnapshot,
             consents: body.consents,
