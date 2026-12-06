@@ -580,7 +580,7 @@ export default {
     "details.origin": "Προέλευση:",
     "details.brand": "Μάρκα:",
     "details.delivery": "Παράδοση:",
-    "details.deliveryValue": "1–3 εργάσιμες ημέρες στην Ευρώπη",
+    "details.deliveryValue": "Αποστολή με Speedy / Econt",
     "details.authenticity": "100% Αυθεντικό",
     "details.authenticityDesc": "Απευθείας προμήθεια από επίσημους διανομείς των ΗΑΕ",
     "details.discoverySet": "Σετ ανακάλυψης",

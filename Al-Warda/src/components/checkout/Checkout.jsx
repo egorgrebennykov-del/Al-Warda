@@ -1741,11 +1741,6 @@ export default function Checkout() {
                     <span className="checkout__shipping-label">
                       <i className="ri-truck-line" />
                       {t("checkout.shipping")}
-                      {activeQuote?.carrier && (
-                        <small style={{ display: "block", fontSize: "0.75rem", color: "#9c8f78" }}>
-                          Blazo · {activeQuote.carrier} ({language === "ru" ? activeQuote.etaRu : activeQuote.etaEn})
-                        </small>
-                      )}
                     </span>
                     <span className="checkout__shipping-val">
                       {hasValidAddress ? (

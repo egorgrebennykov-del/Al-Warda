@@ -580,7 +580,7 @@ export default {
     "details.origin": "Origine:",
     "details.brand": "Brand:",
     "details.delivery": "Livrare:",
-    "details.deliveryValue": "1–3 zile lucrătoare în Europa",
+    "details.deliveryValue": "Livrare prin Speedy / Econt",
     "details.authenticity": "100% Original",
     "details.authenticityDesc": "Aprovizionare directă de la distribuitori oficiali din EAU",
     "details.discoverySet": "Set de descoperire",

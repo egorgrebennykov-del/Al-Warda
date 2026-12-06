@@ -580,7 +580,7 @@ export default {
     "details.origin": "Произход:",
     "details.brand": "Марка:",
     "details.delivery": "Доставка:",
-    "details.deliveryValue": "1–3 работни дни в Европа",
+    "details.deliveryValue": "Доставка със Speedy / Econt",
     "details.authenticity": "100% Оригинален",
     "details.authenticityDesc": "Директни доставки от официални дистрибутори в ОАЕ",
     "details.discoverySet": "Дискавъри комплект",

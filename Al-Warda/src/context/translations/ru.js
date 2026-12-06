@@ -580,7 +580,7 @@ export default {
     "details.origin": "Происхождение:",
     "details.brand": "Бренд:",
     "details.delivery": "Доставка:",
-    "details.deliveryValue": "1–3 рабочих дня по Европе",
+    "details.deliveryValue": "Доставка Speedy / Econt",
     "details.authenticity": "100% Оригинал",
     "details.authenticityDesc": "Прямые поставки от официальных дистрибьюторов парфюмерии ОАЭ",
     "details.discoverySet": "Дискавери-сет",

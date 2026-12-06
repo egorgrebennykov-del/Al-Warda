@@ -28,7 +28,6 @@ export default function Delivery() {
       flag: "🇧🇬",
       country: t("delivery.zoneBgTitle"),
       couriers: t("delivery.zoneBgCouriers"),
-      eta: t("delivery.zoneBgEta"),
       price: t("delivery.zoneBgPrice"),
       desc: t("delivery.zoneBgDesc"),
       highlight: true,
@@ -37,7 +36,6 @@ export default function Delivery() {
       flag: "🇷🇴",
       country: t("delivery.zoneRoTitle"),
       couriers: t("delivery.zoneRoCouriers"),
-      eta: t("delivery.zoneRoEta"),
       price: t("delivery.zoneRoPrice"),
       desc: t("delivery.zoneRoDesc"),
     },
@@ -45,17 +43,8 @@ export default function Delivery() {
       flag: "🇬🇷",
       country: t("delivery.zoneGrTitle"),
       couriers: t("delivery.zoneGrCouriers"),
-      eta: t("delivery.zoneGrEta"),
       price: t("delivery.zoneGrPrice"),
       desc: t("delivery.zoneGrDesc"),
-    },
-    {
-      flag: "🇭🇺",
-      country: t("delivery.zoneHuTitle"),
-      couriers: t("delivery.zoneHuCouriers"),
-      eta: t("delivery.zoneHuEta"),
-      price: t("delivery.zoneHuPrice"),
-      desc: t("delivery.zoneHuDesc"),
     },
   ];
 
@@ -95,14 +84,6 @@ export default function Delivery() {
         </p>
 
         <div className="warda-delivery-stats">
-          <div className="warda-delivery-stat">
-            <span className="warda-delivery-stat__num">{t("delivery.statDispatchVal")}</span>
-            <span className="warda-delivery-stat__label">{t("delivery.statDispatchLabel")}</span>
-          </div>
-          <div className="warda-delivery-stat">
-            <span className="warda-delivery-stat__num">{t("delivery.statEtaVal")}</span>
-            <span className="warda-delivery-stat__label">{t("delivery.statEtaLabel")}</span>
-          </div>
           <div className="warda-delivery-stat">
             <span className="warda-delivery-stat__num">100%</span>
             <span className="warda-delivery-stat__label">{t("delivery.statInsuredLabel")}</span>
@@ -186,10 +167,6 @@ export default function Delivery() {
             </div>
 
             <div className="warda-delivery-zone__meta">
-              <div className="warda-delivery-zone__pill">
-                <i className="ri-time-line" />
-                <span>{zone.eta}</span>
-              </div>
               <div className="warda-delivery-zone__pill warda-delivery-zone__pill--gold">
                 <i className="ri-price-tag-3-line" />
                 <span>{zone.price}</span>

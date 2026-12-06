@@ -580,7 +580,7 @@ export default {
     "details.origin": "Származás:",
     "details.brand": "Márka:",
     "details.delivery": "Szállítás:",
-    "details.deliveryValue": "1–3 munkanap Európában",
+    "details.deliveryValue": "Speedy / Econt szállítás",
     "details.authenticity": "100% Eredeti",
     "details.authenticityDesc": "Közvetlen szállítás a hivatalos közel-keleti forgalmazóktól",
     "details.discoverySet": "Discovery szett",

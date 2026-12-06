@@ -580,7 +580,7 @@ export default {
     "details.origin": "Origin:",
     "details.brand": "Brand:",
     "details.delivery": "Delivery:",
-    "details.deliveryValue": "1–3 business days across Europe",
+    "details.deliveryValue": "Speedy / Econt delivery",
     "details.authenticity": "100% Authentic",
     "details.authenticityDesc": "Direct supplies from official Middle Eastern perfume distributors",
     "details.discoverySet": "Discovery Set",
