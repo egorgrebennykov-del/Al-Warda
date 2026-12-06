@@ -244,25 +244,105 @@
 }
 
 @media (max-width: 900px) {
+  .warda-legal-page {
+    padding: 5.5rem 0 calc(var(--mobile-tabbar-height, 4rem) + 2rem);
+  }
   .warda-legal-layout {
-    grid-template-columns: 1fr;
-    gap: 1.25rem;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
   }
   .warda-legal-sidebar {
     position: static;
+    width: 100%;
+    min-width: 0;
   }
   .warda-legal-nav {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 0.45rem;
+    padding: 0.55rem 0.65rem;
+    border-radius: 12px;
+  }
+  .warda-legal-nav::-webkit-scrollbar {
+    display: none;
   }
   .warda-legal-nav__link,
   .warda-legal-nav__btn {
     width: auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    padding: 0.5rem 0.85rem;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    border: 1px solid rgba(212, 175, 55, 0.22);
+    background: rgba(255, 255, 255, 0.025);
+  }
+  .warda-legal-nav__link--active {
+    background: rgba(226, 190, 78, 0.2);
+    border-color: #e2be4e;
+    color: #fff6dc;
   }
   .warda-legal-article {
-    padding: 1.35rem 1.15rem;
+    padding: 1.25rem 1.05rem;
+    border-radius: 12px;
+    width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+  }
+  .warda-legal-title {
+    font-size: clamp(1.32rem, 6vw, 1.65rem);
+    line-height: 1.24;
+    margin-bottom: 1rem;
+  }
+  .warda-legal-draft-banner {
+    padding: 0.8rem 0.9rem;
+    margin-bottom: 1.25rem;
+  }
+  .warda-legal-body h2 {
+    font-size: 1.04rem;
+    line-height: 1.32;
+    margin: 1.35rem 0 0.55rem;
+  }
+  .warda-legal-body h3 {
+    font-size: 0.95rem;
+  }
+  .warda-legal-body p,
+  .warda-legal-body li {
+    font-size: 0.92rem;
+    line-height: 1.65;
+  }
+  .warda-legal-body ul {
+    padding-left: 1.15rem;
+  }
+  .warda-legal-card {
+    padding: 0.85rem 0.95rem;
   }
   .warda-withdrawal-grid {
     grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+  .warda-withdrawal-grid input {
+    font-size: 16px;
+    min-height: 44px;
+    width: 100%;
+    box-sizing: border-box;
+  }
+  .warda-withdrawal-actions {
+    flex-direction: column;
+  }
+  .warda-legal-action-btn {
+    width: 100%;
+    min-height: 44px;
+    font-size: 0.88rem;
+  }
+  .warda-withdrawal-preview {
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
 }
