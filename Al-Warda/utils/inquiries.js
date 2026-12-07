@@ -697,22 +697,25 @@ export async function sendInquiryMessage({
     );
   }
 
-  // If sender is admin and user is guest, automatically send an email via Resend
+  // If the sender is an admin and the recipient is a guest, queue a throttled
+  // email notification instead of emailing on every reply. The Worker cron
+  // dispatches the first reminder after 1 hour (if still unread) and a second
+  // one after 24 hours. Once the guest reads the chat, the queue is cleared.
   let emailDeliveryResult = null;
   if (sender === "admin" && isGuest && info.userEmail) {
-    try {
-      emailDeliveryResult = await dispatchGuestEmail({
-        to: info.userEmail,
-        userName: info.userName || "Уважаемый гость",
-        adminName: senderName,
-        subject: "Al-Warda Parfumes — Concierge Reply",
-        text: translatedPayload?.translatedText || cleanText,
-        language: targetClientLang || "en",
-        translated: Boolean(translatedPayload?.translatedText),
-      });
-    } catch (mailErr) {
-      console.warn("Failed to dispatch email to guest:", mailErr);
-      emailDeliveryResult = { error: mailErr.message };
+    const existingNotify = info.emailNotify || {};
+    const sentCount = Number(existingNotify.sentCount || 0);
+    if (sentCount < 2) {
+      updatePayload.interlocutors_info = {
+        ...(updatePayload.interlocutors_info || info),
+        emailNotify: {
+          pendingSince:
+            existingNotify.pendingSince || new Date().toISOString(),
+          lastSentAt: existingNotify.lastSentAt || null,
+          sentCount,
+        },
+      };
+      emailDeliveryResult = { queued: true };
     }
   }
 

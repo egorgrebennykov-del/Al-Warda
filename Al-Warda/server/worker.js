@@ -1190,6 +1190,106 @@ async function serveGeneratedProductImage(request, pathname, env, ctx) {
   return new Response("Not found", { status: 404 });
 }
 
+const GUEST_EMAIL_FIRST_DELAY_MS = 60 * 60 * 1000; // 1 hour
+const GUEST_EMAIL_SECOND_DELAY_MS = 24 * 60 * 60 * 1000; // 24 hours
+
+async function dispatchQueuedGuestEmails(env) {
+  const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+  if (!graphqlUrl || !adminSecret) return;
+
+  const mergedEnv = { ...(workerEnv || {}), ...(env || {}) };
+  try {
+    const listRes = await fetch(graphqlUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-hasura-admin-secret": adminSecret,
+      },
+      body: JSON.stringify({
+        query: `query GuestInquiriesForEmail {
+          inquiries { id interlocutors_info chat notifications_user }
+        }`,
+      }),
+    });
+    if (!listRes.ok) return;
+    const listJson = await listRes.json().catch(() => null);
+    const rows = Array.isArray(listJson?.data?.inquiries)
+      ? listJson.data.inquiries
+      : [];
+    if (rows.length === 0) return;
+
+    const now = Date.now();
+    for (const row of rows) {
+      if (!row?.id || Number(row.notifications_user || 0) <= 0) continue;
+      const info = row.interlocutors_info || {};
+      const notify = info.emailNotify;
+      if (!info.isGuest || !info.userEmail || !notify) continue;
+
+      const sentCount = Number(notify.sentCount || 0);
+      const pendingSince = notify.pendingSince
+        ? Date.parse(notify.pendingSince)
+        : null;
+      const lastSentAt = notify.lastSentAt ? Date.parse(notify.lastSentAt) : null;
+
+      const isFirstDue =
+        sentCount === 0 &&
+        Number.isFinite(pendingSince) &&
+        now - pendingSince >= GUEST_EMAIL_FIRST_DELAY_MS;
+      const isSecondDue =
+        sentCount === 1 &&
+        Number.isFinite(lastSentAt) &&
+        now - lastSentAt >= GUEST_EMAIL_SECOND_DELAY_MS;
+      if (!isFirstDue && !isSecondDue) continue;
+
+      const chat = Array.isArray(row.chat) ? row.chat : [];
+      const lastAdminMsg = [...chat]
+        .reverse()
+        .find((m) => m?.sender === "admin");
+      const emailText = lastAdminMsg?.translatedText || lastAdminMsg?.text || "";
+      const adminName =
+        lastAdminMsg?.senderName || info.adminName || "Al-Warda Concierge";
+
+      try {
+        await sendGuestInquiryEmail({
+          to: info.userEmail,
+          userName: info.userName || "Valued Guest",
+          adminName,
+          subject: "Al-Warda Parfumes — Concierge Reply",
+          text: emailText,
+          env: mergedEnv,
+        });
+      } catch (err) {
+        console.warn(
+          "Failed to send queued guest email:",
+          err?.message || err,
+        );
+        continue;
+      }
+
+      const nextNotify = {
+        pendingSince: null,
+        lastSentAt: new Date().toISOString(),
+        sentCount: sentCount + 1,
+      };
+      await fetch(graphqlUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-hasura-admin-secret": adminSecret,
+        },
+        body: JSON.stringify({
+          query: `mutation UpdateInquiryEmailNotify($id: uuid!, $info: jsonb!) {
+            update_inquiries_by_pk(pk_columns: { id: $id }, _set: { interlocutors_info: $info }) { id }
+          }`,
+          variables: { id: row.id, info: { ...info, emailNotify: nextNotify } },
+        }),
+      }).catch(() => {});
+    }
+  } catch (err) {
+    console.warn("Scheduled guest email dispatch failed:", err);
+  }
+}
+
 export default {
   async fetch(request, env, ctx) {
     try {
@@ -2091,12 +2191,24 @@ export default {
             const body = await request.json().catch(() => ({}));
             const inquiry = await resolveCallerInquiry(String(body?.inquiryId || ""));
             if (!inquiry) return jsonResponse({ ok: true }, 200);
-            await runHasura(
-              `mutation MarkSupportRead($id: uuid!) {
-                update_inquiries_by_pk(pk_columns: { id: $id }, _set: { notifications_user: 0 }) { id }
-              }`,
-              { id: inquiry.id },
-            );
+            const info = inquiry.interlocutors_info || {};
+            if (info.emailNotify) {
+              const restInfo = { ...info };
+              delete restInfo.emailNotify;
+              await runHasura(
+                `mutation MarkSupportRead($id: uuid!, $info: jsonb!) {
+                  update_inquiries_by_pk(pk_columns: { id: $id }, _set: { notifications_user: 0, interlocutors_info: $info }) { id }
+                }`,
+                { id: inquiry.id, info: restInfo },
+              );
+            } else {
+              await runHasura(
+                `mutation MarkSupportRead($id: uuid!) {
+                  update_inquiries_by_pk(pk_columns: { id: $id }, _set: { notifications_user: 0 }) { id }
+                }`,
+                { id: inquiry.id },
+              );
+            }
             return jsonResponse({ ok: true }, 200);
           }
         } catch {
@@ -4762,7 +4874,13 @@ export default {
     }
   },
 
-  async scheduled(_event, env) {
+  async scheduled(event, env) {
+    // Dispatch throttled guest email notifications on every cron tick.
+    await dispatchQueuedGuestEmails(env);
+
+    // Run the 30-day chat retention cleanup only on the daily cron.
+    if (event.cron !== "0 3 * * *") return;
+
     const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
     if (!graphqlUrl || !adminSecret) return;
 

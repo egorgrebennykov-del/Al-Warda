@@ -1108,7 +1108,13 @@ export default function Privileged() {
 
       const isGuest = Boolean(updated?.interlocutors_info?.isGuest);
       if (isGuest) {
-        if (updated?.emailResult?.result?.warning) {
+        if (updated?.emailResult?.queued) {
+          showNotice(
+            language === "ru"
+              ? "Ответ отправлен в чат. Email-уведомление гостю придёт через час, если он не прочитает ответ."
+              : "Reply sent to chat. The guest will be emailed in 1 hour if the reply is unread.",
+          );
+        } else if (updated?.emailResult?.result?.warning) {
           showNotice(
             language === "ru"
               ? `Ответ отправлен в чат. В тестовом режиме Resend письмо доставлено на ${updated.emailResult.result.deliveredTo} (для отправки гостю ${updated.interlocutors_info.userEmail} подтвердите домен в resend.com)`
@@ -1124,8 +1130,8 @@ export default function Privileged() {
         } else {
           showNotice(
             language === "ru"
-              ? `Ответ отправлен пользователю в чат и на email ${updated.interlocutors_info.userEmail}`
-              : `Reply sent to chat and delivered to email ${updated.interlocutors_info.userEmail}`,
+              ? `Ответ отправлен в чат. Email-уведомления гостю уже отправлены (2 шт.), новое придёт после того, как он прочитает переписку.`
+              : `Reply sent to chat. Email reminders already sent; a new one will follow after the guest reads the conversation.`,
           );
         }
       } else {
