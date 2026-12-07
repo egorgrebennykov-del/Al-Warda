@@ -24,6 +24,7 @@ const TEXTS = {
     explore: "Перейти в каталог",
     addToCart: "В корзину",
     inCart: "В корзине",
+    outOfStock: "Нет в наличии",
     countOne: "аромат",
     countFew: "аромата",
     countMany: "ароматов",
@@ -35,6 +36,7 @@ const TEXTS = {
     explore: "Към каталога",
     addToCart: "В количката",
     inCart: "В количката",
+    outOfStock: "Няма в наличност",
     countOne: "парфюм",
     countFew: "парфюма",
     countMany: "парфюма",
@@ -46,6 +48,7 @@ const TEXTS = {
     explore: "Explore Catalog",
     addToCart: "Add to Bag",
     inCart: "In Bag",
+    outOfStock: "Out of stock",
     countOne: "fragrance",
     countFew: "fragrances",
     countMany: "fragrances",
@@ -57,6 +60,7 @@ const TEXTS = {
     explore: "Explorează catalogul",
     addToCart: "În coș",
     inCart: "În coș",
+    outOfStock: "Stoc epuizat",
     countOne: "parfum",
     countFew: "parfumuri",
     countMany: "parfumuri",
@@ -68,6 +72,7 @@ const TEXTS = {
     explore: "Προς τον κατάλογο",
     addToCart: "Στο καλάθι",
     inCart: "Στο καλάθι",
+    outOfStock: "Εξαντλημένο",
     countOne: "άρωμα",
     countFew: "αρώματα",
     countMany: "αρώματα",
@@ -79,6 +84,7 @@ const TEXTS = {
     explore: "Katalógus megtekintése",
     addToCart: "Kosárba",
     inCart: "Kosárban",
+    outOfStock: "Elfogyott",
     countOne: "parfüm",
     countFew: "parfüm",
     countMany: "parfüm",
@@ -104,6 +110,9 @@ export default function Favorites() {
   const { isInCart, toggleCart } = useCartState();
   const navigate = useNavigate();
   const [catalog, setCatalog] = useState(() => getCachedPerfumes() || []);
+  const [catalogLoaded, setCatalogLoaded] = useState(
+    () => Array.isArray(getCachedPerfumes()) && getCachedPerfumes().length > 0,
+  );
   const [, setCartTick] = useState(0);
 
   const langKey = String(language || "en").toLowerCase().slice(0, 2);
@@ -115,11 +124,17 @@ export default function Favorites() {
       await loadPublicMarketPrices().catch(() => {});
       const cached = getCachedPerfumes();
       if (Array.isArray(cached) && cached.length > 0) {
-        if (active) setCatalog(cached);
+        if (active) {
+          setCatalog(cached);
+          setCatalogLoaded(true);
+        }
         return;
       }
       const fetched = await getPerfumes().catch(() => []);
-      if (active && Array.isArray(fetched)) setCatalog(fetched);
+      if (active) {
+        if (Array.isArray(fetched)) setCatalog(fetched);
+        setCatalogLoaded(true);
+      }
     })();
     const onCartUpdated = () => setCartTick((n) => n + 1);
     window.addEventListener("alwarda-cart-updated", onCartUpdated);
@@ -146,11 +161,16 @@ export default function Favorites() {
         const live = catalogById.get(pid);
         if (live) {
           const livePrice = getDefaultCatalogPrice(live, language) ?? Number(live.price || fav.price || 0);
+          const unavailable =
+            live.in_stock === false ||
+            live.inStock === false ||
+            Boolean(live.info?.googleTrends?.hiddenFromSite);
           return {
             ...live,
             perfume_id: pid,
             price: livePrice,
             link: getPerfumeUrl(live),
+            isUnavailable: unavailable,
           };
         }
         return {
@@ -162,9 +182,10 @@ export default function Favorites() {
           image: fav.image || "",
           price: Number(fav.price || 0),
           link: fav.link || `/perfume/${pid}`,
+          isUnavailable: catalogLoaded && catalog.length > 0,
         };
       }),
-    [favorites, catalogById, language],
+    [favorites, catalogById, catalogLoaded, catalog.length, language],
   );
 
   const handleAddToCart = async (perfume, e) => {
@@ -213,13 +234,14 @@ export default function Favorites() {
           <div className="favorites__grid">
             {resolvedFavorites.map((perfume) => {
               const productUrl = perfume.link || getPerfumeUrl(perfume);
-              const alreadyInCart = isInCart(perfume, "full");
+              const unavailable = Boolean(perfume.isUnavailable);
+              const alreadyInCart = !unavailable && isInCart(perfume, "full");
               return (
                 <article
                   key={perfume.perfume_id || perfume.id}
-                  className="favorites__card"
+                  className={`favorites__card ${unavailable ? "favorites__card--unavailable" : ""}`}
                   onClick={(e) => {
-                    if (e.target.closest("a, button")) return;
+                    if (unavailable || e.target.closest("a, button")) return;
                     navigate(productUrl);
                   }}
                 >
@@ -227,34 +249,58 @@ export default function Favorites() {
                     perfume={perfume}
                     className="warda-fav-btn--card"
                   />
+                  {unavailable && (
+                    <span className="favorites__oos-badge">{txt.outOfStock}</span>
+                  )}
                   <Link
-                    to={productUrl}
+                    to={unavailable ? "#" : productUrl}
                     className="favorites__media-link"
                     tabIndex={-1}
                     aria-hidden="true"
+                    onClick={(e) => {
+                      if (unavailable) e.preventDefault();
+                    }}
                   >
                     <PerfumeCardMedia src={perfume.image} alt="" />
                   </Link>
                   <div className="favorites__info">
                     <h3 className="favorites__name">
-                      <Link to={productUrl} className="favorites__name-link">
-                        {perfume.name || perfume.title}
-                      </Link>
+                      {unavailable ? (
+                        <span className="favorites__name-link">
+                          {perfume.name || perfume.title}
+                        </span>
+                      ) : (
+                        <Link to={productUrl} className="favorites__name-link">
+                          {perfume.name || perfume.title}
+                        </Link>
+                      )}
                     </h3>
                     {perfume.brand && (
                       <p className="favorites__brand">{perfume.brand}</p>
                     )}
                     <div className="favorites__bottom">
                       <strong className="favorites__price">
-                        {formatPrice(Number(perfume.price || 0))}
+                        {unavailable
+                          ? txt.outOfStock
+                          : formatPrice(Number(perfume.price || 0))}
                       </strong>
-                      <button
-                        type="button"
-                        className={`favorites__cart-btn ${alreadyInCart ? "is-in-cart" : ""}`}
-                        onClick={(e) => handleAddToCart(perfume, e)}
-                      >
-                        {alreadyInCart ? txt.inCart : txt.addToCart}
-                      </button>
+                      {unavailable ? (
+                        <button
+                          type="button"
+                          className="favorites__cart-btn favorites__cart-btn--oos"
+                          disabled
+                        >
+                          {txt.outOfStock}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          className={`favorites__cart-btn ${alreadyInCart ? "is-in-cart" : ""}`}
+                          onClick={(e) => handleAddToCart(perfume, e)}
+                        >
+                          {alreadyInCart ? txt.inCart : txt.addToCart}
+                        </button>
+                      )}
                     </div>
                   </div>
                 </article>

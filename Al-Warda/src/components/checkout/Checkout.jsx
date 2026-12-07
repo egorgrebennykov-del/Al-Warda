@@ -338,7 +338,11 @@ export default function Checkout() {
         })(),
       ])
         .then(([cartRows, catalog]) => {
-          if (!cancelled) setItems(resolveLiveCartItems(cartRows, catalog, language));
+          if (!cancelled) {
+            setItems(
+              resolveLiveCartItems(cartRows, catalog, language).filter((i) => !i.isUnavailable),
+            );
+          }
         })
         .catch((err) => !cancelled && setError(err.message))
         .finally(() => !cancelled && setLoading(false));
@@ -359,7 +363,9 @@ export default function Checkout() {
     ])
       .then(([cartRows, profile, fetchedPhones, catalog]) => {
         if (cancelled) return;
-        setItems(resolveLiveCartItems(cartRows, catalog, language));
+        setItems(
+          resolveLiveCartItems(cartRows, catalog, language).filter((i) => !i.isUnavailable),
+        );
         if (profile?.firstName || profile?.lastName) {
           const defaultName = `${profile.firstName || ""} ${profile.lastName || ""}`.trim();
           setAddressForm((current) => ({

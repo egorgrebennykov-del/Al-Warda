@@ -591,12 +591,24 @@ export function resolveLiveCartItems(items, catalog, language = "") {
     const itLink = String(item?.link || "").toLowerCase();
     const isSample =
       Boolean(item?.isSample) || itId.startsWith("sample-") || itLink.includes("sample=") || itLink.includes("size=");
-    if (isSample) return item;
 
     const matched = catalog.find((p) => findCartItem([item], p, "full"));
-    if (!matched) return item;
+    if (!matched) {
+      return { ...item, isUnavailable: true };
+    }
+    const unavailable =
+      matched.in_stock === false ||
+      matched.inStock === false ||
+      Boolean(matched.info?.googleTrends?.hiddenFromSite);
+
+    if (isSample) {
+      return { ...item, isUnavailable: unavailable };
+    }
+
     const retailPrice = getDefaultCatalogPrice(matched, language);
-    if (!Number.isFinite(retailPrice) || retailPrice <= 0) return item;
-    return { ...item, price: retailPrice };
+    if (!Number.isFinite(retailPrice) || retailPrice <= 0) {
+      return { ...item, isUnavailable: unavailable };
+    }
+    return { ...item, price: retailPrice, isUnavailable: unavailable };
   });
 }

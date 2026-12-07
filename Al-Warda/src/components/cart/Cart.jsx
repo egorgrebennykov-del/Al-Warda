@@ -41,6 +41,20 @@ function formatPerfumeCount(count, language = "ru") {
   return `${n} ${n === 1 ? "perfume" : "perfumes"}`;
 }
 
+const OUT_OF_STOCK_LABEL = {
+  ru: "Нет в наличии",
+  bg: "Няма в наличност",
+  en: "Out of stock",
+  ro: "Stoc epuizat",
+  el: "Εξαντλημένο",
+  hu: "Elfogyott",
+};
+
+function getOutOfStockLabel(language = "en") {
+  const key = String(language || "en").toLowerCase().slice(0, 2);
+  return OUT_OF_STOCK_LABEL[key] || OUT_OF_STOCK_LABEL.en;
+}
+
 export default function Cart() {
   const { language, t } = useLanguage();
   const { formatPrice } = useCurrency();
@@ -100,16 +114,20 @@ export default function Cart() {
     }
   };
 
+  const availableItems = items.filter((item) => !item.isUnavailable);
+
   const totalItems = items.reduce(
     (total, item) => total + Math.max(1, Number(item.quantity) || 1),
     0,
   );
 
-  const totalPrice = items.reduce((total, item) => {
+  const totalPrice = availableItems.reduce((total, item) => {
     const qty = Math.max(1, Number(item.quantity) || 1);
     const p = Number(item.price) || 0;
     return total + p * qty;
   }, 0);
+
+  const outOfStockLabel = getOutOfStockLabel(language);
 
   return (
     <section className="cart section container warda-cart-page">
@@ -158,8 +176,12 @@ export default function Cart() {
             {items.map((item) => {
               const quantity = Math.max(1, Number(item.quantity) || 1);
               const unitPrice = Number(item.price) || 0;
+              const unavailable = Boolean(item.isUnavailable);
               return (
-                <article className="cart__item" key={item.id}>
+                <article
+                  className={`cart__item ${unavailable ? "cart__item--unavailable" : ""}`}
+                  key={item.id}
+                >
                   <Link
                     className="cart__book-link"
                     to={item.link || `/book/${item.perfume_id || "raghba"}`}
@@ -178,6 +200,11 @@ export default function Cart() {
                     </div>
                     <span className="cart__book-info">
                       <strong className="cart__item-title">{item.title}</strong>
+                      {unavailable && (
+                        <span className="cart__out-of-stock-badge">
+                          {outOfStockLabel}
+                        </span>
+                      )}
                     </span>
                   </Link>
 
@@ -210,7 +237,7 @@ export default function Cart() {
                     <button
                       type="button"
                       aria-label="Decrease quantity"
-                      disabled={quantity <= 1}
+                      disabled={unavailable || quantity <= 1}
                       onClick={() => handleQty(item.id, quantity - 1)}
                     >
                       −
@@ -219,6 +246,7 @@ export default function Cart() {
                     <button
                       type="button"
                       aria-label="Increase quantity"
+                      disabled={unavailable}
                       onClick={() => handleQty(item.id, quantity + 1)}
                     >
                       +
@@ -227,9 +255,9 @@ export default function Cart() {
 
                   <div className="cart__price-block">
                     <strong className="cart__price">
-                      {formatPrice(unitPrice * quantity)}
+                      {unavailable ? outOfStockLabel : formatPrice(unitPrice * quantity)}
                     </strong>
-                    {quantity > 1 && (
+                    {!unavailable && quantity > 1 && (
                       <small className="cart__unit-price">
                         {formatPrice(unitPrice)} {t("cart.eachItem")}
                       </small>
@@ -248,24 +276,34 @@ export default function Cart() {
                   {formatPrice(totalPrice)}
                 </strong>
               </div>
-              <Link to="/checkout" className="cart__checkout-btn">
-                <svg
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
+              {availableItems.length > 0 ? (
+                <Link to="/checkout" className="cart__checkout-btn">
+                  <svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                    <line x1="3" y1="6" x2="21" y2="6" />
+                    <path d="M16 10a4 4 0 0 1-8 0" />
+                  </svg>
+                  <span>{t("cart.checkoutBtn")}</span>
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  className="cart__checkout-btn cart__checkout-btn--disabled"
+                  disabled
                 >
-                  <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-                  <line x1="3" y1="6" x2="21" y2="6" />
-                  <path d="M16 10a4 4 0 0 1-8 0" />
-                </svg>
-                <span>{t("cart.checkoutBtn")}</span>
-              </Link>
+                  <span>{outOfStockLabel}</span>
+                </button>
+              )}
             </div>
           </div>
         )}

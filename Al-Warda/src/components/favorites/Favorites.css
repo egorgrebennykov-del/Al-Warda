@@ -225,3 +225,41 @@
     text-align: center;
   }
 }
+
+.favorites__card--unavailable {
+  opacity: 0.72;
+  cursor: default;
+  border-color: rgba(248, 113, 113, 0.28);
+}
+
+.favorites__card--unavailable:hover {
+  transform: none;
+  box-shadow: none;
+}
+
+.favorites__oos-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 5;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #fca5a5;
+  background: rgba(26, 10, 12, 0.88);
+  border: 1px solid rgba(248, 113, 113, 0.42);
+}
+
+.favorites__card--unavailable .favorites__price {
+  color: #f87171;
+  font-size: 0.84rem;
+}
+
+.favorites__cart-btn--oos {
+  opacity: 0.5;
+  cursor: not-allowed;
+  border-color: rgba(248, 113, 113, 0.35);
+  background: rgba(220, 38, 38, 0.1);
+  color: #fca5a5;
+}
