@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link } from "react-router";
 import {
   getCart,
   removeFromCart,
@@ -41,10 +41,9 @@ function formatPerfumeCount(count, language = "ru") {
   return `${n} ${n === 1 ? "perfume" : "perfumes"}`;
 }
 
-export default function Cart({ onSearch }) {
+export default function Cart() {
   const { language, t } = useLanguage();
   const { formatPrice } = useCurrency();
-  const location = useLocation();
   const { user } = useAuth();
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -93,8 +92,8 @@ export default function Cart({ onSearch }) {
       await updateQuantity(itemId, newQty, user?.id);
       setItems((current) =>
         current.map((item) =>
-          item.id === itemId ? { ...item, quantity: newQty } : item
-        )
+          item.id === itemId ? { ...item, quantity: newQty } : item,
+        ),
       );
     } catch (err) {
       setError(err.message);
@@ -103,7 +102,7 @@ export default function Cart({ onSearch }) {
 
   const totalItems = items.reduce(
     (total, item) => total + Math.max(1, Number(item.quantity) || 1),
-    0
+    0,
   );
 
   const totalPrice = items.reduce((total, item) => {
@@ -114,132 +113,163 @@ export default function Cart({ onSearch }) {
 
   return (
     <section className="cart section container warda-cart-page">
-      <div className="cart__heading">
-        <div>
-          <h1 className="cart__title">
-            {t("cart.yourBag")}
-          </h1>
+      <div className="cart__inner">
+        <header className="cart__heading">
+          <h1 className="cart__title">{t("cart.yourBag")}</h1>
           <p className="cart__count">
             {loading
               ? t("cart.loading")
               : formatPerfumeCount(totalItems, language)}
           </p>
-        </div>
-        {!loading && items.length > 0 && (
-          <Link to="/checkout" className="warda-btn cart__order-btn">
-            <i className="ri-shopping-bag-3-line" />
-            <span>{t("cart.checkoutBtn")}</span>
-          </Link>
-        )}
-      </div>
+        </header>
 
-      {error && (
-        <p className="cart__error" role="alert">
-          {error}
-        </p>
-      )}
-
-      {loading ? (
-        <div className="cart__loading" />
-      ) : items.length === 0 ? (
-        <div className="cart__empty">
-          <i className="ri-shopping-bag-line" style={{ fontSize: "3rem", color: "#c5a059" }} />
-          <p style={{ marginTop: "1rem", fontSize: "1.1rem" }}>
-            {t("cart.bagEmpty")}
+        {error && (
+          <p className="cart__error" role="alert">
+            {error}
           </p>
-          <Link to="/featured" className="warda-btn" style={{ marginTop: "1.5rem" }}>
-            {t("cart.explore")}
-          </Link>
-        </div>
-      ) : (
-        <div className="cart__list">
-          {items.map((item) => {
-            const quantity = Math.max(1, Number(item.quantity) || 1);
-            const unitPrice = Number(item.price) || 0;
-            return (
-              <article className="cart__item" key={item.id}>
-                <Link
-                  className="cart__book-link"
-                  to={item.link || `/book/${item.perfume_id || "raghba"}`}
-                >
-                  {item.image && <img
-                    className="cart__image"
-                    src={item.image}
-                    alt={item.title || ""}
-                    onError={(e) => { e.currentTarget.hidden = true; }}
-                  />}
-                  <span className="cart__book-info">
-                    <strong style={{ fontFamily: "var(--second-font)", color: "#f7ede2" }}>
-                      {item.title}
-                    </strong>
-                  </span>
-                </Link>
+        )}
 
-                <div className="cart__quantity" aria-label="Quantity">
-                  <button
-                    type="button"
-                    aria-label="Decrease quantity"
-                    disabled={quantity <= 1}
-                    onClick={() => handleQty(item.id, quantity - 1)}
-                  >
-                    −
-                  </button>
-                  <span style={{ padding: "0 0.8rem", color: "#f7ede2", fontWeight: "600" }}>
-                    {quantity}
-                  </span>
-                  <button
-                    type="button"
-                    aria-label="Increase quantity"
-                    onClick={() => handleQty(item.id, quantity + 1)}
-                  >
-                    +
-                  </button>
-                </div>
-
-                <div className="cart__price-block">
-                  <strong className="cart__price" style={{ color: "#d4af37" }}>
-                    {formatPrice(unitPrice * quantity)}
-                  </strong>
-                  <small className="cart__unit-price" style={{ color: "#8c7e6c" }}>
-                    {formatPrice(unitPrice)} {t("cart.eachItem")}
-                  </small>
-                </div>
-
-                <button
-                  className="cart__remove"
-                  type="button"
-                  aria-label="Remove item"
-                  onClick={() => handleRemove(item.id)}
-                >
-                  <i className="ri-delete-bin-line" />
-                </button>
-              </article>
-            );
-          })}
-
-          <div className="warda-cart-total" style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            padding: "1.5rem",
-            background: "#0c0906",
-            border: "1px solid rgba(197, 160, 89, 0.3)",
-            marginTop: "1.5rem"
-          }}>
-            <div>
-              <span style={{ color: "#a89882", fontSize: "0.9rem", textTransform: "uppercase", letterSpacing: "0.1em" }}>
-                {t("cart.totalAmount")}
-              </span>
-              <div style={{ fontFamily: "var(--second-font)", fontSize: "1.8rem", color: "#d4af37", fontWeight: "600" }}>
-                {formatPrice(totalPrice)}
-              </div>
-            </div>
-            <Link to="/checkout" className="warda-btn">
-              {t("cart.checkoutBtn")}
+        {loading ? (
+          <div className="cart__loading" />
+        ) : items.length === 0 ? (
+          <div className="cart__empty">
+            <svg
+              width="44"
+              height="44"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="#d4af37"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+              <line x1="3" y1="6" x2="21" y2="6" />
+              <path d="M16 10a4 4 0 0 1-8 0" />
+            </svg>
+            <p className="cart__empty-text">{t("cart.bagEmpty")}</p>
+            <Link to="/featured" className="cart__checkout-btn cart__checkout-btn--compact">
+              {t("cart.explore")}
             </Link>
           </div>
-        </div>
-      )}
+        ) : (
+          <div className="cart__list">
+            {items.map((item) => {
+              const quantity = Math.max(1, Number(item.quantity) || 1);
+              const unitPrice = Number(item.price) || 0;
+              return (
+                <article className="cart__item" key={item.id}>
+                  <Link
+                    className="cart__book-link"
+                    to={item.link || `/book/${item.perfume_id || "raghba"}`}
+                  >
+                    <div className="cart__image-wrap">
+                      {item.image && (
+                        <img
+                          className="cart__image"
+                          src={item.image}
+                          alt={item.title || ""}
+                          onError={(e) => {
+                            e.currentTarget.hidden = true;
+                          }}
+                        />
+                      )}
+                    </div>
+                    <span className="cart__book-info">
+                      <strong className="cart__item-title">{item.title}</strong>
+                    </span>
+                  </Link>
+
+                  <button
+                    className="cart__remove"
+                    type="button"
+                    aria-label="Remove item"
+                    onClick={() => handleRemove(item.id)}
+                  >
+                    <svg
+                      width="18"
+                      height="18"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.8"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <polyline points="3 6 5 6 21 6" />
+                      <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                      <path d="M10 11v6" />
+                      <path d="M14 11v6" />
+                      <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+                    </svg>
+                  </button>
+
+                  <div className="cart__quantity" aria-label="Quantity">
+                    <button
+                      type="button"
+                      aria-label="Decrease quantity"
+                      disabled={quantity <= 1}
+                      onClick={() => handleQty(item.id, quantity - 1)}
+                    >
+                      −
+                    </button>
+                    <span className="cart__qty-val">{quantity}</span>
+                    <button
+                      type="button"
+                      aria-label="Increase quantity"
+                      onClick={() => handleQty(item.id, quantity + 1)}
+                    >
+                      +
+                    </button>
+                  </div>
+
+                  <div className="cart__price-block">
+                    <strong className="cart__price">
+                      {formatPrice(unitPrice * quantity)}
+                    </strong>
+                    {quantity > 1 && (
+                      <small className="cart__unit-price">
+                        {formatPrice(unitPrice)} {t("cart.eachItem")}
+                      </small>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+
+            <div className="cart__summary">
+              <div className="cart__summary-total-row">
+                <span className="cart__summary-label">
+                  {t("cart.totalAmount")}
+                </span>
+                <strong className="cart__summary-amount">
+                  {formatPrice(totalPrice)}
+                </strong>
+              </div>
+              <Link to="/checkout" className="cart__checkout-btn">
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+                  <line x1="3" y1="6" x2="21" y2="6" />
+                  <path d="M16 10a4 4 0 0 1-8 0" />
+                </svg>
+                <span>{t("cart.checkoutBtn")}</span>
+              </Link>
+            </div>
+          </div>
+        )}
+      </div>
     </section>
   );
 }
