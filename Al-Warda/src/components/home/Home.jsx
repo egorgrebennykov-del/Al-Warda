@@ -556,48 +556,51 @@ export default function Home() {
       {/* 7. ANSWER-READY FAQ SECTION */}
       <div className="container">
         <SectionDivider
-          title="Frequently Asked Questions"
+          title={t("home.faqTitle")}
           showMotif={true}
         />
       </div>
       <section className="warda-home-faq container" aria-labelledby="home-faq-heading">
         <h2 id="home-faq-heading" className="sr-only">
-          Frequently Asked Questions about Al-Warda Parfumes
+          {t("home.faqHeading")}
         </h2>
         <div className="warda-home-faq__grid">
           <details className="warda-home-faq__item" open>
             <summary className="warda-home-faq__question">
-              Are all perfumes at Al-Warda 100% original?
+              {t("home.faqQ1")}
             </summary>
             <p className="warda-home-faq__answer">
-              Yes. Al-Warda Parfumes offers only original, factory-sealed full-size bottles, official brand discovery/gift sets, and official manufacturer samples. We never decant or rebottle fragrances.
+              {t("home.faqA1")}
             </p>
           </details>
           <details className="warda-home-faq__item">
             <summary className="warda-home-faq__question">
-              Which Arabian perfume houses are available?
+              {t("home.faqQ2")}
             </summary>
             <p className="warda-home-faq__answer">
-              Our curated catalog features renowned Middle Eastern and niche houses including Lattafa, Armaf, Afnan, Rasasi, Al Haramain, Swiss Arabian, Ajmal, Amouage, and Maison Alhambra across oud, gourmand, floral, amber, and fresh scent families.
+              {t("home.faqA2")}
             </p>
           </details>
           <details className="warda-home-faq__item">
             <summary className="warda-home-faq__question">
-              Where do you deliver and how do returns work?
+              {t("home.faqQ3")}
             </summary>
             <p className="warda-home-faq__answer">
-              We prepare deliveries in Bulgaria and across the European Union. Under EU consumer law, you have a 14-day right of withdrawal for unopened, factory-sealed fragrances. See our{" "}
-              <Link to="/shipping" className="warda-home-faq__link">Shipping Policy</Link> and{" "}
-              <Link to="/returns-refunds" className="warda-home-faq__link">Returns &amp; Refunds Policy</Link> for full details.
+              {t("home.faqA3Intro")}{" "}
+              <Link to="/shipping" className="warda-home-faq__link">{t("home.faqA3Link1")}</Link>{" "}
+              {t("home.faqA3And")}{" "}
+              <Link to="/returns-refunds" className="warda-home-faq__link">{t("home.faqA3Link2")}</Link>
+              {t("home.faqA3Outro")}
             </p>
           </details>
           <details className="warda-home-faq__item">
             <summary className="warda-home-faq__question">
-              How can I choose the right fragrance notes?
+              {t("home.faqQ4")}
             </summary>
             <p className="warda-home-faq__answer">
-              Every product page lists verified top, heart, and base notes. You can filter the{" "}
-              <Link to="/featured" className="warda-home-faq__link">full catalog</Link> by scent family, brand, or gender, or ask our perfume assistant Yasmin for tailored recommendations.
+              {t("home.faqA4Intro")}{" "}
+              <Link to="/featured" className="warda-home-faq__link">{t("home.faqA4Link")}</Link>
+              {t("home.faqA4Outro")}
             </p>
           </details>
         </div>

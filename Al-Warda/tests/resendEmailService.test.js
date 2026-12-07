@@ -143,6 +143,28 @@ describe("resendEmailService", () => {
     assert.equal(result.statusCode, 401);
     assert.match(result.error, /invalid/i);
   });
+
+  it("sanitizes Resend domain verification errors so raw provider details never leak to clients", async () => {
+    globalThis.fetch = async () =>
+      makeJsonResponse(
+        {
+          message:
+            "The gmail.com domain is not verified. Please, add and verify your domain on https://resend.com/domains",
+        },
+        403,
+      );
+
+    const result = await sendResendEmail({
+      to: TEST_RESEND_RECIPIENT,
+      template: "registration_verification",
+      data: { code: "123456", firstName: "Test" },
+      env: { RESEND_API_KEY: "re_test" },
+      skipLogging: true,
+    });
+    assert.equal(result.success, false);
+    assert.equal(result.statusCode, 503);
+    assert.equal(result.error, "EMAIL_SERVICE_NOT_CONFIGURED");
+  });
 });
 
 describe("emailRoutes security & rate limiting", () => {

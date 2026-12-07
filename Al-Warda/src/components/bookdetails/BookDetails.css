@@ -243,7 +243,7 @@
 .warda-stage-assembly::before {
   content: "";
   position: absolute;
-  inset: -6% -8% 12% -8%;
+  inset: -6% 0 12% 0;
   background: radial-gradient(
     ellipse 64% 58% at 50% 46%,
     rgba(245, 215, 145, 0.20) 0%,
@@ -508,9 +508,14 @@
   filter: blur(1.4px) brightness(0.95) contrast(1.06) saturate(1.18);
 }
 
+.warda-details-media {
+  min-width: 0;
+}
+
 .warda-details-info {
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .warda-details-tag {
@@ -725,6 +730,7 @@
 /* Actions */
 .warda-details-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 1.25rem;
   align-items: center;
 }
@@ -763,9 +769,11 @@
 }
 
 .warda-btn--add-details {
-  flex: 1;
+  flex: 1 1 12rem;
+  min-width: 0;
   padding: 0.95rem 2rem;
   font-size: 0.9rem;
+  white-space: normal;
 }
 
 @media screen and (max-width: 900px) {

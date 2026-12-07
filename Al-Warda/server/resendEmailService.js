@@ -640,15 +640,23 @@ export async function sendResendEmail({
 
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const errorMsg =
-        json?.message || json?.error || `Resend API error (HTTP ${res.status})`;
+      const rawMessage = String(
+        json?.message || json?.error || `Resend API error (HTTP ${res.status})`,
+      );
+      const isDomainVerificationError =
+        /domain is not verified|add and verify your domain|verify your domain|unverified sender domain/i.test(
+          rawMessage,
+        );
+      const errorMsg = isDomainVerificationError
+        ? "EMAIL_SERVICE_NOT_CONFIGURED"
+        : rawMessage;
       if (!skipLogging) {
         await logEmailDelivery(
           {
             recipient: cleanTo,
             template,
             status: "failed",
-            errorMessage: errorMsg,
+            errorMessage: rawMessage,
           },
           env,
         );
@@ -659,7 +667,7 @@ export async function sendResendEmail({
         template,
         recipient: cleanTo,
         error: errorMsg,
-        statusCode: res.status,
+        statusCode: isDomainVerificationError ? 503 : res.status,
       };
     }
 

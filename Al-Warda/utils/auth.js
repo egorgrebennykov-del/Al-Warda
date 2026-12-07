@@ -255,6 +255,39 @@ export async function checkUserExistsForReset(email) {
   };
 }
 
+const EMAIL_SEND_COPY = {
+  ru: {
+    unavailable: "Сервис отправки писем временно недоступен",
+    failed: "Не удалось отправить код подтверждения на email",
+    reader: "Читатель",
+  },
+  bg: {
+    unavailable: "Услугата за изпращане на имейли временно не е налична",
+    failed: "Не успяхме да изпратим кода за потвърждение на имейла",
+    reader: "Читател",
+  },
+  ro: {
+    unavailable: "Serviciul de trimitere a e-mailurilor este temporar indisponibil",
+    failed: "Nu am putut trimite codul de verificare pe e-mail",
+    reader: "Cititor",
+  },
+  hu: {
+    unavailable: "Az e-mail küldő szolgáltatás átmenetileg nem érhető el",
+    failed: "Nem sikerült elküldeni a megerősítő kódot e-mailben",
+    reader: "Olvasó",
+  },
+  el: {
+    unavailable: "Η υπηρεσία αποστολής email είναι προσωρινά μη διαθέσιμη",
+    failed: "Δεν ήταν δυνατή η αποστολή του κωδικού επαλήθευσης μέσω email",
+    reader: "Αναγνώστης",
+  },
+  en: {
+    unavailable: "Email service is temporarily unavailable",
+    failed: "Could not send verification code to email",
+    reader: "Reader",
+  },
+};
+
 export async function sendVerificationCodeEmail({
   email,
   code,
@@ -264,8 +297,8 @@ export async function sendVerificationCodeEmail({
 }) {
   const cleanEmail = checkEmail(email);
   const cleanCode = String(code || "").trim();
-  const isRu = language !== "en";
-  const cleanName = (firstName || "").trim() || (isRu ? "Читатель" : "Reader");
+  const copy = EMAIL_SEND_COPY[language] || EMAIL_SEND_COPY.en;
+  const cleanName = (firstName || "").trim() || copy.reader;
 
   const res = await fetch("/api/email/send", {
     method: "POST",
@@ -287,17 +320,12 @@ export async function sendVerificationCodeEmail({
   if (!res.ok) {
     const rawErr = String(data?.message || data?.error || "");
     const isNotConfigured =
-      res.status === 503 || /RESEND_API_KEY/i.test(rawErr);
-    const err = new Error(
-      isNotConfigured
-        ? isRu
-          ? "Сервис отправки писем временно недоступен"
-          : "Email service is temporarily unavailable"
-        : rawErr ||
-            (isRu
-              ? "Не удалось отправить код подтверждения на email"
-              : "Could not send verification code to email"),
-    );
+      res.status === 503 ||
+      /RESEND_API_KEY/i.test(rawErr) ||
+      /domain is not verified|add and verify your domain|verify your domain|unverified sender domain|EMAIL_SERVICE_NOT_CONFIGURED/i.test(
+        rawErr,
+      );
+    const err = new Error(isNotConfigured ? copy.unavailable : rawErr || copy.failed);
     if (isNotConfigured) err.code = "EMAIL_NOT_CONFIGURED";
     throw err;
   }
