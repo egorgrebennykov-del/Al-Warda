@@ -1407,14 +1407,18 @@ html, body {
     padding-bottom: calc(var(--mobile-tabbar-height) + 1.25rem + env(safe-area-inset-bottom));
   }
 
-  /* Assistant: keep full-size launcher, hide greeting bubble on small screens */
+  /* Assistant: keep full-size launcher and show greeting dialog bubble like desktop */
   .warda-trigger-btn {
     width: 72px;
     height: 72px;
   }
 
   .warda-trigger-bubble {
-    display: none;
+    display: flex;
+    max-width: calc(100vw - 32px);
+    padding: 8px 13px;
+    font-size: 0.78rem;
+    white-space: normal;
   }
 
   .warda-chat-panel {
