@@ -22,8 +22,8 @@ async function bootstrap() {
   createRoot(document.getElementById("root")).render(
     <BrowserRouter>
       <AuthProvider>
-        <FavoritesProvider>
-          <LanguageProvider initialLanguage={initialLanguage} initialDict={initialDict}>
+        <LanguageProvider initialLanguage={initialLanguage} initialDict={initialDict}>
+          <FavoritesProvider>
             <CurrencyProvider>
               <SearchCacheProvider>
                 <ConfirmProvider>
@@ -31,8 +31,8 @@ async function bootstrap() {
                 </ConfirmProvider>
               </SearchCacheProvider>
             </CurrencyProvider>
-          </LanguageProvider>
-        </FavoritesProvider>
+          </FavoritesProvider>
+        </LanguageProvider>
       </AuthProvider>
     </BrowserRouter>,
   );

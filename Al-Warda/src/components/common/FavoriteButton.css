@@ -64,3 +64,72 @@
     transform: scale(1);
   }
 }
+
+/* Bottom Toast Notification on Favorite Added */
+.warda-fav-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(20px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  z-index: 10040;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  max-width: calc(100vw - 28px);
+  padding: 0.68rem 1rem;
+  border-radius: 999px;
+  background: rgba(16, 12, 9, 0.96);
+  border: 1px solid rgba(212, 175, 55, 0.42);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(212, 175, 55, 0.08);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  color: #f7ede2;
+  font-size: 0.84rem;
+  line-height: 1.25;
+  animation: wardaFavToastIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.warda-fav-toast__icon {
+  flex-shrink: 0;
+}
+
+.warda-fav-toast__text {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.warda-fav-toast__link {
+  flex-shrink: 0;
+  color: #e5c158;
+  font-weight: 700;
+  text-decoration: none;
+  padding-left: 0.45rem;
+  border-left: 1px solid rgba(212, 175, 55, 0.28);
+  white-space: nowrap;
+  transition: color 0.15s ease;
+}
+
+.warda-fav-toast__link:hover {
+  color: #fff3c4;
+  text-decoration: underline;
+}
+
+@keyframes wardaFavToastIn {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 14px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (max-width: 767px) {
+  .warda-fav-toast {
+    bottom: calc(18px + env(safe-area-inset-bottom, 0px));
+    padding: 0.62rem 0.9rem;
+    font-size: 0.8rem;
+  }
+}

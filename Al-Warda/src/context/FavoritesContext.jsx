@@ -1,5 +1,7 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Link } from "react-router";
 import { useAuth } from "./AuthContext";
+import { useLanguage } from "./languageContext";
 import {
   addFavoriteToDb,
   fetchFavoritesFromDb,
@@ -8,6 +10,15 @@ import {
   removeFavoriteFromDb,
   syncGuestFavoritesToDb,
 } from "../../utils/favorites";
+
+const TOAST_TEXTS = {
+  ru: { added: "Товар добавлен в избранное", view: "Посмотреть" },
+  bg: { added: "Добавено в любими", view: "Виж" },
+  en: { added: "Added to favorites", view: "View" },
+  ro: { added: "Adăugat la favorite", view: "Vezi" },
+  el: { added: "Προστέθηκε στα αγαπημένα", view: "Προβολή" },
+  hu: { added: "Hozzáadva a kedvencekhez", view: "Megtekintés" },
+};
 
 const FavoritesContext = createContext({
   favorites: [],
@@ -22,9 +33,27 @@ const FavoritesContext = createContext({
 
 export function FavoritesProvider({ children }) {
   const { user, isLoggedIn } = useAuth();
+  const { language } = useLanguage();
   const userId = isLoggedIn && user?.id ? user.id : null;
   const [favorites, setFavorites] = useState(() => (userId ? [] : readGuestFavorites()));
   const [loading, setLoading] = useState(Boolean(userId));
+  const [toastOpen, setToastOpen] = useState(false);
+  const toastTimerRef = useRef(null);
+
+  const showAddedToast = useCallback(() => {
+    setToastOpen(true);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToastOpen(false);
+      toastTimerRef.current = null;
+    }, 3800);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   const refreshFavorites = useCallback(async () => {
     setLoading(true);
@@ -90,6 +119,7 @@ export function FavoritesProvider({ children }) {
         created_at: new Date().toISOString(),
       };
       setFavorites((prev) => [optimistic, ...prev]);
+      showAddedToast();
 
       try {
         const saved = await addFavoriteToDb(perfume, userId);
@@ -138,9 +168,38 @@ export function FavoritesProvider({ children }) {
     [favorites, favoriteIds, loading, isFavorite, toggleFavorite, removeFavorite, refreshFavorites],
   );
 
+  const langKey = String(language || "en").toLowerCase().slice(0, 2);
+  const toastText = TOAST_TEXTS[langKey] || TOAST_TEXTS.en;
+
   return (
     <FavoritesContext.Provider value={value}>
       {children}
+      {toastOpen && (
+        <div className="warda-fav-toast" role="status" aria-live="polite">
+          <svg
+            width="16"
+            height="16"
+            viewBox="0 0 24 24"
+            fill="#e05263"
+            stroke="#e05263"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+            className="warda-fav-toast__icon"
+          >
+            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+          </svg>
+          <span className="warda-fav-toast__text">{toastText.added}</span>
+          <Link
+            to="/favorites"
+            className="warda-fav-toast__link"
+            onClick={() => setToastOpen(false)}
+          >
+            {toastText.view}
+          </Link>
+        </div>
+      )}
     </FavoritesContext.Provider>
   );
 }
