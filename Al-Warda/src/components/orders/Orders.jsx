@@ -49,9 +49,18 @@ export default function Orders({ defaultTab = "current" }) {
     location.pathname.includes("/completed") ||
     defaultTab === "completed";
   const activeTab = isCompletedTab ? "completed" : "current";
+  const highlightedOrderParam = new URLSearchParams(location.search).get("order") || "";
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(loggedIn);
+
+  useEffect(() => {
+    if (!highlightedOrderParam || loading || orders.length === 0) return;
+    const el = document.querySelector(`[data-order-number="${CSS.escape(highlightedOrderParam)}"]`);
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  }, [highlightedOrderParam, loading, orders]);
 
   useEffect(() => {
     if (!loggedIn || !user?.id) return;
@@ -82,10 +91,10 @@ export default function Orders({ defaultTab = "current" }) {
           <h1 className="orders__title">{t("orders.title")}</h1>
           <p>{t("cart.guestDesc")}</p>
           <div className="orders__actions">
-            <Link className="button" to={`/login?redirect=${encodeURIComponent(location.pathname)}`}>
+            <Link className="button" to={`/login?redirect=${encodeURIComponent(location.pathname + location.search)}`}>
               {t("auth.loginBtn")}
             </Link>
-            <Link className="button button--ghost" to={`/sign-up?redirect=${encodeURIComponent(location.pathname)}`}>
+            <Link className="button button--ghost" to={`/sign-up?redirect=${encodeURIComponent(location.pathname + location.search)}`}>
               {t("auth.signUpBtn")}
             </Link>
           </div>
@@ -160,9 +169,17 @@ export default function Orders({ defaultTab = "current" }) {
             const address = content.address || {};
             const orderNum = content.orderNumber || order.id?.slice(0, 8);
             const isCompleted = (order.status || "").toLowerCase() === "completed";
+            const isHighlighted =
+              Boolean(highlightedOrderParam) &&
+              (String(orderNum) === String(highlightedOrderParam) ||
+                String(order.id) === String(highlightedOrderParam));
 
             return (
-              <div className="orders__card" key={order.id}>
+              <div
+                className={`orders__card${isHighlighted ? " orders__card--highlighted" : ""}`}
+                data-order-number={orderNum}
+                key={order.id}
+              >
                 <div className="orders__card-header">
                   <div className="orders__meta-primary">
                     <span className="orders__number">
@@ -190,30 +207,33 @@ export default function Orders({ defaultTab = "current" }) {
 
                 {items.length > 0 && (
                   <div className="orders__items-list">
-                    {items.map((item, idx) => (
-                      <div className="orders__item" key={item.id || idx}>
-                        <BookImage
-                          className="orders__item-thumb"
-                          src={item.image}
-                          alt={item.title}
-                        />
-                        <div className="orders__item-info">
-                          <span className="orders__item-title">
-                            {decodeHtmlEntities(item.title)}
-                          </span>
-                          <span className="orders__item-qty">
-                            {item.quantity} × {formatPrice(item.price, "EUR", language)}
+                    {items.map((item, idx) => {
+                      const itemTitle = item.title || item.name || "";
+                      const unitPrice = Number(item.price ?? item.unitPriceEur ?? 0);
+                      const lineTotal = Number(
+                        item.lineTotalEur ?? unitPrice * (Number(item.quantity) || 1),
+                      );
+                      return (
+                        <div className="orders__item" key={item.id || idx}>
+                          <BookImage
+                            className="orders__item-thumb"
+                            src={item.image}
+                            alt={itemTitle}
+                          />
+                          <div className="orders__item-info">
+                            <span className="orders__item-title">
+                              {decodeHtmlEntities(itemTitle)}
+                            </span>
+                            <span className="orders__item-qty">
+                              {item.quantity} × {formatPrice(unitPrice, "EUR", language)}
+                            </span>
+                          </div>
+                          <span className="orders__item-total">
+                            {formatPrice(lineTotal, "EUR", language)}
                           </span>
                         </div>
-                        <span className="orders__item-total">
-                          {formatPrice(
-                            (Number(item.price) || 0) * (Number(item.quantity) || 1),
-                            "EUR",
-                            language,
-                          )}
-                        </span>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
 
@@ -243,7 +263,11 @@ export default function Orders({ defaultTab = "current" }) {
                     <span className="orders__total-label">{t("orders.total")}:</span>
                     <strong className="orders__total-value">
                       {formatPrice(
-                        content.finalTotal || content.itemsSubtotal || 0,
+                        content.priceSnapshot?.finalTotal ??
+                          content.finalTotal ??
+                          content.priceSnapshot?.itemsSubtotal ??
+                          content.itemsSubtotal ??
+                          0,
                         "EUR",
                         language,
                       )}

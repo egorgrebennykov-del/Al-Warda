@@ -3404,6 +3404,42 @@ export default {
               order: orderRecord,
             });
           }
+
+          // Best-effort customer thank-you & order confirmation email with direct link to the order page
+          const orderEmailEnv = { ...(workerEnv || {}), ...(env || {}) };
+          const customerEmail =
+            session?.email ||
+            String(body?.customerEmail || canonicalAddr?.email || "").trim();
+          if (customerEmail && orderEmailEnv?.RESEND_API_KEY) {
+            const discountAmount = Number(priceSnapshot?.discountAmount || 0);
+            const orderEmailPromise = sendResendEmail({
+              to: customerEmail,
+              template: "order_confirmation",
+              data: {
+                customerName: canonicalAddr?.recipientName || session?.firstName || "",
+                orderId: orderRecord.orderNumber,
+                orderNumber: orderRecord.orderNumber,
+                orderUrl: `${urlObj.origin}/orders/current?order=${encodeURIComponent(orderRecord.orderNumber)}`,
+                language: String(body?.locale || body?.language || "ru"),
+                items: verifiedItems.map((it) => ({
+                  name: it.name,
+                  quantity: it.quantity,
+                  price: `€${Number(it.lineTotalEur ?? it.unitPriceEur ?? 0).toFixed(2)}`,
+                })),
+                subtotal: `€${Number(priceSnapshot?.itemsSubtotal || 0).toFixed(2)}`,
+                shipping: `€${Number(priceSnapshot?.shippingCost || 0).toFixed(2)}`,
+                ...(discountAmount > 0 ? { discount: `€${discountAmount.toFixed(2)}` } : {}),
+                total: `€${Number(priceSnapshot?.finalTotal || 0).toFixed(2)}`,
+                paymentMethod: orderRecord.paymentMethod,
+              },
+              env: orderEmailEnv,
+              skipLogging: true,
+            }).catch(() => {});
+            if (typeof ctx?.waitUntil === "function") {
+              ctx.waitUntil(orderEmailPromise);
+            }
+          }
+
           return jsonResponse({ ok: true, order: orderRecord }, 201);
         } catch {
           return jsonResponse({ error: "Order creation failed" }, 500);
@@ -3991,12 +4027,16 @@ export default {
             recipientEmail &&
             paypalEnv?.RESEND_API_KEY
           ) {
+            const paidDiscount = Number(paidOrder.priceSnapshot?.discountAmount || 0);
             const emailPromise = sendResendEmail({
               to: recipientEmail,
               template: "order_confirmation",
               data: {
-                customerName: paidOrder.address?.recipientName || session?.firstName || "Customer",
+                customerName: paidOrder.address?.recipientName || session?.firstName || "",
+                orderId: paidOrder.orderNumber,
                 orderNumber: paidOrder.orderNumber,
+                orderUrl: `${urlObj.origin}/orders/current?order=${encodeURIComponent(paidOrder.orderNumber)}`,
+                language: String(paidOrder.locale || paidOrder.language || "ru"),
                 items: (paidOrder.items || []).map((it) => ({
                   name: it.name,
                   quantity: it.quantity,
@@ -4004,6 +4044,7 @@ export default {
                 })),
                 subtotal: `€${Number(paidOrder.priceSnapshot?.itemsSubtotal || 0).toFixed(2)}`,
                 shipping: `€${Number(paidOrder.priceSnapshot?.shippingCost || 0).toFixed(2)}`,
+                ...(paidDiscount > 0 ? { discount: `€${paidDiscount.toFixed(2)}` } : {}),
                 total: `€${Number(paidOrder.priceSnapshot?.finalTotal || 0).toFixed(2)}`,
                 paymentMethod: "PayPal",
               },

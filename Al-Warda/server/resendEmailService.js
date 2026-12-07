@@ -247,32 +247,164 @@ export function renderEmailTemplate(template, data = {}) {
     }
 
     case "order_confirmation": {
-      const orderId = escapeHtml(data.orderId || "N/A");
-      const customerName = escapeHtml(data.customerName || "Valued Customer");
+      const rawOrderId = String(data.orderId || data.orderNumber || "N/A").trim();
+      const orderId = escapeHtml(rawOrderId);
+      const langKey = String(data.language || data.locale || "ru").toLowerCase().slice(0, 2);
+      const COPY = {
+        ru: {
+          subject: `Al-Warda Parfumes — Спасибо за заказ #${rawOrderId}`,
+          preheader: `Спасибо за ваш заказ #${rawOrderId} в Al-Warda Parfumes`,
+          heading: "Спасибо за ваш заказ!",
+          greeting: (name) =>
+            `Здравствуйте, ${name}! Благодарим вас за выбор Al-Warda Parfumes. Мы получили ваш заказ <strong style="color:#f3d78a;">#${orderId}</strong> и уже готовим ваши ароматы.`,
+          itemsTitle: "Состав заказа",
+          subtotalLabel: "Товары",
+          shippingLabel: "Доставка",
+          discountLabel: "Скидка",
+          totalLabel: "Итого",
+          cta: "Перейти к заказу",
+          fallbackName: "Уважаемый клиент",
+        },
+        bg: {
+          subject: `Al-Warda Parfumes — Благодарим за поръчка #${rawOrderId}`,
+          preheader: `Благодарим ви за поръчка #${rawOrderId} в Al-Warda Parfumes`,
+          heading: "Благодарим ви за поръчката!",
+          greeting: (name) =>
+            `Здравейте, ${name}! Благодарим ви, че избрахте Al-Warda Parfumes. Получихме вашата поръчка <strong style="color:#f3d78a;">#${orderId}</strong> и вече подготвяме вашите аромати.`,
+          itemsTitle: "Съдържание на поръчката",
+          subtotalLabel: "Продукти",
+          shippingLabel: "Доставка",
+          discountLabel: "Отстъпка",
+          totalLabel: "Общо",
+          cta: "Виж поръчката",
+          fallbackName: "Уважаеми клиенти",
+        },
+        ro: {
+          subject: `Al-Warda Parfumes — Mulțumim pentru comanda #${rawOrderId}`,
+          preheader: `Mulțumim pentru comanda dvs. #${rawOrderId} la Al-Warda Parfumes`,
+          heading: "Vă mulțumim pentru comandă!",
+          greeting: (name) =>
+            `Bună, ${name}! Vă mulțumim că ați ales Al-Warda Parfumes. Am primit comanda <strong style="color:#f3d78a;">#${orderId}</strong> și pregătim parfumurile dvs.`,
+          itemsTitle: "Produsele comandate",
+          subtotalLabel: "Subtotal",
+          shippingLabel: "Livrare",
+          discountLabel: "Reducere",
+          totalLabel: "Total",
+          cta: "Vezi comanda",
+          fallbackName: "Stimate client",
+        },
+        el: {
+          subject: `Al-Warda Parfumes — Ευχαριστούμε για την παραγγελία #${rawOrderId}`,
+          preheader: `Ευχαριστούμε για την παραγγελία σας #${rawOrderId} στο Al-Warda Parfumes`,
+          heading: "Ευχαριστούμε για την παραγγελία σας!",
+          greeting: (name) =>
+            `Γεια σας, ${name}! Ευχαριστούμε που επιλέξατε το Al-Warda Parfumes. Λάβαμε την παραγγελία σας <strong style="color:#f3d78a;">#${orderId}</strong> και ετοιμάζουμε τα αρώματά σας.`,
+          itemsTitle: "Περιεχόμενο παραγγελίας",
+          subtotalLabel: "Υποσύνολο",
+          shippingLabel: "Αποστολή",
+          discountLabel: "Έκπτωση",
+          totalLabel: "Σύνολο",
+          cta: "Προβολή παραγγελίας",
+          fallbackName: "Αγαπητέ πελάτη",
+        },
+        hu: {
+          subject: `Al-Warda Parfumes — Köszönjük a #${rawOrderId} rendelést`,
+          preheader: `Köszönjük a #${rawOrderId} rendelését az Al-Warda Parfumes webáruházban`,
+          heading: "Köszönjük a rendelését!",
+          greeting: (name) =>
+            `Kedves ${name}! Köszönjük, hogy az Al-Warda Parfumes-t választotta. Megkaptuk a <strong style="color:#f3d78a;">#${orderId}</strong> számú rendelését, és már készítjük az illatait.`,
+          itemsTitle: "Rendelés tartalma",
+          subtotalLabel: "Részösszeg",
+          shippingLabel: "Szállítás",
+          discountLabel: "Kedvezmény",
+          totalLabel: "Összesen",
+          cta: "Rendelés megtekintése",
+          fallbackName: "Kedves Vásárlónk",
+        },
+        en: {
+          subject: `Al-Warda Parfumes — Thank You for Your Order #${rawOrderId}`,
+          preheader: `Thank you for your Al-Warda order #${rawOrderId}`,
+          heading: "Thank You for Your Order!",
+          greeting: (name) =>
+            `Dear ${name}, thank you for choosing Al-Warda Parfumes. We have received your order <strong style="color:#f3d78a;">#${orderId}</strong> and our boutique team is preparing your fragrances.`,
+          itemsTitle: "Order Summary",
+          subtotalLabel: "Subtotal",
+          shippingLabel: "Shipping",
+          discountLabel: "Discount",
+          totalLabel: "Total",
+          cta: "View Your Order",
+          fallbackName: "Valued Customer",
+        },
+      };
+      const copy = COPY[langKey] || COPY.en;
+      const customerName = escapeHtml(data.customerName || copy.fallbackName);
+      const subtotal = escapeHtml(data.subtotal || "");
+      const shipping = escapeHtml(data.shipping || "");
+      const discount = escapeHtml(data.discount || "");
       const total = escapeHtml(data.total || "");
+      const orderUrl =
+        typeof data.orderUrl === "string" && /^https?:\/\//i.test(data.orderUrl)
+          ? data.orderUrl
+          : `${SITE_BASE_URL}/orders/current?order=${encodeURIComponent(rawOrderId)}`;
+      const safeOrderUrl = escapeHtml(orderUrl);
+
       const items = Array.isArray(data.items) ? data.items : [];
       const itemsRows = items
         .slice(0, 25)
         .map(
           (item) => `
           <tr>
-            <td style="padding:8px 0;border-bottom:1px solid #2a2115;color:#f5efe6;">${escapeHtml(item.title || item.name || "Fragrance")} × ${Number(item.quantity || 1)}</td>
-            <td align="right" style="padding:8px 0;border-bottom:1px solid #2a2115;color:#d4af37;white-space:nowrap;">${escapeHtml(item.price || "")}</td>
+            <td style="padding:10px 0;border-bottom:1px solid #2a2115;color:#f5efe6;">${escapeHtml(item.title || item.name || "Fragrance")} × ${Number(item.quantity || 1)}</td>
+            <td align="right" style="padding:10px 0;border-bottom:1px solid #2a2115;color:#d4af37;white-space:nowrap;font-weight:600;">${escapeHtml(item.price || "")}</td>
           </tr>`,
         )
         .join("");
-      const subject = `Al-Warda Parfumes — Order Confirmation #${data.orderId || ""}`.trim();
+
+      const summaryRows = [
+        subtotal
+          ? `<tr><td style="padding:5px 0;color:#b8aa96;font-size:13px;">${copy.subtotalLabel}</td><td align="right" style="padding:5px 0;color:#e9dfd2;font-size:13px;">${subtotal}</td></tr>`
+          : "",
+        shipping
+          ? `<tr><td style="padding:5px 0;color:#b8aa96;font-size:13px;">${copy.shippingLabel}</td><td align="right" style="padding:5px 0;color:#e9dfd2;font-size:13px;">${shipping}</td></tr>`
+          : "",
+        discount
+          ? `<tr><td style="padding:5px 0;color:#8fd19e;font-size:13px;">${copy.discountLabel}</td><td align="right" style="padding:5px 0;color:#8fd19e;font-size:13px;">-${discount}</td></tr>`
+          : "",
+        total
+          ? `<tr><td style="padding:10px 0 0;border-top:1px solid #3a2d1b;color:#f3d78a;font-size:16px;font-weight:700;">${copy.totalLabel}</td><td align="right" style="padding:10px 0 0;border-top:1px solid #3a2d1b;color:#f3d78a;font-size:17px;font-weight:700;">${total}</td></tr>`
+          : "",
+      ]
+        .filter(Boolean)
+        .join("");
+
+      const subject = copy.subject.trim();
       const html = wrapLuxuryLayout({
         title: subject,
-        preheader: `Thank you for your Al-Warda order #${data.orderId || ""}`,
+        preheader: copy.preheader,
         bodyHtml: `
-          <h2 style="margin:0 0 12px;font-family:Georgia,serif;font-size:22px;color:#f3d78a;font-weight:600;">Thank You for Your Order</h2>
-          <p style="margin:0 0 16px;">Dear ${customerName}, we have received your order <strong style="color:#f3d78a;">#${orderId}</strong> and our boutique team is preparing your fragrances.</p>
-          ${itemsRows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:16px 0;font-size:14px;">${itemsRows}</table>` : ""}
-          ${total ? `<p style="margin:14px 0 0;font-size:16px;font-weight:700;color:#f3d78a;">Total: ${total}</p>` : ""}
+          <h2 style="margin:0 0 12px;font-family:Georgia,serif;font-size:22px;color:#f3d78a;font-weight:600;">${copy.heading}</h2>
+          <p style="margin:0 0 18px;">${copy.greeting(customerName)}</p>
+          ${
+            itemsRows
+              ? `<div style="margin:18px 0 6px;font-size:12px;letter-spacing:0.12em;text-transform:uppercase;color:#b5995b;font-weight:700;">${copy.itemsTitle}</div>
+                 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 14px;font-size:14px;">${itemsRows}</table>`
+              : ""
+          }
+          ${
+            summaryRows
+              ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 22px;background-color:#1a140f;border:1px solid #2e2416;border-radius:8px;padding:12px 16px;">${summaryRows}</table>`
+              : ""
+          }
+          <div style="text-align:center;margin:24px 0 8px;">
+            <a href="${safeOrderUrl}" style="display:inline-block;padding:13px 28px;background-color:#d4af37;color:#120d08;text-decoration:none;font-weight:700;font-size:14px;letter-spacing:0.06em;text-transform:uppercase;border-radius:6px;">${copy.cta}</a>
+          </div>
         `,
       });
-      const text = `Thank you for your Al-Warda order #${data.orderId || "N/A"}.${data.total ? ` Total: ${data.total}.` : ""}`;
+      const itemsText = items
+        .slice(0, 25)
+        .map((it) => `- ${it.title || it.name || "Fragrance"} x ${Number(it.quantity || 1)}${it.price ? ` (${it.price})` : ""}`)
+        .join("\n");
+      const text = `${copy.heading}\n\n#${rawOrderId}\n${itemsText ? `\n${itemsText}\n` : ""}${data.total ? `\n${copy.totalLabel}: ${data.total}` : ""}\n\n${copy.cta}: ${orderUrl}`;
       return { subject, html, text };
     }
 
