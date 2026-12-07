@@ -358,7 +358,9 @@ html.dark-theme ::-webkit-scrollbar-thumb:hover {
   z-index: var(--z-fixed);
   background-color: hsla(230, 12%, 96%, 0.6);
   backdrop-filter: blur(16px);
-  align-items: center;
+  align-items: safe center;
+  overflow-y: auto;
+  overflow-x: hidden;
   padding: 1.5rem;
   text-align: center;
   transition: top 0.4s;

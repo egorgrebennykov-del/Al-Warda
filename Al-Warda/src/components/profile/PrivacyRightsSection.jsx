@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { useConfirm } from "../../context/ConfirmContext";
+import { useLanguage } from "../../context/languageContext";
 import "./PrivacyRightsSection.css";
 
 export const GDPR_REQUEST_TYPES = [
@@ -14,8 +15,20 @@ export const GDPR_REQUEST_TYPES = [
   "Other privacy request",
 ];
 
+const GDPR_REQUEST_TYPE_KEYS = [
+  "privacyRights.typeAccess",
+  "privacyRights.typeCorrect",
+  "privacyRights.typeDelete",
+  "privacyRights.typeRestrict",
+  "privacyRights.typeObject",
+  "privacyRights.typePortability",
+  "privacyRights.typeWithdraw",
+  "privacyRights.typeOther",
+];
+
 export default function PrivacyRightsSection({ profile, onAccountDeleted }) {
   const confirm = useConfirm();
+  const { t } = useLanguage();
   const [activeTab, setActiveTab] = useState("privacy");
   const [fullName, setFullName] = useState(
     [profile?.firstName, profile?.lastName].filter(Boolean).join(" "),
@@ -33,7 +46,7 @@ export default function PrivacyRightsSection({ profile, onAccountDeleted }) {
     setErrorMsg("");
     setSubmittedMsg("");
     if (!fullName.trim() || !email.trim()) {
-      setErrorMsg("Please enter your full name and email address.");
+      setErrorMsg(t("privacyRights.fillRequired"));
       return;
     }
     setSubmitting(true);
@@ -52,14 +65,12 @@ export default function PrivacyRightsSection({ profile, onAccountDeleted }) {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => null);
-        throw new Error(err?.error || "Could not submit privacy request");
+        throw new Error(err?.error || t("privacyRights.submitError"));
       }
-      setSubmittedMsg(
-        "Your request has been submitted. We may contact you to verify your identity before processing it.",
-      );
+      setSubmittedMsg(t("privacyRights.submitSuccess"));
       setDetails("");
     } catch (err) {
-      setErrorMsg(err.message || "Could not submit privacy request");
+      setErrorMsg(err.message || t("privacyRights.submitError"));
     } finally {
       setSubmitting(false);
     }
@@ -67,11 +78,10 @@ export default function PrivacyRightsSection({ profile, onAccountDeleted }) {
 
   const handleDeleteAccount = async () => {
     const ok = await confirm({
-      title: "Delete account",
-      message:
-        "Are you sure you want to request account deletion? Your account profile will be removed or anonymized, however certain accounting, tax and transaction records may still be retained where required by applicable law.",
-      confirmText: "Delete account",
-      cancelText: "Cancel",
+      title: t("privacyRights.deleteConfirmTitle"),
+      message: t("privacyRights.deleteConfirmMessage"),
+      confirmText: t("privacyRights.deleteAccount"),
+      cancelText: t("confirm.cancel"),
       type: "danger",
     });
     if (!ok) return;
@@ -89,22 +99,27 @@ export default function PrivacyRightsSection({ profile, onAccountDeleted }) {
       });
       if (!res.ok) {
         const err = await res.json().catch(() => null);
-        throw new Error(err?.error || "Could not process account deletion");
+        throw new Error(err?.error || t("privacyRights.deleteError"));
       }
       if (onAccountDeleted) onAccountDeleted();
     } catch (err) {
-      setErrorMsg(err.message || "Could not process account deletion");
+      setErrorMsg(err.message || t("privacyRights.deleteError"));
     } finally {
       setDeleting(false);
     }
   };
 
   return (
-    <section className="warda-gdpr-section" aria-label="Account settings and privacy rights">
+    <section
+      className="warda-gdpr-section"
+      aria-label={t("privacyRights.personalInfo")}
+    >
       <div className="warda-gdpr-tabs" role="tablist">
-        <span className="warda-gdpr-tab-label">Personal information</span>
+        <span className="warda-gdpr-tab-label">
+          {t("privacyRights.personalInfo")}
+        </span>
         <Link to="/orders" className="warda-gdpr-tab-link">
-          Order history
+          {t("privacyRights.orderHistory")}
         </Link>
         <button
           type="button"
@@ -113,7 +128,7 @@ export default function PrivacyRightsSection({ profile, onAccountDeleted }) {
           className={`warda-gdpr-tab-btn ${activeTab === "privacy" ? "is-active" : ""}`}
           onClick={() => setActiveTab("privacy")}
         >
-          Privacy requests
+          {t("privacyRights.privacyRequests")}
         </button>
         <button
           type="button"
@@ -122,28 +137,22 @@ export default function PrivacyRightsSection({ profile, onAccountDeleted }) {
           className={`warda-gdpr-tab-btn warda-gdpr-tab-btn--danger ${activeTab === "delete" ? "is-active" : ""}`}
           onClick={() => setActiveTab("delete")}
         >
-          Delete account
+          {t("privacyRights.deleteAccount")}
         </button>
       </div>
 
       {activeTab === "privacy" && (
         <div className="warda-gdpr-card">
-          <h2 className="warda-gdpr-title">Personal Data Request</h2>
-          <p className="warda-gdpr-desc">
-            You may use this form to request access to, correction of or
-            deletion of your personal data, or to exercise another right
-            available under data protection law.
-          </p>
+          <h2 className="warda-gdpr-title">{t("privacyRights.title")}</h2>
+          <p className="warda-gdpr-desc">{t("privacyRights.desc")}</p>
           <p className="warda-gdpr-note">
-            Please note that certain records (such as accounting, tax and
-            transaction records) may need to be retained for statutory periods
-            under applicable law even if erasure is requested. See our{" "}
-            <Link to="/privacy-policy">Privacy Policy</Link>.
+            {t("privacyRights.noteBefore")}{" "}
+            <Link to="/privacy-policy">{t("footer.privacyPolicy")}</Link>.
           </p>
 
           <form className="warda-gdpr-form" onSubmit={handlePrivacySubmit}>
             <label>
-              Full name
+              {t("privacyRights.fullName")}
               <input
                 type="text"
                 value={fullName}
@@ -153,7 +162,7 @@ export default function PrivacyRightsSection({ profile, onAccountDeleted }) {
             </label>
 
             <label>
-              Email address associated with your account
+              {t("privacyRights.emailLabel")}
               <input
                 type="email"
                 value={email}
@@ -163,26 +172,26 @@ export default function PrivacyRightsSection({ profile, onAccountDeleted }) {
             </label>
 
             <label>
-              Request type
+              {t("privacyRights.requestType")}
               <select
                 value={requestType}
                 onChange={(e) => setRequestType(e.target.value)}
               >
-                {GDPR_REQUEST_TYPES.map((type) => (
+                {GDPR_REQUEST_TYPES.map((type, i) => (
                   <option key={type} value={type}>
-                    {type}
+                    {t(GDPR_REQUEST_TYPE_KEYS[i])}
                   </option>
                 ))}
               </select>
             </label>
 
             <label>
-              Details of your request
+              {t("privacyRights.detailsLabel")}
               <textarea
                 rows={4}
                 value={details}
                 onChange={(e) => setDetails(e.target.value)}
-                placeholder="Provide any relevant details (e.g., fields to correct or order references)..."
+                placeholder={t("privacyRights.detailsPlaceholder")}
               />
             </label>
 
@@ -202,7 +211,9 @@ export default function PrivacyRightsSection({ profile, onAccountDeleted }) {
               className="warda-gdpr-submit-btn"
               disabled={submitting}
             >
-              {submitting ? "Submitting..." : "Submit privacy request"}
+              {submitting
+                ? t("privacyRights.submitting")
+                : t("privacyRights.submit")}
             </button>
           </form>
         </div>
@@ -210,12 +221,8 @@ export default function PrivacyRightsSection({ profile, onAccountDeleted }) {
 
       {activeTab === "delete" && (
         <div className="warda-gdpr-card warda-gdpr-card--danger">
-          <h2 className="warda-gdpr-title">Delete account</h2>
-          <p className="warda-gdpr-desc">
-            You can request permanent deletion of your Al-Warda account. Some
-            accounting, tax and transaction records may still be retained where
-            required by applicable legal obligations.
-          </p>
+          <h2 className="warda-gdpr-title">{t("privacyRights.deleteAccount")}</h2>
+          <p className="warda-gdpr-desc">{t("privacyRights.deleteDesc")}</p>
           {errorMsg && (
             <div className="warda-gdpr-error" role="alert">
               {errorMsg}
@@ -227,7 +234,9 @@ export default function PrivacyRightsSection({ profile, onAccountDeleted }) {
             disabled={deleting}
             onClick={handleDeleteAccount}
           >
-            {deleting ? "Processing..." : "Delete account"}
+            {deleting
+              ? t("privacyRights.processing")
+              : t("privacyRights.deleteAccount")}
           </button>
         </div>
       )}

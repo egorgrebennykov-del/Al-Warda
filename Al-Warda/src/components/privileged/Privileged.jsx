@@ -2214,17 +2214,6 @@ export default function Privileged() {
         <button
           type="button"
           role="tab"
-          aria-selected={activeSection === "other"}
-          className={`privileged__nav-btn ${activeSection === "other" ? "privileged__nav-btn--active" : ""}`}
-          onClick={() => setActiveSection("other")}
-        >
-          <i className="ri-settings-3-line" />
-          <span>{language === "ru" ? "Прочее" : "Other"}</span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
           aria-selected={activeSection === "services"}
           className={`privileged__nav-btn ${activeSection === "services" ? "privileged__nav-btn--active" : ""}`}
           onClick={() => setActiveSection("services")}
@@ -2243,6 +2232,17 @@ export default function Privileged() {
               !
             </span>
           )}
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSection === "other"}
+          className={`privileged__nav-btn ${activeSection === "other" ? "privileged__nav-btn--active" : ""}`}
+          onClick={() => setActiveSection("other")}
+        >
+          <i className="ri-settings-3-line" />
+          <span>{language === "ru" ? "Прочее" : "Other"}</span>
         </button>
       </div>
 
