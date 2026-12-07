@@ -20,14 +20,15 @@ export default function Footer() {
             <img
               src="/assets/img/al-warda-header-logo-mobile.webp"
               srcSet="/assets/img/al-warda-header-logo-mobile.webp 108w, /assets/img/al-warda-header-logo.webp 188w"
-              sizes="(max-width: 767px) 42px, 94px"
+              sizes="(max-width: 767px) 34px, 72px"
               alt="Al-Warda Parfumes"
               className="footer__logo-image"
-              width="94"
-              height="94"
+              width="72"
+              height="72"
               loading="lazy"
               decoding="async"
             />
+            <span className="warda-footer__brand-name">Al-Warda</span>
           </Link>
           <p className="warda-footer__desc">
             {t("footer.brandDesc")}
@@ -161,7 +162,7 @@ export default function Footer() {
               {t("footer.acceptedPayments") || t("footer.payments")}
             </span>
             <div className="warda-footer__payment-icons">
-              <span className="warda-payment-pill">Cash on delivery</span>
+              <span className="warda-payment-pill">PayPal</span>
             </div>
           </div>
         </div>
@@ -174,7 +175,14 @@ export default function Footer() {
         <Link to="/returns-refunds" className="footer__legal-link">{t("footer.returnsRefunds", "Returns and Refunds")}</Link>
         <Link to="/shipping" className="footer__legal-link">{t("footer.shippingDelivery", "Shipping and Delivery")}</Link>
         <Link to="/legal-information" className="footer__legal-link">{t("footer.legalInfo", "Legal Information")}</Link>
-        <Link to="/contact" className="footer__legal-link">{t("footer.contact", "Contact")}</Link>
+        <Link to="/contact" className="footer__legal-link">
+          {(() => {
+            const raw = t("footer.contact", "Contact");
+            return raw === raw.toUpperCase() && raw.length > 2
+              ? raw.charAt(0) + raw.slice(1).toLowerCase()
+              : raw;
+          })()}
+        </Link>
         <button
           type="button"
           className="footer__legal-link footer__cookie-settings-btn"
