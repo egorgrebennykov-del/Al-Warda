@@ -14,6 +14,7 @@ import { useCartState } from "../../hooks/useCartState";
 import { normalizeFavoritePerfumeId } from "../../../utils/favorites";
 import PerfumeCardMedia from "../common/PerfumeCardMedia";
 import FavoriteButton from "../common/FavoriteButton";
+import "../common/ProductCardImages.css";
 import "./Favorites.css";
 
 const TEXTS = {
@@ -239,7 +240,7 @@ export default function Favorites() {
               return (
                 <article
                   key={perfume.perfume_id || perfume.id}
-                  className={`favorites__card ${unavailable ? "favorites__card--unavailable" : ""}`}
+                  className={`warda-perfume-card favorites__card ${unavailable ? "favorites__card--unavailable" : ""}`}
                   onClick={(e) => {
                     if (unavailable || e.target.closest("a, button")) return;
                     navigate(productUrl);
