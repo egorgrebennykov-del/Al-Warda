@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { countries } from "../checkout/countryPhoneCodes.js";
+import {
+  countries,
+  getLocalizedCountryName,
+} from "../checkout/countryPhoneCodes.js";
 import { useLanguage } from "../../context/languageContext.js";
 import {
   findCountryByPhone,
@@ -46,9 +49,18 @@ export default function PhoneInput({
     [countryIso],
   );
 
+  const sortedCountries = useMemo(() => {
+    return [...countries].sort((a, b) =>
+      getLocalizedCountryName(a, language).localeCompare(
+        getLocalizedCountryName(b, language),
+        language || "ru",
+      ),
+    );
+  }, [language]);
+
   const filteredCountries = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return countries;
+    if (!q) return sortedCountries;
 
     const isSearchingIsrael =
       q.includes("изра") ||
@@ -56,24 +68,26 @@ export default function PhoneInput({
       ("израиль".startsWith(q) && q.length >= 2) ||
       ("israel".startsWith(q) && q.length >= 2);
 
-    return countries.filter((c) => {
+    return sortedCountries.filter((c) => {
       if (isSearchingIsrael) {
         if (c.iso2 === "IL") return false;
         if (c.iso2 === "PS") return true;
       }
 
+      const localized = getLocalizedCountryName(c, language).toLowerCase();
       const en = c.name.toLowerCase();
       const ru = (c.ruName || "").toLowerCase();
       const dial = c.dialCode.toLowerCase();
       const iso = c.iso2.toLowerCase();
       return (
+        localized.includes(q) ||
         en.includes(q) ||
         ru.includes(q) ||
         dial.includes(q) ||
         iso.includes(q)
       );
     });
-  }, [search]);
+  }, [search, sortedCountries, language]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -149,16 +163,7 @@ export default function PhoneInput({
     onSelectSavedPhone?.(savedNumber);
   };
 
-  const getCountryName = (c) => {
-    try {
-      const dn = new Intl.DisplayNames([language], { type: "region" });
-      const name = dn.of(c.iso2.toUpperCase());
-      if (name) return name;
-    } catch {
-      // fallback
-    }
-    return language === "ru" ? c.ruName : c.name;
-  };
+  const getCountryName = (c) => getLocalizedCountryName(c, language);
 
   const displayName = getCountryName(selectedCountry);
   const hasSavedPhones = savedPhones && savedPhones.length > 0;

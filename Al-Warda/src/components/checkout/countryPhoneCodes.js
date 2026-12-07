@@ -40,6 +40,65 @@ const RU_NAMES = {
   ZM: "Замбия", ZW: "Зимбабве"
 };
 
+export const COUNTRY_NAME_OVERRIDES = {
+  CF: {
+    ru: "ЦАР",
+    bg: "ЦАР",
+    en: "CAR",
+    ro: "RCA",
+    el: "ΚΑΔ",
+    hu: "Közép-Afrika",
+  },
+  PS: {
+    ru: "Палестина",
+    bg: "Палестина",
+    en: "Palestine",
+    ro: "Palestina",
+    el: "Παλαιστίνη",
+    hu: "Palesztina",
+  },
+  AE: {
+    ru: "ОАЭ",
+    bg: "ОАЕ",
+    en: "UAE",
+    ro: "EAU",
+    el: "ΗΑΕ",
+    hu: "EAE",
+  },
+  US: {
+    ru: "США",
+    bg: "САЩ",
+    en: "USA",
+    ro: "SUA",
+    el: "ΗΠΑ",
+    hu: "USA",
+  },
+};
+
+const displayNamesCache = new Map();
+
+export function getLocalizedCountryName(country, language = "ru") {
+  if (!country) return "";
+  const iso = String(country.iso2 || "").toUpperCase();
+  const langKey = String(language || "ru").toLowerCase().slice(0, 2);
+
+  const override = COUNTRY_NAME_OVERRIDES[iso]?.[langKey];
+  if (override) return override;
+
+  try {
+    let dn = displayNamesCache.get(langKey);
+    if (!dn) {
+      dn = new Intl.DisplayNames([langKey], { type: "region" });
+      displayNamesCache.set(langKey, dn);
+    }
+    const localized = dn.of(iso);
+    if (localized) return localized;
+  } catch {
+    // fallback below
+  }
+  return langKey === "ru" ? country.ruName || country.name : country.name;
+}
+
 export const countries = [
   ["Afghanistan","AF","+93"], ["Albania","AL","+355"],
   ["Algeria","DZ","+213"], ["Andorra","AD","+376"],

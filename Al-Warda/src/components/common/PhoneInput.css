@@ -83,6 +83,7 @@
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  text-align: left;
   animation: checkoutDropdownFade 0.15s ease-out;
 }
 
@@ -135,11 +136,13 @@
 .checkout__country-option {
   display: flex;
   align-items: center;
+  justify-content: flex-start;
   gap: 0.65rem;
   padding: 0.6rem 0.85rem;
   cursor: pointer;
   transition: background-color 0.15s ease;
   font-size: var(--small-font-size);
+  text-align: left;
 }
 
 .checkout__country-option:hover {
@@ -153,6 +156,8 @@
 
 .checkout__country-opt-name {
   flex: 1;
+  min-width: 0;
+  text-align: left;
   color: var(--title-color);
   white-space: nowrap;
   overflow: hidden;
@@ -160,6 +165,10 @@
 }
 
 .checkout__country-opt-code {
+  flex-shrink: 0;
+  margin-left: auto;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
   color: var(--text-color);
   font-weight: var(--font-medium);
 }
