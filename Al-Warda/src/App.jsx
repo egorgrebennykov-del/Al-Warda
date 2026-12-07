@@ -12,6 +12,7 @@ import Header from "./components/header/Header";
 import Home from "./components/home/Home";
 import SmallAnnouncements from "./components/announcements/SmallAnnouncements";
 import CookieConsent from "./components/legal/CookieConsent";
+import GenderPromptModal from "./components/common/GenderPromptModal";
 import { initConsentAwareTracking, trackPageView } from "./utils/tracking";
 import { captureUtmFromSearch } from "./utils/utmAttribution";
 import CriticalIcon from "./components/common/CriticalIcon";
@@ -617,6 +618,7 @@ function App() {
 
       <main className="main"></main>
       <DeferredWardaAssistant />
+      <GenderPromptModal />
       <CookieConsent />
       <Footer />
       <button

@@ -2301,6 +2301,7 @@ export default {
           const lookupJson = await lookupRes.json().catch(() => null);
           let userRow =
             lookupJson?.data?.byGoogle?.[0] || lookupJson?.data?.byEmail?.[0] || null;
+          const isNewGoogleUser = !userRow;
 
           if (userRow) {
             // Existing account: safely link/refresh Google metadata while preserving roles, status, password, addresses & phone
@@ -2377,6 +2378,9 @@ export default {
           };
           const signedToken = await signSessionToken(safeUser, env);
           const successUrl = new URL(stateRecord.redirect || "/", urlObj.origin);
+          if (isNewGoogleUser && !safeUser.gender) {
+            successUrl.searchParams.set("welcome_gender", "1");
+          }
           const headers = new Headers({
             Location: successUrl.toString(),
             "Cache-Control": "no-store",
@@ -2686,6 +2690,65 @@ export default {
           return new Response(res.body, { status: 200, headers });
         } catch (err) {
           return jsonResponse({ error: "Authentication failed" }, 500);
+        }
+      }
+
+      if (method === "POST" && pathname === "/api/auth/gender") {
+        try {
+          const session = await getVerifiedSession(request, env);
+          if (!session?.uid) {
+            return jsonResponse({ error: "Unauthorized" }, 401);
+          }
+          const body = await request.json().catch(() => ({}));
+          const rawGender = String(body?.gender || "").trim().toLowerCase();
+          if (rawGender !== "male" && rawGender !== "female" && rawGender !== "") {
+            return jsonResponse({ error: "Invalid gender value" }, 400);
+          }
+          const safeGender = rawGender || null;
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+          if (!graphqlUrl || !adminSecret) {
+            return jsonResponse({ error: "Service unavailable" }, 503);
+          }
+          const updRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-hasura-admin-secret": adminSecret,
+            },
+            body: JSON.stringify({
+              query: `mutation UpdateUserGender($id: uuid!, $gender: String) {
+                update_app_user(where: { id: { _eq: $id } }, _set: { gender: $gender }) {
+                  returning { id firstname lastname email status role gender }
+                }
+              }`,
+              variables: { id: session.uid, gender: safeGender },
+            }),
+          });
+          const updJson = updRes.ok ? await updRes.json().catch(() => null) : null;
+          const updatedRow = updJson?.data?.update_app_user?.returning?.[0] || null;
+          if (!updRes.ok || updJson?.errors?.length || !updatedRow) {
+            return jsonResponse({ error: "Could not save gender" }, 502);
+          }
+          const safeUser = {
+            id: updatedRow.id,
+            firstName: updatedRow.firstname || session.firstName || "",
+            lastName: updatedRow.lastname || session.lastName || "",
+            email: updatedRow.email || session.email || "",
+            gender: updatedRow.gender || "",
+            status: updatedRow.status || session.status || "user",
+            role: updatedRow.role || session.roles || "user",
+          };
+          const isHttps = new URL(request.url).protocol === "https:";
+          const signedToken = await signSessionToken(safeUser, env);
+          const res = jsonResponse({ ok: true, gender: safeUser.gender, user: safeUser }, 200);
+          const headers = new Headers(res.headers);
+          headers.append(
+            "Set-Cookie",
+            `alwarda_session=${encodeURIComponent(signedToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 60 * 60}${isHttps ? "; Secure" : ""}`,
+          );
+          return new Response(res.body, { status: 200, headers });
+        } catch {
+          return jsonResponse({ error: "Could not save gender" }, 500);
         }
       }
 

@@ -205,7 +205,10 @@ test("Google OAuth 2.0 + OIDC + PKCE full lifecycle: signup, repeat login, safe 
       {},
     );
     assert.equal(cb1.status, 302);
-    assert.equal(cb1.headers.get("location"), "https://al-warda.egor-grebennykov.workers.dev/checkout");
+    assert.equal(
+      cb1.headers.get("location"),
+      "https://al-warda.egor-grebennykov.workers.dev/checkout?welcome_gender=1",
+    );
     assert.ok(lastTokenExchangeBody.includes("code_verifier="), "PKCE code_verifier must be sent");
     assert.equal(usersDb.length, 2, "New user must be created in app_user");
     const newUser = usersDb[1];

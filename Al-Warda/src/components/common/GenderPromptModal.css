@@ -1,0 +1,120 @@
+.warda-gender-modal__overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10050;
+  background: rgba(5, 4, 3, 0.78);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  animation: wardaGenderFade 0.2s ease-out;
+}
+
+@keyframes wardaGenderFade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.warda-gender-modal__card {
+  position: relative;
+  width: 100%;
+  max-width: 390px;
+  background: #120e0a;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  border-radius: 14px;
+  padding: 1.75rem 1.5rem 1.4rem;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.65);
+  text-align: center;
+  color: #f3e9d8;
+}
+
+.warda-gender-modal__close {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.9rem;
+  background: transparent;
+  border: none;
+  color: rgba(243, 233, 216, 0.7);
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0.2rem;
+}
+
+.warda-gender-modal__close:hover {
+  color: #f3d78a;
+}
+
+.warda-gender-modal__title {
+  margin: 0 0 0.45rem;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #f3d78a;
+}
+
+.warda-gender-modal__subtitle {
+  margin: 0 0 1.25rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: rgba(232, 220, 200, 0.72);
+}
+
+.warda-gender-modal__options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+  margin-bottom: 1.15rem;
+}
+
+.warda-gender-modal__opt {
+  padding: 0.82rem 0.9rem;
+  border-radius: 8px;
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  background: rgba(255, 255, 255, 0.03);
+  color: #e8dcc8;
+  font-size: 0.95rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.warda-gender-modal__opt:hover {
+  border-color: rgba(212, 175, 55, 0.65);
+  background: rgba(212, 175, 55, 0.08);
+}
+
+.warda-gender-modal__opt.is-active {
+  border-color: #d4af37;
+  background: rgba(212, 175, 55, 0.18);
+  color: #f6e2a1;
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.3) inset;
+}
+
+.warda-gender-modal__save {
+  width: 100%;
+  margin-bottom: 0.65rem;
+}
+
+.warda-gender-modal__save:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.warda-gender-modal__skip {
+  background: transparent;
+  border: none;
+  color: rgba(232, 220, 200, 0.65);
+  font-size: 0.86rem;
+  cursor: pointer;
+  padding: 0.35rem 0.75rem;
+}
+
+.warda-gender-modal__skip:hover {
+  color: #f3d78a;
+}
