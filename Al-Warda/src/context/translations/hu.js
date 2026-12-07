@@ -459,7 +459,7 @@ export default {
     "assistant.thinking": "Yasmin is selecting fragrances...",
     "assistant.typing": "Válaszol...",
     "assistant.searching": "Keresés a katalógusban...",
-    "assistant.addToCart": "Add to Bag",
+    "assistant.addToCart": "Kosárba",
     "assistant.addedToCart": "Added to Bag!",
     "assistant.viewBook": "View Details",
     "assistant.loginRequired": "Sign in to add this fragrance to your bag",
