@@ -48,6 +48,8 @@ export default {
     "nav.language": "Switch language",
     "nav.selectLanguage": "Select language",
     "nav.selectCurrency": "Select currency",
+    "errors.pageUpdated": "Something went wrong while loading this page. Please reload to get the latest version.",
+    "errors.reload": "Reload page",
     "currency.eur": "Euro",
     "currency.ron": "Romanian Leu",
     "currency.huf": "Hungarian Forint",

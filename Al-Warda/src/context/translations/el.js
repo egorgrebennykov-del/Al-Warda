@@ -48,6 +48,8 @@ export default {
     "nav.language": "Αλλαγή γλώσσας",
     "nav.selectLanguage": "Επιλέξτε γλώσσα",
     "nav.selectCurrency": "Επιλέξτε νόμισμα",
+    "errors.pageUpdated": "Δεν ήταν δυνατή η φόρτωση της σελίδας. Παρακαλώ ανανεώστε για την τελευταία έκδοση.",
+    "errors.reload": "Ανανέωση σελίδας",
     "currency.eur": "Ευρώ",
     "currency.ron": "Ρουμανικό λέου",
     "currency.huf": "Ουγγρικό φιορίνι",

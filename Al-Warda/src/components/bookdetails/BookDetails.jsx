@@ -8,6 +8,7 @@ import {
   inferSetItems,
   getPerfumeGtin,
   getPerfumeVolumeOptions,
+  getPerfumeUrl,
   markPerfumesEvictedAsFailed,
   unmarkPerfumesEvictedAsFailed,
   getDefaultCatalogPrice,
@@ -1397,7 +1398,7 @@ export default function BookDetails() {
               <FavoriteButton
                 perfume={{
                   ...perfume,
-                  price: currentPrice ?? perfume?.price ?? 0,
+                  price: displayPrice ?? perfume?.price ?? 0,
                   link: getPerfumeUrl(perfume),
                 }}
                 size="lg"

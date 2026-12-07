@@ -48,6 +48,8 @@ export default {
     "nav.language": "Смяна на език",
     "nav.selectLanguage": "Изберете език",
     "nav.selectCurrency": "Изберете валута",
+    "errors.pageUpdated": "Страницата не можа да се зареди. Моля, опреснете, за да заредите актуалната версия.",
+    "errors.reload": "Опреснете страницата",
     "currency.eur": "Евро",
     "currency.ron": "Румънска лея",
     "currency.huf": "Унгарски форинт",

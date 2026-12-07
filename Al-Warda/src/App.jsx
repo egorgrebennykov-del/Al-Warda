@@ -19,6 +19,7 @@ import CriticalIcon from "./components/common/CriticalIcon";
 import { ensureRemixIcons } from "./utils/loadRemixIcons";
 import { isLoggedIn } from "../utils/auth";
 import { useAuth } from "./context/AuthContext";
+import { useLanguage } from "./context/languageContext";
 import { getCookie, setCookie } from "../utils/cookies";
 import { fetchActiveAnnouncements } from "../utils/announcements";
 
@@ -150,14 +151,17 @@ class RouteErrorBoundary extends Component {
           }}
         >
           <p style={{ color: "#e8dcc8", margin: 0 }}>
-            Страница обновилась. Нажмите, чтобы загрузить актуальную версию.
+            {this.props.t(
+              "errors.pageUpdated",
+              "Something went wrong while loading this page. Please reload.",
+            )}
           </p>
           <button
             type="button"
             className="button"
             onClick={() => window.location.reload()}
           >
-            Обновить страницу
+            {this.props.t("errors.reload", "Reload page")}
           </button>
         </div>
       );
@@ -288,6 +292,7 @@ function App() {
   const navigate = useNavigate();
   const location = useLocation();
   const navigationType = useNavigationType();
+  const { t } = useLanguage();
   const shouldRestoreScroll = Boolean(
     location.state?.restoreCartScroll ||
     location.state?.restoreDiscountScroll ||
@@ -540,7 +545,7 @@ function App() {
           <SmallAnnouncements items={announcements} />
         </div>
       )}
-      <RouteErrorBoundary resetKey={`${location.pathname}${location.search}`}>
+      <RouteErrorBoundary resetKey={`${location.pathname}${location.search}`} t={t}>
       <Suspense
         fallback={
           <div className="app-route-loader" role="status" aria-live="polite">

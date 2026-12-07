@@ -48,6 +48,8 @@ export default {
     "nav.language": "Сменить язык",
     "nav.selectLanguage": "Выберите язык",
     "nav.selectCurrency": "Выберите валюту",
+    "errors.pageUpdated": "Не удалось загрузить страницу. Обновите, чтобы получить актуальную версию.",
+    "errors.reload": "Обновить страницу",
     "currency.eur": "Евро",
     "currency.ron": "Румынский лей",
     "currency.huf": "Венгерский форинт",

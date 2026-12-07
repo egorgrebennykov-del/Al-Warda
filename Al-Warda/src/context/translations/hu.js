@@ -48,6 +48,8 @@ export default {
     "nav.language": "Nyelv váltása",
     "nav.selectLanguage": "Nyelv választása",
     "nav.selectCurrency": "Pénznem választása",
+    "errors.pageUpdated": "Az oldal betöltése nem sikerült. Kérjük, töltse újra a legfrissebb verzióért.",
+    "errors.reload": "Oldal újratöltése",
     "currency.eur": "Euró",
     "currency.ron": "Román lej",
     "currency.huf": "Magyar forint",

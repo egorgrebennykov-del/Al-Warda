@@ -48,6 +48,8 @@ export default {
     "nav.language": "Schimbă limba",
     "nav.selectLanguage": "Selectați limba",
     "nav.selectCurrency": "Selectați moneda",
+    "errors.pageUpdated": "Pagina nu a putut fi încărcată. Reîncărcați pentru a obține versiunea actuală.",
+    "errors.reload": "Reîncărcați pagina",
     "currency.eur": "Euro",
     "currency.ron": "Leu românesc",
     "currency.huf": "Forint maghiar",
