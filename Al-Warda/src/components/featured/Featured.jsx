@@ -20,6 +20,7 @@ import {
   PALETTE_CATEGORY_IDS,
 } from "../../../utils/fragrancePaletteClassifier";
 import PerfumeCardMedia from "../common/PerfumeCardMedia";
+import FavoriteButton from "../common/FavoriteButton";
 import QogitaPriceBadge from "../common/QogitaPriceBadge";
 import { addToCart } from "../../../utils/cart";
 import { useCartState } from "../../hooks/useCartState";
@@ -2154,6 +2155,10 @@ export default function Featured() {
                     }
                   }}
                 >
+                  <FavoriteButton
+                    perfume={{ ...perfume, price: displayPrice, link: productUrl }}
+                    className="warda-fav-btn--card"
+                  />
                   <PerfumeCardMedia
                     src={perfume.image}
                     alt={perfume.name}

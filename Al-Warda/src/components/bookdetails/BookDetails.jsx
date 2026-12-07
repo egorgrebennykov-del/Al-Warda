@@ -21,6 +21,7 @@ import { useConfirm, usePrompt } from "../../context/ConfirmContext";
 import { useCartState } from "../../hooks/useCartState";
 import { useLanguage } from "../../context/languageContext";
 import { useCurrency } from "../../context/currencyContext";
+import FavoriteButton from "../common/FavoriteButton";
 import {
   getLocalizedCategory,
   getLocalizedGender,
@@ -1393,6 +1394,14 @@ export default function BookDetails() {
                   </button>
                 );
               })()}
+              <FavoriteButton
+                perfume={{
+                  ...perfume,
+                  price: currentPrice ?? perfume?.price ?? 0,
+                  link: getPerfumeUrl(perfume),
+                }}
+                size="lg"
+              />
             </div>
           </div>
         </div>

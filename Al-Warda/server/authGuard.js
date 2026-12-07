@@ -447,14 +447,14 @@ export async function authorizeRestRequest(request, env) {
     return { request, session, cacheable: false };
   }
 
-  // 5. Cart table
-  if (table === "cart") {
+  // 5. Cart & Favorites tables (strictly owner-scoped)
+  if (table === "cart" || table === "favorites") {
     if (!session) return { response: jsonErr("Authentication required", 401) };
     if (!admin) {
       if (method === "POST") {
         const rawBody = await request.clone().json().catch(() => null);
         if (!rawBody || typeof rawBody !== "object") {
-          return { response: jsonErr("Invalid cart payload", 400) };
+          return { response: jsonErr(`Invalid ${table} payload`, 400) };
         }
         const bindOwner = (row) => ({ ...row, user_id: session.uid });
         const bound = Array.isArray(rawBody) ? rawBody.map(bindOwner) : bindOwner(rawBody);
@@ -467,7 +467,7 @@ export async function authorizeRestRequest(request, env) {
       }
       const targetUid = getStrictSingleEqParam(url.searchParams, "user_id");
       if (!targetUid || String(targetUid) !== String(session.uid)) {
-        return { response: jsonErr("Forbidden: cannot access another customer's cart", 403) };
+        return { response: jsonErr(`Forbidden: cannot access another customer's ${table}`, 403) };
       }
     }
     return { request, session, cacheable: false };

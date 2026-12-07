@@ -153,10 +153,10 @@ const STATIC_ASSET_EXT_RE =
   /\.(?:png|jpe?g|webp|gif|svg|ico|css|js|mjs|map|woff2?|ttf|eot|json|txt|xml|webmanifest)$/i;
 
 const NOINDEX_ROUTE_RE =
-  /^\/(?:login|signup|join|profile|orders|cart|checkout|privileged|admin|verify-email|404)(?:\/|$)/i;
+  /^\/(?:login|signup|join|profile|orders|cart|favorites|checkout|privileged|admin|verify-email|404)(?:\/|$)/i;
 
 const KNOWN_SPA_ROUTE_RE =
-  /^\/(?:$|featured|shop|sets|try-and-discover|discovery|discount|new|about|testimonial|reviews|contacts|contact|terms|privacy-policy|cookie-policy|returns-refunds|shipping|legal-information|search(?:\/.*)?|perfume(?:\/[^/]+)?|book(?:\/[^/]+)?|cart|checkout|login|signup|join|profile|orders|privileged|admin(?:\/.*)?|verify-email)\/?$/i;
+  /^\/(?:$|featured|shop|sets|try-and-discover|discovery|discount|new|about|testimonial|reviews|contacts|contact|terms|privacy-policy|cookie-policy|returns-refunds|shipping|legal-information|search(?:\/.*)?|perfume(?:\/[^/]+)?|book(?:\/[^/]+)?|cart|favorites|checkout|login|signup|join|profile|orders|privileged|admin(?:\/.*)?|verify-email)\/?$/i;
 
 function escapeXml(value) {
   return String(value ?? "")

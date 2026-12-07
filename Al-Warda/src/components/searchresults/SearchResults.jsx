@@ -21,6 +21,7 @@ import { useCurrency } from "../../context/currencyContext";
 import { formatVolume } from "../../utils/localization";
 import { OrnateCard } from "../common/OrnateCard";
 import PerfumeCardMedia from "../common/PerfumeCardMedia";
+import FavoriteButton from "../common/FavoriteButton";
 import QogitaPriceBadge from "../common/QogitaPriceBadge";
 import "../featured/Featured.css";
 import "./SearchResults.css";
@@ -425,6 +426,10 @@ export default function SearchResults() {
                     }
                   }}
                 >
+                  <FavoriteButton
+                    perfume={{ ...perfume, price: displayPrice, link: productUrl }}
+                    className="warda-fav-btn--card"
+                  />
                   <PerfumeCardMedia
                     src={perfume.image}
                     alt={perfume.name}

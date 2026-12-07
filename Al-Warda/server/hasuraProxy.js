@@ -34,6 +34,17 @@ const PUBLIC_COLUMNS = {
     "id",
     "user_id",
   ],
+  favorites: [
+    "id",
+    "user_id",
+    "perfume_id",
+    "title",
+    "brand",
+    "image",
+    "price",
+    "link",
+    "created_at",
+  ],
   coupons: [
     "id",
     "created_at",
@@ -128,6 +139,7 @@ const CUSTOM_ROOTS = {
 const NUMERIC_COLUMNS = {
   stocks: new Set(["id", "price"]),
   cart: new Set(["price", "quantity"]),
+  favorites: new Set(["price"]),
   feedbacks: new Set(["stars"]),
   inquiries: new Set(["notifications_admin", "notifications_user"]),
 };

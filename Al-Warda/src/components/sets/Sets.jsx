@@ -17,6 +17,7 @@ import { useCurrency } from "../../context/currencyContext";
 import { formatVolume, getLocalizedSampleDesc } from "../../utils/localization";
 import { OrnateCard, SectionDivider, SensesMotif } from "../common/OrnateCard";
 import PerfumeCardMedia from "../common/PerfumeCardMedia";
+import FavoriteButton from "../common/FavoriteButton";
 import QogitaPriceBadge from "../common/QogitaPriceBadge";
 import "../featured/Featured.css";
 import "../common/ProductCardImages.css";
@@ -502,6 +503,10 @@ export default function Sets() {
                     e.key === "Enter" && handleCardClick(perfume)
                   }
                 >
+                  <FavoriteButton
+                    perfume={perfume}
+                    className="warda-fav-btn--card"
+                  />
                   <PerfumeCardMedia src={perfume.image} alt={perfume.name}>
                     <span className="warda-perfume-card__aura" />
                     <span className="warda-perfume-card__sheen" />

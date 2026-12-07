@@ -17,6 +17,7 @@ import { OrnateCard, SectionDivider } from "../common/OrnateCard";
 import LargeAnnouncementRoulette from "../announcements/LargeAnnouncementRoulette";
 import { fetchActiveAnnouncements } from "../../../utils/announcements";
 import PerfumeCardMedia from "../common/PerfumeCardMedia";
+import FavoriteButton from "../common/FavoriteButton";
 import QogitaPriceBadge from "../common/QogitaPriceBadge";
 import CriticalIcon from "../common/CriticalIcon";
 import PreLaunchNotify from "../legal/PreLaunchNotify";
@@ -331,6 +332,10 @@ export default function Home() {
           handleProductClick(perfume);
         }}
       >
+        <FavoriteButton
+          perfume={{ ...perfume, price: displayPrice, link: productUrl }}
+          className="warda-fav-btn--card"
+        />
         <Link
           to={productUrl}
           className="warda-perfume-card__media-link"

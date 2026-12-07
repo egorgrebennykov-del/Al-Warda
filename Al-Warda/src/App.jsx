@@ -67,6 +67,7 @@ const loadNewBooks = () => import("./components/newbooks/NewBooks");
 const loadTestimonial = () => import("./components/testimonial/Testimonial");
 const loadContacts = () => import("./components/contacts/Contacts");
 const loadCart = () => import("./components/cart/Cart");
+const loadFavorites = () => import("./components/favorites/Favorites");
 const loadCheckout = () => import("./components/checkout/Checkout");
 const loadSearchResults = () => import("./components/searchresults/SearchResults");
 const loadBookDetails = () => import("./components/bookdetails/BookDetails");
@@ -88,6 +89,7 @@ const NewBooks = lazy(loadNewBooks);
 const Testimonial = lazy(loadTestimonial);
 const Contacts = lazy(loadContacts);
 const Cart = lazy(loadCart);
+const Favorites = lazy(loadFavorites);
 const Checkout = lazy(loadCheckout);
 const SearchResults = lazy(loadSearchResults);
 const BookDetails = lazy(loadBookDetails);
@@ -579,6 +581,7 @@ function App() {
             path="/cart"
             element={<Cart onSearch={() => navigate("/search")} />}
           />
+          <Route path="/favorites" element={<Favorites />} />
           <Route
             path="/checkout"
             element={<Checkout />}

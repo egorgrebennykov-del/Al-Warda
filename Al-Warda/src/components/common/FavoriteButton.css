@@ -1,0 +1,66 @@
+.warda-fav-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  background: rgba(12, 9, 7, 0.72);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  color: rgba(243, 224, 178, 0.85);
+  cursor: pointer;
+  padding: 0;
+  transition:
+    transform 0.18s ease,
+    color 0.18s ease,
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    box-shadow 0.18s ease;
+  z-index: 6;
+}
+
+.warda-fav-btn--sm {
+  width: 32px;
+  height: 32px;
+}
+
+.warda-fav-btn--lg {
+  width: 42px;
+  height: 42px;
+}
+
+.warda-fav-btn--card {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.warda-fav-btn:hover {
+  border-color: rgba(212, 175, 55, 0.65);
+  color: #f6d884;
+  background: rgba(20, 15, 11, 0.88);
+  transform: scale(1.06);
+}
+
+.warda-fav-btn.is-active {
+  color: #e05263;
+  border-color: rgba(224, 82, 99, 0.55);
+  background: rgba(28, 12, 15, 0.86);
+  box-shadow: 0 0 12px rgba(224, 82, 99, 0.28);
+}
+
+.warda-fav-btn.is-popping {
+  animation: wardaFavPop 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes wardaFavPop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.28);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
