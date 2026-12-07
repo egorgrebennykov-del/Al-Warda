@@ -464,17 +464,6 @@ export default function Home() {
       {/* 3. CATEGORIES CAROUSEL - BRIGHT, FRAMELSS PHOTOS */}
       <section className="warda-categories-section container">
         <div className="warda-carousel-wrapper">
-          {/* Carousel navigation buttons */}
-          <button
-            type="button"
-            className={`warda-carousel-btn warda-carousel-btn--prev ${!canScrollLeft ? "warda-carousel-btn--disabled" : ""}`}
-            onClick={() => scrollCarousel("left")}
-            aria-label="Previous categories"
-            disabled={!canScrollLeft}
-          >
-            <CriticalIcon name="arrow-left-s-line" />
-          </button>
-
           <div className="warda-categories-carousel" ref={carouselRef}>
             {categories.map((cat) => {
               const catName = getLocalizedCategory(cat, language);
@@ -517,16 +506,6 @@ export default function Home() {
               );
             })}
           </div>
-
-          <button
-            type="button"
-            className={`warda-carousel-btn warda-carousel-btn--next ${!canScrollRight ? "warda-carousel-btn--disabled" : ""}`}
-            onClick={() => scrollCarousel("right")}
-            aria-label="Next categories"
-            disabled={!canScrollRight}
-          >
-            <CriticalIcon name="arrow-right-s-line" />
-          </button>
         </div>
       </section>
 
