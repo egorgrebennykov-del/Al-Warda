@@ -2063,7 +2063,7 @@ export default {
             const updatedInfo = { ...info, clientLanguage: langKey };
 
             const upd = await runHasura(
-              `mutation AppendSupportMsg($id: uuid!, $chat: jsonb!, $info: jsonb!, $nAdmin: Int!) {
+              `mutation AppendSupportMsg($id: uuid!, $chat: jsonb!, $info: jsonb!, $nAdmin: smallint!) {
                 update_inquiries_by_pk(
                   pk_columns: { id: $id },
                   _set: { chat: $chat, interlocutors_info: $info, notifications_admin: $nAdmin }
@@ -2078,7 +2078,10 @@ export default {
                 nAdmin: Number(inquiry.notifications_admin || 0) + 1,
               },
             );
-            const saved = upd?.update_inquiries_by_pk || { ...inquiry, chat: updatedChat };
+            const saved = upd?.update_inquiries_by_pk || null;
+            if (!saved) {
+              return jsonResponse({ error: "Could not save support message" }, 502);
+            }
             return jsonResponse({ ok: true, inquiry: saved, message: newMsg }, 200);
           }
 
