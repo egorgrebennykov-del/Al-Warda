@@ -279,6 +279,7 @@ export async function sendVerificationCodeEmail({
       data: {
         code: cleanCode,
         firstName: cleanName,
+        language,
       },
     }),
   });
