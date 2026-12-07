@@ -1580,3 +1580,47 @@ a.button:hover {
   border: 1px solid rgba(197, 160, 89, 0.3);
   border-radius: 4px;
 }
+
+/* Optional Gender Selector on Sign Up */
+.signup__optional-tag {
+  font-weight: 400;
+  font-size: 0.8em;
+  opacity: 0.65;
+}
+
+.signup__gender-group {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+}
+
+.signup__gender-btn {
+  padding: 0.72rem 0.9rem;
+  border-radius: 6px;
+  border: 1px solid rgba(212, 175, 55, 0.28);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-color, #e8dcc8);
+  font-size: 0.92rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.signup__gender-btn:hover {
+  border-color: rgba(212, 175, 55, 0.6);
+  background: rgba(212, 175, 55, 0.08);
+}
+
+.signup__gender-btn.is-active {
+  border-color: #d4af37;
+  background: rgba(212, 175, 55, 0.18);
+  color: #f6e2a1;
+  box-shadow: 0 0 0 1px rgba(212, 175, 55, 0.28) inset;
+}
+
+.signup__gender-hint {
+  margin: 0.35rem 0 0;
+  font-size: 0.76rem;
+  line-height: 1.35;
+  color: rgba(232, 220, 200, 0.62);
+}

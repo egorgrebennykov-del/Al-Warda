@@ -112,6 +112,7 @@ const PUBLIC_COLUMNS = {
     "phone",
     "status",
     "role",
+    "gender",
   ],
 };
 

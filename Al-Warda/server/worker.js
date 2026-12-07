@@ -1678,6 +1678,18 @@ export default {
       ) {
         try {
           const body = await request.json().catch(() => ({}));
+          try {
+            const session = await getVerifiedSession(request, env);
+            if (session?.gender) {
+              body.context = body.context || {};
+              body.context.user = {
+                ...(body.context.user || {}),
+                gender: body.context.user?.gender || session.gender,
+              };
+            }
+          } catch {
+            // Non-blocking session enrichment
+          }
           const isSse = request.headers
             .get("accept")
             ?.includes("text/event-stream");
@@ -2269,10 +2281,10 @@ export default {
             body: JSON.stringify({
               query: `query GoogleUserLookup($googleContains: jsonb!, $email: String!) {
                 byGoogle: app_user(where: { adresses: { _contains: $googleContains } }, limit: 1) {
-                  id firstname lastname email adresses phone status role
+                  id firstname lastname email adresses phone status role gender
                 }
                 byEmail: app_user(where: { email: { _ilike: $email } }, limit: 1) {
-                  id firstname lastname email adresses phone status role
+                  id firstname lastname email adresses phone status role gender
                 }
               }`,
               variables: {
@@ -2357,6 +2369,7 @@ export default {
             firstName: userRow.firstname || googleProfile.firstName || "",
             lastName: userRow.lastname || googleProfile.lastName || "",
             email: userRow.email || googleProfile.email,
+            gender: userRow.gender || "",
             status: userRow.status || "user",
             role: userRow.role || "user",
           };
@@ -2405,6 +2418,7 @@ export default {
                   password_hash
                   status
                   role
+                  gender
                 }
               }`,
               variables: { id: identifier },
@@ -2429,6 +2443,7 @@ export default {
             firstName: row.firstname || "",
             lastName: row.lastname || "",
             email: row.email || "",
+            gender: row.gender || "",
             status: row.status || "user",
             role: row.role || "user",
           };
@@ -2458,6 +2473,7 @@ export default {
             firstName: session.firstName || "",
             lastName: session.lastName || "",
             email: session.email || "",
+            gender: session.gender || "",
             status: session.status || "user",
             roles: Array.isArray(session.roles) ? session.roles : ["user"],
             role: Array.isArray(session.roles) ? session.roles[0] || "user" : "user",

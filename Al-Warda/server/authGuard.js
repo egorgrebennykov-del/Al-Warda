@@ -162,6 +162,7 @@ export async function signSessionToken(user, env, { ttlMs = SESSION_TTL_MS } = {
     firstName: String(user.firstName || user.firstname || ""),
     lastName: String(user.lastName || user.lastname || ""),
     email: String(user.email || ""),
+    gender: String(user.gender || ""),
     status: String(user.status || "user"),
     roles,
     iat: now,

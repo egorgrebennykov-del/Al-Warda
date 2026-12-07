@@ -154,6 +154,8 @@ export const setUserCookie = (user = {}) => {
   const firstName = user.firstName ?? user.firstname ?? "";
   const lastName = user.lastName ?? user.lastname ?? "";
   const email = user.email || "";
+  const rawGender = String(user.gender || "").trim().toLowerCase();
+  const gender = rawGender === "male" || rawGender === "female" ? rawGender : "";
   const userStatus = status || (role === "privileged" ? "privileged" : "user");
   const resolvedRoles = roles || resolveUserRoles({ role, status: userStatus });
   currentSessionUser = {
@@ -161,6 +163,7 @@ export const setUserCookie = (user = {}) => {
     firstName,
     lastName,
     email,
+    gender,
     status: userStatus,
     role: resolvedRoles[0] || "user",
     roles: resolvedRoles,
@@ -347,6 +350,7 @@ export async function register({
   email,
   password,
   phone,
+  gender,
 }) {
   const normalized = checkEmail(email);
   if (await findByEmail(normalized)) {
@@ -356,6 +360,8 @@ export async function register({
   const phoneArray = phone && phone.trim() ? [phone.trim()] : [];
   const cleanFirstName = (firstName || "").trim();
   const cleanLastName = (lastName || "").trim();
+  const normGender = String(gender || "").trim().toLowerCase();
+  const safeGender = normGender === "male" || normGender === "female" ? normGender : null;
 
   const bcrypt = await getBcrypt();
   const response = await fetch(TABLE_URL, {
@@ -369,6 +375,7 @@ export async function register({
       phone: phoneArray,
       status: "user",
       role: JSON.stringify(["user"]),
+      ...(safeGender ? { gender: safeGender } : {}),
     }),
   });
   if (
@@ -389,6 +396,7 @@ export async function register({
     ...createdUser,
     firstName: cleanFirstName,
     lastName: cleanLastName,
+    gender: safeGender || createdUser.gender || "",
   });
 }
 
@@ -447,7 +455,7 @@ async function fetchProfile() {
   if (!cookieUser) return null;
 
   const response = await fetch(
-    `${TABLE_URL}?select=id,firstname,lastname,email,phone,adresses,status,role&id=eq.${encodeURIComponent(cookieUser.id)}&limit=1`,
+    `${TABLE_URL}?select=id,firstname,lastname,email,phone,adresses,status,role,gender&id=eq.${encodeURIComponent(cookieUser.id)}&limit=1`,
     { headers },
   );
   const row = response.ok ? (await response.json())[0] : null;
@@ -473,6 +481,7 @@ async function fetchProfile() {
     firstName: userFirstName,
     lastName: userLastName,
     email: row?.email || cookieUser.email || "",
+    gender: row?.gender || cookieUser.gender || "",
     status: userStatus,
     role: primaryRole,
     roles: userRoles,
