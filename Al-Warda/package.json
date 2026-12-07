@@ -11,6 +11,7 @@
     "sync-stocks": "node scripts/sync-stocks-supabase.js"
   },
   "dependencies": {
+    "@emailjs/browser": "^5.0.3",
     "@google/genai": "^2.31.0",
     "@huggingface/transformers": "^4.3.1",
     "@nhost/nhost-js": "^4.9.0",

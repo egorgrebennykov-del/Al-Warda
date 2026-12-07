@@ -621,7 +621,7 @@ const ENFORCED_CSP = [
   "style-src 'self' 'unsafe-inline' https://cdnjs.cloudflare.com",
   "font-src 'self' https://cdnjs.cloudflare.com data:",
   "img-src 'self' data: blob: https://raw.githubusercontent.com https://cdn.aromadeal.de https://aromadeal.de https://*.qogita.com https://www.paypalobjects.com https://flagcdn.com https://lh3.googleusercontent.com",
-  "connect-src 'self' https://raw.githubusercontent.com https://www.paypal.com https://www.sandbox.paypal.com https://api-m.paypal.com https://api-m.sandbox.paypal.com",
+  "connect-src 'self' https://raw.githubusercontent.com https://www.paypal.com https://www.sandbox.paypal.com https://api-m.paypal.com https://api-m.sandbox.paypal.com https://api.emailjs.com",
   "frame-src 'self' https://www.paypal.com https://www.sandbox.paypal.com https://services.speedy.bg https://officelocator.econt.com https://offices.econt.com",
   "object-src 'none'",
   "base-uri 'self'",

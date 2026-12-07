@@ -288,6 +288,78 @@ const EMAIL_SEND_COPY = {
   },
 };
 
+const EMAIL_BODY_COPY = {
+  ru: {
+    signupSubject: (code) => `Код регистрации Al-Warda: ${code}`,
+    resetSubject: (code) => `Код смены пароля Al-Warda: ${code}`,
+    signupText: (name, code) =>
+      `Здравствуйте, ${name}!\n\nВаш 6-значный код подтверждения email при регистрации в Al-Warda Parfumes:\n\n${code}\n\nВведите его на сайте, чтобы завершить создание аккаунта.`,
+    resetText: (name, code) =>
+      `Здравствуйте, ${name}!\n\nВаш 6-значный код для смены пароля в Al-Warda Parfumes:\n\n${code}\n\nВведите его в окне смены пароля. Если вы не запрашивали смену пароля, проигнорируйте письмо.`,
+  },
+  bg: {
+    signupSubject: (code) => `Код за регистрация Al-Warda: ${code}`,
+    resetSubject: (code) => `Код за смяна на парола Al-Warda: ${code}`,
+    signupText: (name, code) =>
+      `Здравейте, ${name}!\n\nВашият 6-цифрен код за потвърждение на имейла в Al-Warda Parfumes:\n\n${code}\n\nВъведете го на сайта, за да завършите регистрацията.`,
+    resetText: (name, code) =>
+      `Здравейте, ${name}!\n\nВашият 6-цифрен код за смяна на паролата в Al-Warda Parfumes:\n\n${code}\n\nВъведете го в прозореца за смяна на парола. Ако не сте заявявали смяна, игнорирайте писмото.`,
+  },
+  ro: {
+    signupSubject: (code) => `Cod de înregistrare Al-Warda: ${code}`,
+    resetSubject: (code) => `Cod de resetare a parolei Al-Warda: ${code}`,
+    signupText: (name, code) =>
+      `Bună ziua, ${name}!\n\nCodul dvs. de verificare din 6 cifre pentru Al-Warda Parfumes:\n\n${code}\n\nIntroduceți-l pe site pentru a finaliza înregistrarea.`,
+    resetText: (name, code) =>
+      `Bună ziua, ${name}!\n\nCodul dvs. din 6 cifre pentru resetarea parolei la Al-Warda Parfumes:\n\n${code}\n\nIntroduceți-l în fereastra de resetare a parolei. Dacă nu ați solicitat resetarea, ignorați acest email.`,
+  },
+  hu: {
+    signupSubject: (code) => `Al-Warda regisztrációs kód: ${code}`,
+    resetSubject: (code) => `Al-Warda jelszó-visszaállítási kód: ${code}`,
+    signupText: (name, code) =>
+      `Üdvözöljük, ${name}!\n\nAz Ön 6 jegyű megerősítő kódja az Al-Warda Parfumes oldalhoz:\n\n${code}\n\nÍrja be a weboldalon a regisztráció befejezéséhez.`,
+    resetText: (name, code) =>
+      `Üdvözöljük, ${name}!\n\nAz Ön 6 jegyű kódja a jelszó visszaállításához az Al-Warda Parfumes oldalon:\n\n${code}\n\nÍrja be a jelszó-visszaállítási ablakban. Ha nem Ön kérte, hagyja figyelmen kívül.`,
+  },
+  el: {
+    signupSubject: (code) => `Κωδικός εγγραφής Al-Warda: ${code}`,
+    resetSubject: (code) => `Κωδικός επαναφοράς κωδικού Al-Warda: ${code}`,
+    signupText: (name, code) =>
+      `Γεια σας, ${name}!\n\nΟ 6ψήφιος κωδικός επιβεβαίωσης για το Al-Warda Parfumes:\n\n${code}\n\nΕισαγάγετέ τον στον ιστότοπο για να ολοκληρώσετε την εγγραφή.`,
+    resetText: (name, code) =>
+      `Γεια σας, ${name}!\n\nΟ 6ψήφιος κωδικός για επαναφορά του κωδικού πρόσβασης στο Al-Warda Parfumes:\n\n${code}\n\nΕισαγάγετέ τον στο παράθυρο επαναφοράς. Αν δεν ζητήσατε επαναφορά, αγνοήστε το email.`,
+  },
+  en: {
+    signupSubject: (code) => `Al-Warda registration code: ${code}`,
+    resetSubject: (code) => `Al-Warda password reset code: ${code}`,
+    signupText: (name, code) =>
+      `Hello, ${name}!\n\nYour 6-digit verification code to confirm your email at Al-Warda Parfumes:\n\n${code}\n\nEnter this code on the website to complete your registration.`,
+    resetText: (name, code) =>
+      `Hello, ${name}!\n\nYour 6-digit code to reset your password at Al-Warda Parfumes:\n\n${code}\n\nEnter this code in the password reset window. If you did not request a reset, please ignore this email.`,
+  },
+};
+
+const EMAILJS_SERVICE_ID =
+  (typeof import.meta !== "undefined" &&
+    import.meta.env?.VITE_EMAILJS_SERVICE_ID) ||
+  "default_service";
+const EMAILJS_TEMPLATE_ID =
+  (typeof import.meta !== "undefined" &&
+    import.meta.env?.VITE_EMAILJS_TEMPLATE_ID) ||
+  "template_tco32u6";
+const EMAILJS_PUBLIC_KEY =
+  (typeof import.meta !== "undefined" &&
+    import.meta.env?.VITE_EMAILJS_PUBLIC_KEY) ||
+  "mq7sRq7QGzp9XQUTh";
+const EMAILJS_CANDIDATE_SERVICES = Array.from(
+  new Set([EMAILJS_SERVICE_ID, "default_service", "service_zzl5x89"]),
+).filter(Boolean);
+
+async function getEmailJs() {
+  const mod = await import("@emailjs/browser");
+  return mod.default || mod;
+}
+
 export async function sendVerificationCodeEmail({
   email,
   code,
@@ -298,17 +370,70 @@ export async function sendVerificationCodeEmail({
   const cleanEmail = checkEmail(email);
   const cleanCode = String(code || "").trim();
   const copy = EMAIL_SEND_COPY[language] || EMAIL_SEND_COPY.en;
+  const bodyCopy = EMAIL_BODY_COPY[language] || EMAIL_BODY_COPY.en;
   const cleanName = (firstName || "").trim() || copy.reader;
+  const isReset = purpose === "reset";
+  const subject = isReset
+    ? bodyCopy.resetSubject(cleanCode)
+    : bodyCopy.signupSubject(cleanCode);
+  const text = isReset
+    ? bodyCopy.resetText(cleanName, cleanCode)
+    : bodyCopy.signupText(cleanName, cleanCode);
 
+  const templateParams = {
+    to_email: cleanEmail,
+    email: cleanEmail,
+    user_email: cleanEmail,
+    recipient: cleanEmail,
+    to: cleanEmail,
+    to_name: cleanName,
+    user_name: cleanName,
+    name: "Al-Warda Parfumes",
+    from_name: "Al-Warda Parfumes",
+    admin_name: "Al-Warda Parfumes",
+    sender_name: "Al-Warda Parfumes",
+    subject,
+    title: subject,
+    message: text,
+    text,
+    reply: text,
+    content: text,
+    code: cleanCode,
+    verification_code: cleanCode,
+    otp: cleanCode,
+    time: new Date().toLocaleString(),
+    reply_to: "alwardaperf@gmail.com",
+  };
+
+  // Primary: independent, free EmailJS send (no domain verification required).
+  if (typeof window !== "undefined") {
+    try {
+      const emailjs = await getEmailJs();
+      for (const serviceId of EMAILJS_CANDIDATE_SERVICES) {
+        try {
+          await emailjs.send(serviceId, EMAILJS_TEMPLATE_ID, templateParams, {
+            publicKey: EMAILJS_PUBLIC_KEY,
+          });
+          return { success: true, provider: "emailjs" };
+        } catch (err) {
+          console.warn(
+            `[EmailJS] Service ${serviceId} attempt failed:`,
+            err?.text || err?.message || err,
+          );
+        }
+      }
+    } catch (err) {
+      console.warn("[EmailJS] unavailable:", err?.message || err);
+    }
+  }
+
+  // Fallback: server-side Resend.
   const res = await fetch("/api/email/send", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       to: cleanEmail,
-      template:
-        purpose === "reset"
-          ? "password_recovery"
-          : "registration_verification",
+      template: isReset ? "password_recovery" : "registration_verification",
       data: {
         code: cleanCode,
         firstName: cleanName,
