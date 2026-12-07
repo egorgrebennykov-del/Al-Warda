@@ -379,7 +379,6 @@ export default function DeliveryPointModal({
               <div className="dp-modal__verified-preview">
                 <div className="dp-modal__verified-top">
                   <strong>{verifiedCandidate.delivery_office_name}</strong>
-                  <span className="dp-modal__verified-badge">✓ {txt.verifiedBadge}</span>
                 </div>
                 <p className="dp-modal__verified-addr">{verifiedCandidate.delivery_full_address}</p>
                 <div className="dp-modal__verified-meta">

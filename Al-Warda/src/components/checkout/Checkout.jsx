@@ -1474,9 +1474,6 @@ export default function Checkout() {
                               <span className="checkout__office-service">
                                 {activePickupPoint.delivery_service_name}
                               </span>
-                              <span className="checkout__office-verified">
-                                ✓ {language === "bg" ? "Потвърден" : language === "ru" ? "Подтверждён" : "Verified"}
-                              </span>
                             </div>
                             <strong className="checkout__office-name">
                               {activePickupPoint.delivery_office_name}
