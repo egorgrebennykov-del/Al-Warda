@@ -10,6 +10,7 @@ import {
   sendResendEmail,
   validateEmailAddress,
 } from "./resendEmailService.js";
+import { sendSmtpEmail } from "./smtpEmailService.js";
 
 const PUBLIC_AUTH_TEMPLATES = new Set([
   "registration_verification",
@@ -169,6 +170,19 @@ export async function handleEmailSendRoute(request, env, jsonResponse) {
     }
   }
 
+  // Primary: self-hosted SMTP (no third-party email API). Only available on
+  // the Node.js API server; gracefully skipped on Cloudflare Workers.
+  const smtpResult = await sendSmtpEmail({
+    to: recipient,
+    template,
+    data: templateData,
+    env,
+  });
+  if (smtpResult.success) {
+    return jsonResponse({ success: true, result: smtpResult }, 200);
+  }
+
+  // Fallback: Resend HTTP API.
   const result = await sendResendEmail({
     to: recipient,
     template,
