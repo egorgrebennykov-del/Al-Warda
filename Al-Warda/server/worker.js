@@ -2306,7 +2306,7 @@ export default {
               method: "POST",
               headers: gqlHeaders,
               body: JSON.stringify({
-                query: `mutation LinkGoogleUser($id: uuid!, $changes: app_user_set_input!) {
+                query: `mutation LinkGoogleUser($id: uuid!, $changes: user_set_input!) {
                   update_app_user(where: { id: { _eq: $id } }, _set: $changes) {
                     returning { id firstname lastname email adresses phone status role }
                   }
@@ -2326,7 +2326,7 @@ export default {
               method: "POST",
               headers: gqlHeaders,
               body: JSON.stringify({
-                query: `mutation InsertGoogleUser($obj: app_user_insert_input!) {
+                query: `mutation InsertGoogleUser($obj: user_insert_input!) {
                   insert_app_user_one(object: $obj) {
                     id firstname lastname email adresses phone status role
                   }
