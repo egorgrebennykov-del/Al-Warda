@@ -1428,7 +1428,7 @@ const server = createServer(async (req, res) => {
     try {
       const body = await readJson(req);
       const { text, language } = body || {};
-      const result = await filterInquiryMessageWithAI({ text, language });
+      const result = await filterInquiryMessageWithAI({ text, language, env: process.env });
       respond(res, 200, result);
     } catch (err) {
       respond(res, 500, {

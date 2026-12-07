@@ -311,6 +311,8 @@ export default function MessengerModal({ isOpen, onClose, onUnreadChange }) {
     setSendError("");
     setSending(true);
 
+    let optimisticMsgId = null;
+
     try {
       // 1. AI Pre-filtering & Routing: Check if message is for Al-Warda or prohibited
       const check = await filterInquiryMessage({ text, language });
@@ -344,8 +346,9 @@ export default function MessengerModal({ isOpen, onClose, onUnreadChange }) {
       }
 
       const activeUser = loggedIn ? currentUser || getCookieUser() : null;
+      optimisticMsgId = `opt_${Date.now()}`;
       const optimisticMsg = {
-        id: `opt_${Date.now()}`,
+        id: optimisticMsgId,
         sender: "user",
         senderName: loggedIn
           ? `${activeUser?.firstName || ""} ${activeUser?.lastName || ""}`.trim() ||
@@ -379,6 +382,9 @@ export default function MessengerModal({ isOpen, onClose, onUnreadChange }) {
       }
     } catch (err) {
       console.error("Failed to send message:", err);
+      if (optimisticMsgId) {
+        setMessages((prev) => prev.filter((m) => m.id !== optimisticMsgId));
+      }
       setInputText(text);
       setSendError(err?.message || t("messenger.sendError"));
     } finally {

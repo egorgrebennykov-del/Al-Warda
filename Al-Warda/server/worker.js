@@ -1799,21 +1799,12 @@ export default {
           const body = await request.json().catch(() => ({}));
           const { text, language } = body || {};
           const clean = String(text || "").trim();
-          const PROFANITY_RE =
-            /(?:^|[^\p{L}])(сука|суки|бляд\p{L}*|блять|хуй\p{L}*|хуе\p{L}*|пизд\p{L}*|ебат\p{L}*|ебан\p{L}*|нахуй|fuck\p{L}*|bitch\p{L}*|shit\p{L}*|курва|педал\p{L}*)(?:$|[^\p{L}])/iu;
-          if (PROFANITY_RE.test(clean)) {
-            const langKey = String(language || "bg").toLowerCase().slice(0, 2);
-            const reasonMap = {
-              bg: "Моля, използвайте учтив тон. Съобщението не беше изпратено.",
-              ru: "Пожалуйста, используйте вежливый тон. Сообщение не отправлено.",
-              ro: "Vă rugăm să folosiți un ton politicos. Mesajul nu a fost trimis.",
-              el: "Παρακαλούμε χρησιμοποιήστε ευγενικό τόνο. Το μήνυμα δεν στάλθηκε.",
-              hu: "Kérjük, használjon udvarias hangnemet. Az üzenet nem lett elküldve.",
-              en: "Please keep the conversation polite. The message was not sent.",
-            };
-            return jsonResponse({ allowed: false, reason: reasonMap[langKey] || reasonMap.en });
-          }
-          const result = await filterInquiryMessageWithAI({ text: clean, language });
+          const mergedEnv = { ...(workerEnv || {}), ...(env || {}) };
+          const result = await filterInquiryMessageWithAI({
+            text: clean,
+            language: language || "bg",
+            env: mergedEnv,
+          });
           return jsonResponse(result);
         } catch (err) {
           return jsonResponse({ allowed: false, message: err.message }, 500);
@@ -2019,18 +2010,16 @@ export default {
             if (!cleanText) {
               return jsonResponse({ error: "Message cannot be empty" }, 400);
             }
-            const PROFANITY_RE =
-              /(?:^|[^\p{L}])(сука|суки|бляд\p{L}*|блять|хуй\p{L}*|хуе\p{L}*|пизд\p{L}*|ебат\p{L}*|ебан\p{L}*|нахуй|fuck\p{L}*|bitch\p{L}*|shit\p{L}*|курва|педал\p{L}*)(?:$|[^\p{L}])/iu;
-            if (PROFANITY_RE.test(cleanText)) {
-              const reasonMap = {
-                bg: "Моля, използвайте учтив тон. Съобщението не беше изпратено.",
-                ru: "Пожалуйста, используйте вежливый тон. Сообщение не отправлено.",
-                ro: "Vă rugăm să folosiți un ton politicos. Mesajul nu a fost trimis.",
-                el: "Παρακαλούμε χρησιμοποιήστε ευγενικό τόνο. Το μήνυμα δεν στάλθηκε.",
-                hu: "Kérjük, használjon udvarias hangnemet. Az üzenet nem lett elküldve.",
-                en: "Please keep the conversation polite. The message was not sent.",
-              };
-              return jsonResponse({ error: reasonMap[langKey] || reasonMap.en }, 400);
+            const moderation = await filterInquiryMessageWithAI({
+              text: cleanText,
+              language: langKey,
+              env: mergedEnv,
+            });
+            if (!moderation?.allowed) {
+              return jsonResponse(
+                { error: moderation?.reason || "Please keep the conversation polite." },
+                400,
+              );
             }
 
             const inquiry = await resolveCallerInquiry(String(body?.inquiryId || ""));

@@ -26,8 +26,10 @@ function resolveCustomerPriceEur(perfume, language = "") {
 
 const DEFAULT_API_KEY = "";
 
-export function getGeminiApiKey() {
+export function getGeminiApiKey(env = null) {
   return (
+    env?.GEMINI_API_KEY ||
+    env?.VITE_GEMINI_API_KEY ||
     globalThis.process?.env?.GEMINI_API_KEY ||
     globalThis.process?.env?.VITE_GEMINI_API_KEY ||
     (typeof import.meta !== "undefined" && import.meta.env?.VITE_GEMINI_API_KEY) ||
@@ -2348,15 +2350,171 @@ function generateConversationalFallback(q, isRu) {
 // ============================================================================
 // 8. SUPPORTING UTILITIES
 // ============================================================================
-export async function filterInquiryMessageWithAI({ text, language = "ru" }) {
-  const clean = (text || "").trim();
+const MODERATION_EMPTY_MESSAGES = {
+  ru: "Сообщение не может быть пустым.",
+  bg: "Съобщението не може да бъде празно.",
+  ro: "Mesajul nu poate fi gol.",
+  el: "Το μήνυμα δεν μπορεί να είναι κενό.",
+  hu: "Az üzenet nem lehet üres.",
+  en: "Message cannot be empty.",
+};
+
+const MODERATION_BLOCKED_MESSAGES = {
+  ru: "Пожалуйста, соблюдайте вежливый тон и пишите по теме бутика Al-Warda. Сообщение не отправлено.",
+  bg: "Моля, спазвайте учтив тон и пишете по темата на бутика Al-Warda. Съобщението не беше изпратено.",
+  ro: "Vă rugăm să păstrați un ton politicos și să scrieți despre subiectele buticului Al-Warda. Mesajul nu a fost trimis.",
+  el: "Παρακαλούμε διατηρήστε ευγενικό τόνο και γράψτε σχετικά με την μπουτίκ Al-Warda. Το μήνυμα δεν στάλθηκε.",
+  hu: "Kérjük, tartsa be az udvarias hangnemet, és az Al-Warda butikkal kapcsolatban írjon. Az üzenet nem lett elküldve.",
+  en: "Please keep the conversation polite and relevant to Al-Warda Parfumes. The message was not sent.",
+};
+
+const MODERATION_LANG_NAMES = {
+  ru: "Russian",
+  bg: "Bulgarian",
+  ro: "Romanian",
+  el: "Greek",
+  hu: "Hungarian",
+  en: "English",
+};
+
+const HARD_PROFANITY_OR_EXPLICIT_RE =
+  /(?:^|[^\p{L}])(сука|суки|сучка\p{L}*|бляд\p{L}*|блять|хуй\p{L}*|хуе\p{L}*|хуя\p{L}*|пизд\p{L}*|ебат\p{L}*|ебан\p{L}*|ебал\p{L}*|нахуй|мудак\p{L}*|гандон\p{L}*|шлюх\p{L}*|проститут\p{L}*|порно\p{L}*|минет\p{L}*|дроч\p{L}*|трахн\p{L}*|fuck\p{L}*|bitch\p{L}*|shit\p{L}*|porn\p{L}*|pussy|cock|dick|whore|slut|курва|курви|педал\p{L}*|путка\p{L}*|шибан\p{L}*|pula|muie|kurva|geci|μαλακ\p{L}*)(?:$|[^\p{L}])/iu;
+
+const STANDALONE_EXPLICIT_RE =
+  /^\s*(?:секс|секса|сексом|сексу|sex|seks|porn|porno|порно|nudes?|сиськи|титьки|член|вагина|интим)\s*[!?.]*\s*$/iu;
+
+const MODERATION_MODELS = GEMINI_MODELS;
+
+const INQUIRY_MODERATION_SYSTEM_PROMPT = `You are a strict content moderation AI for the customer support chat of Al-Warda Parfumes (a luxury Arabian & niche perfume boutique).
+Analyze the user's message in ANY language (Russian, Bulgarian, English, Romanian, Greek, Hungarian, transliteration, slang, obfuscated spelling like "с*кс" or "б л я", or emojis).
+
+Respond ONLY with a valid JSON object:
+{"allowed": boolean, "category": "ok" | "profanity" | "sexual" | "harassment" | "hate" | "spam", "reason": string}
+
+Rules:
+- Set "allowed": false if the message contains:
+  1. Sexual, erotic, obscene, vulgar, or adult content (e.g. "секс", "хочу секса", flirting, dating/hookup propositions, sexual innuendo, anatomical vulgarities).
+  2. Profanity, swearing, curses, slurs, insults, aggression, harassment, threats, or hate speech (even masked with symbols, spaces, or transliteration).
+  3. Trolling, malicious links, scams, or obvious gibberish/keyboard-smash spam.
+- Set "allowed": true if the message is:
+  1. A normal polite greeting or short courtesy ("Привет", "Здравствуйте", "Здравейте", "Hello", "Спасибо", "Добрый день").
+  2. Any legitimate inquiry about perfumes, fragrance notes (including describing a perfume style like "чувственный/сексуальный аромат" or "212 Sexy"), prices, orders, shipping, returns, payment, authenticity, website issues, or business cooperation.
+- When "allowed": false, set "reason" to a brief, polite 1-sentence explanation in the requested UI language asking the user to keep the chat respectful and relevant to Al-Warda Parfumes.
+- When "allowed": true, set "category": "ok" and "reason": "".`;
+
+export async function filterInquiryMessageWithAI({ text, language = "ru", env = null }) {
+  const clean = String(text || "").trim();
+  const langKey = String(language || "ru").toLowerCase().slice(0, 2);
+  const defaultBlockedReason = MODERATION_BLOCKED_MESSAGES[langKey] || MODERATION_BLOCKED_MESSAGES.en;
+
   if (!clean) {
     return {
       allowed: false,
-      reason: language === "ru" ? "Сообщение не может быть пустым." : "Message cannot be empty.",
+      category: "empty",
+      reason: MODERATION_EMPTY_MESSAGES[langKey] || MODERATION_EMPTY_MESSAGES.en,
+      redirectToWarda: false,
     };
   }
-  return { allowed: true, redirectToWarda: false };
+
+  // Layer 1: Instant deterministic guard for unambiguous profanity / standalone explicit terms
+  if (HARD_PROFANITY_OR_EXPLICIT_RE.test(clean) || STANDALONE_EXPLICIT_RE.test(clean)) {
+    return {
+      allowed: false,
+      category: "inappropriate",
+      reason: defaultBlockedReason,
+      redirectToWarda: false,
+    };
+  }
+
+  // Layer 2: Gemini AI semantic moderation (handles nuance, context, obfuscation, all languages)
+  const apiKey = getGeminiApiKey(env);
+  if (!apiKey || isExternalAiDisabled(env)) {
+    return { allowed: true, category: "ok", redirectToWarda: false };
+  }
+
+  const safeText = redactPiiForExternalAi(clean).slice(0, 1200);
+  const targetLangName = MODERATION_LANG_NAMES[langKey] || "English";
+  const prompt = `UI Language for "reason": ${targetLangName} (${langKey})\nCustomer message:\n"""${safeText}"""`;
+
+  for (const model of MODERATION_MODELS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const payload = {
+        systemInstruction: { parts: [{ text: INQUIRY_MODERATION_SYSTEM_PROMPT }] },
+        contents: [{ role: "user", parts: [{ text: prompt }] }],
+        generationConfig: {
+          responseMimeType: "application/json",
+          maxOutputTokens: 160,
+          temperature: 0,
+        },
+        safetySettings: [
+          { category: "HARM_CATEGORY_HARASSMENT", threshold: "BLOCK_NONE" },
+          { category: "HARM_CATEGORY_HATE_SPEECH", threshold: "BLOCK_NONE" },
+          { category: "HARM_CATEGORY_SEXUALLY_EXPLICIT", threshold: "BLOCK_NONE" },
+          { category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_NONE" },
+        ],
+      };
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        continue;
+      }
+
+      const data = await res.json().catch(() => null);
+      if (data?.promptFeedback?.blockReason) {
+        return {
+          allowed: false,
+          category: "safety_blocked",
+          reason: defaultBlockedReason,
+          redirectToWarda: false,
+        };
+      }
+
+      const candidate = data?.candidates?.[0];
+      if (candidate?.finishReason === "SAFETY") {
+        return {
+          allowed: false,
+          category: "safety_blocked",
+          reason: defaultBlockedReason,
+          redirectToWarda: false,
+        };
+      }
+
+      const rawText = candidate?.content?.parts?.[0]?.text;
+      if (!rawText) continue;
+
+      const cleanJson = rawText.replace(/^[\s\S]*?\{/, "{").replace(/\}[^\}]*?$/, "}");
+      const parsed = JSON.parse(cleanJson);
+      if (typeof parsed?.allowed === "boolean") {
+        if (!parsed.allowed) {
+          return {
+            allowed: false,
+            category: String(parsed.category || "inappropriate"),
+            reason:
+              typeof parsed.reason === "string" && parsed.reason.trim()
+                ? parsed.reason.trim()
+                : defaultBlockedReason,
+            redirectToWarda: false,
+          };
+        }
+        return { allowed: true, category: "ok", redirectToWarda: false };
+      }
+    } catch {
+      continue;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return { allowed: true, category: "ok", redirectToWarda: false };
 }
 
 export async function translateWardaDialog({ messages, targetLanguage = "ru" } = {}) {
