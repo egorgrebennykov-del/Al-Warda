@@ -23,42 +23,36 @@ const GENDER_COPY = {
     optional: "необязательно",
     female: "Женский",
     male: "Мужской",
-    hint: "Поможет ИИ-ассистентке Ясмин точнее подбирать ароматы для вас",
   },
   bg: {
     label: "Пол",
     optional: "по избор",
     female: "Жена",
     male: "Мъж",
-    hint: "Помага на AI асистентката Ясмин да препоръчва по-точни аромати за вас",
   },
   en: {
     label: "Gender",
     optional: "optional",
     female: "Female",
     male: "Male",
-    hint: "Helps our AI assistant Yasmin tailor fragrance recommendations for you",
   },
   ro: {
     label: "Gen",
     optional: "opțional",
     female: "Feminin",
     male: "Masculin",
-    hint: "O ajută pe asistenta AI Yasmin să vă recomande parfumuri potrivite",
   },
   el: {
     label: "Φύλο",
     optional: "προαιρετικό",
     female: "Γυναίκα",
     male: "Άνδρας",
-    hint: "Βοηθά τη βοηθό AI Yasmin να προτείνει αρώματα που σας ταιριάζουν",
   },
   hu: {
     label: "Nem",
     optional: "nem kötelező",
     female: "Nő",
     male: "Férfi",
-    hint: "Segít Yasmin AI asszisztensünknek pontosabb parfümöket ajánlani Önnek",
   },
 };
 
@@ -412,7 +406,6 @@ export default function SignUp({ onLogin, onClose }) {
                   {genderCopy.male}
                 </button>
               </div>
-              <p className="signup__gender-hint">{genderCopy.hint}</p>
             </div>
             <div>
               <label htmlFor="signup-email" className="login__label">
