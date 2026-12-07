@@ -9,7 +9,7 @@
  */
 
 export const RESEND_API_URL = "https://api.resend.com/emails";
-export const DEFAULT_RESEND_FROM = "Al-Warda Parfumes <alwardaperf@gmail.com>";
+export const DEFAULT_RESEND_FROM = "Al-Warda Parfumes <onboarding@resend.dev>";
 export const TEST_RESEND_FROM = "Al-Warda Parfumes <onboarding@resend.dev>";
 export const DEFAULT_RESEND_REPLY_TO = "alwardaperf@gmail.com";
 export const TEST_RESEND_RECIPIENT = "delivered@resend.dev";
