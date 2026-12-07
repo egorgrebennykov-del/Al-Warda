@@ -195,12 +195,6 @@ export default function SignUp({ onLogin, onClose }) {
       showValidationTooltip(document.getElementById("signup-first-name"), msg);
       return;
     }
-    if (!form.lastName.trim()) {
-      const msg = t("auth.lastNameRequired");
-      setError(msg);
-      showValidationTooltip(document.getElementById("signup-last-name"), msg);
-      return;
-    }
     if (!phone.trim()) {
       const msg = t("checkout.phoneRequired");
       setError(msg);
@@ -360,7 +354,8 @@ export default function SignUp({ onLogin, onClose }) {
             </div>
             <div>
               <label htmlFor="signup-last-name" className="login__label">
-                {t("auth.lastName")}
+                {t("auth.lastName")}{" "}
+                <span className="signup__optional-tag">({genderCopy.optional})</span>
               </label>
               <input
                 type="text"
@@ -369,7 +364,6 @@ export default function SignUp({ onLogin, onClose }) {
                 className="login__input"
                 autoComplete="family-name"
                 maxLength={100}
-                required
                 {...field("lastName")}
               />
             </div>
