@@ -276,7 +276,7 @@ async function fetchProductForSeo(slugOrId, env) {
       },
       body: JSON.stringify({
         query: numericId
-          ? `query SeoProduct($slug: String!, $id: Int!) {
+          ? `query SeoProduct($slug: String!, $id: bigint!) {
               stocks(where: { _or: [{ slug: { _eq: $slug } }, { id: { _eq: $id } }] }, limit: 1) {
                 id slug name title brand price currency image description in_stock info
               }

@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { Component, lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   Routes,
   Route,
@@ -82,27 +82,111 @@ const loadNotFound = () => import("./components/notfound/NotFound");
 const loadWardaAssistant = () => import("./components/warda/WardaAssistant");
 const loadLegalPage = () => import("./components/legal/LegalPage");
 
-const Featured = lazy(loadFeatured);
-const Sets = lazy(loadSets);
-const About = lazy(loadAbout);
-const Discount = lazy(loadDiscount);
-const NewBooks = lazy(loadNewBooks);
-const Testimonial = lazy(loadTestimonial);
-const Contacts = lazy(loadContacts);
-const Cart = lazy(loadCart);
-const Favorites = lazy(loadFavorites);
-const Checkout = lazy(loadCheckout);
-const SearchResults = lazy(loadSearchResults);
-const BookDetails = lazy(loadBookDetails);
-const Profile = lazy(loadProfile);
-const Orders = lazy(loadOrders);
-const Privileged = lazy(loadPrivileged);
-const Login = lazy(loadLogin);
-const SignUp = lazy(loadSignUp);
-const Join = lazy(loadJoin);
-const NotFound = lazy(loadNotFound);
-const WardaAssistant = lazy(loadWardaAssistant);
-const LegalPage = lazy(loadLegalPage);
+const CHUNK_RELOAD_KEY = "warda_chunk_reload_at";
+
+function isChunkLoadError(err) {
+  const msg = String(err?.message || err || "");
+  return /dynamically imported module|importing a module script failed|loading chunk|failed to fetch/i.test(
+    msg,
+  );
+}
+
+function lazyWithRetry(loader) {
+  return lazy(() =>
+    loader().catch((err) => {
+      if (typeof window !== "undefined" && isChunkLoadError(err)) {
+        const lastReload = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || "0");
+        if (!lastReload || Date.now() - lastReload > 15_000) {
+          sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+          window.location.reload();
+          return new Promise(() => {});
+        }
+      }
+      throw err;
+    }),
+  );
+}
+
+class RouteErrorBoundary extends Component {
+  constructor(props) {
+    super(props);
+    this.state = { hasError: false };
+  }
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch(err) {
+    if (typeof window !== "undefined" && isChunkLoadError(err)) {
+      const lastReload = Number(sessionStorage.getItem(CHUNK_RELOAD_KEY) || "0");
+      if (!lastReload || Date.now() - lastReload > 15_000) {
+        sessionStorage.setItem(CHUNK_RELOAD_KEY, String(Date.now()));
+        window.location.reload();
+      }
+    }
+  }
+
+  componentDidUpdate(prevProps) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false });
+    }
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <div
+          className="container"
+          style={{
+            minHeight: "55vh",
+            display: "flex",
+            flexDirection: "column",
+            alignItems: "center",
+            justifyContent: "center",
+            gap: "1rem",
+            textAlign: "center",
+            padding: "3rem 1rem",
+          }}
+        >
+          <p style={{ color: "#e8dcc8", margin: 0 }}>
+            Страница обновилась. Нажмите, чтобы загрузить актуальную версию.
+          </p>
+          <button
+            type="button"
+            className="button"
+            onClick={() => window.location.reload()}
+          >
+            Обновить страницу
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
+const Featured = lazyWithRetry(loadFeatured);
+const Sets = lazyWithRetry(loadSets);
+const About = lazyWithRetry(loadAbout);
+const Discount = lazyWithRetry(loadDiscount);
+const NewBooks = lazyWithRetry(loadNewBooks);
+const Testimonial = lazyWithRetry(loadTestimonial);
+const Contacts = lazyWithRetry(loadContacts);
+const Cart = lazyWithRetry(loadCart);
+const Favorites = lazyWithRetry(loadFavorites);
+const Checkout = lazyWithRetry(loadCheckout);
+const SearchResults = lazyWithRetry(loadSearchResults);
+const BookDetails = lazyWithRetry(loadBookDetails);
+const Profile = lazyWithRetry(loadProfile);
+const Orders = lazyWithRetry(loadOrders);
+const Privileged = lazyWithRetry(loadPrivileged);
+const Login = lazyWithRetry(loadLogin);
+const SignUp = lazyWithRetry(loadSignUp);
+const Join = lazyWithRetry(loadJoin);
+const NotFound = lazyWithRetry(loadNotFound);
+const WardaAssistant = lazyWithRetry(loadWardaAssistant);
+const LegalPage = lazyWithRetry(loadLegalPage);
 
 function DeferredWardaAssistant() {
   const [ready, setReady] = useState(false);
@@ -456,6 +540,7 @@ function App() {
           <SmallAnnouncements items={announcements} />
         </div>
       )}
+      <RouteErrorBoundary resetKey={`${location.pathname}${location.search}`}>
       <Suspense
         fallback={
           <div className="app-route-loader" role="status" aria-live="polite">
@@ -615,6 +700,7 @@ function App() {
           <Route path="*" element={<NotFound />} />
         </Routes>
       </Suspense>
+      </RouteErrorBoundary>
 
       <main className="main"></main>
       <DeferredWardaAssistant />
