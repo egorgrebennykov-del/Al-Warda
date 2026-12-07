@@ -222,20 +222,47 @@ export default function SignUp({ onLogin, onClose }) {
     try {
       await checkEmailAvailable(form.email);
       const code = generateVerificationCode();
-      await sendVerificationCodeEmail({
-        email: form.email,
-        code,
-        purpose: "signup",
-        firstName: form.firstName,
-        language,
-      });
-      setExpectedCode(code);
-      setVerificationCode("");
-      setStep("verify");
-      setInfoMessage(
-        t("auth.signupCodeSent").replace("{email}", form.email.trim()),
-      );
-      hideValidationTooltip();
+      try {
+        await sendVerificationCodeEmail({
+          email: form.email,
+          code,
+          purpose: "signup",
+          firstName: form.firstName,
+          language,
+        });
+        setExpectedCode(code);
+        setVerificationCode("");
+        setStep("verify");
+        setInfoMessage(
+          t("auth.signupCodeSent").replace("{email}", form.email.trim()),
+        );
+        hideValidationTooltip();
+      } catch (emailErr) {
+        if (emailErr?.code === "EMAIL_NOT_CONFIGURED") {
+          const selectedCountry =
+            countries.find((c) => c.iso2 === countryIso) ||
+            countries.find((c) => c.iso2 === "IT") ||
+            countries[0];
+          const fullPhone = `${selectedCountry.dialCode} ${phone.trim()}`;
+          await authRegister({
+            firstName: form.firstName,
+            lastName: form.lastName,
+            email: form.email,
+            password: form.password,
+            phone: fullPhone,
+            gender: form.gender || null,
+          });
+          hideValidationTooltip();
+          const destination = params.get("redirect");
+          navigate(
+            destination?.startsWith("/") && !destination.startsWith("//")
+              ? destination
+              : "/",
+          );
+          return;
+        }
+        throw emailErr;
+      }
     } catch (err) {
       const msg = translateAuthError(err.message);
       setError(msg);

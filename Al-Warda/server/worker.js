@@ -2105,13 +2105,15 @@ export default {
       }
 
       if (method === "POST" && pathname === "/api/email/send") {
-        return handleEmailSendRoute(request, env, jsonResponse);
+        const mergedEmailEnv = { ...(workerEnv || {}), ...(env || {}) };
+        return handleEmailSendRoute(request, mergedEmailEnv, jsonResponse);
       }
 
       if (method === "POST" && pathname === "/api/email/test") {
         const adminCheck = await requireAdminSession(request, env);
         if (adminCheck.response) return adminCheck.response;
-        return handleEmailTestRoute(request, env, jsonResponse);
+        const mergedEmailEnv = { ...(workerEnv || {}), ...(env || {}) };
+        return handleEmailTestRoute(request, mergedEmailEnv, jsonResponse);
       }
 
       if (method === "POST" && pathname === "/api/send-inquiry-email") {

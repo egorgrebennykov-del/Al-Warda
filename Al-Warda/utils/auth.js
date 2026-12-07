@@ -284,13 +284,21 @@ export async function sendVerificationCodeEmail({
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(
-      data?.message ||
-        data?.error ||
-        (isRu
-          ? "Не удалось отправить код подтверждения на email"
-          : "Could not send verification code to email"),
+    const rawErr = String(data?.message || data?.error || "");
+    const isNotConfigured =
+      res.status === 503 || /RESEND_API_KEY/i.test(rawErr);
+    const err = new Error(
+      isNotConfigured
+        ? isRu
+          ? "Сервис отправки писем временно недоступен"
+          : "Email service is temporarily unavailable"
+        : rawErr ||
+            (isRu
+              ? "Не удалось отправить код подтверждения на email"
+              : "Could not send verification code to email"),
     );
+    if (isNotConfigured) err.code = "EMAIL_NOT_CONFIGURED";
+    throw err;
   }
   return { success: true, provider: "resend" };
 }
