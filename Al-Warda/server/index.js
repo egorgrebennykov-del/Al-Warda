@@ -28,6 +28,8 @@ import {
 } from "./wardaAssistantService.js";
 import { sendGuestInquiryEmail } from "./emailService.js";
 import { handleEmailSendRoute, handleEmailTestRoute } from "./emailRoutes.js";
+import { bumpEmailUsage } from "./resendEmailService.js";
+import { buildServicesUsage } from "./servicesUsage.js";
 import {
   syncPerfumeCatalog,
   executeCatalogActionById,
@@ -1353,6 +1355,40 @@ const server = createServer(async (req, res) => {
       respond(res, response.status, data);
     } catch (err) {
       respond(res, 500, { error: err.message });
+    }
+    return;
+  }
+
+  // Client-side EmailJS usage counter (local dev: no KV, best-effort no-op)
+  if (req.method === "POST" && pathname === "/api/email/log-usage") {
+    try {
+      const body = await readJson(req);
+      const provider = String(body?.provider || "").trim().toLowerCase();
+      if (!["emailjs", "resend", "smtp"].includes(provider)) {
+        respond(res, 400, { ok: false, error: "Unknown provider" }, req);
+        return;
+      }
+      const tracked = await bumpEmailUsage(process.env, provider);
+      respond(res, 200, { ok: true, tracked }, req);
+    } catch (err) {
+      respond(res, 500, { ok: false, error: err.message }, req);
+    }
+    return;
+  }
+
+  // Privileged "services & quotas" panel
+  if (req.method === "GET" && pathname === "/api/services/usage") {
+    try {
+      const request = await localWebRequest(req, readRawBody);
+      const auth = await requirePrivilegedUser(request, process.env);
+      if (auth.response) {
+        respond(res, auth.response.status, await auth.response.json(), req);
+        return;
+      }
+      const data = await buildServicesUsage(process.env);
+      respond(res, 200, data, req);
+    } catch (err) {
+      respond(res, 500, { error: err.message }, req);
     }
     return;
   }

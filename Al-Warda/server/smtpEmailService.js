@@ -9,7 +9,7 @@
  * gracefully reports itself as unavailable there and the email route falls
  * back to the HTTP email provider.
  */
-import { renderEmailTemplate } from "./resendEmailService.js";
+import { bumpEmailUsage, renderEmailTemplate } from "./resendEmailService.js";
 
 let nodemailerPromise = null;
 
@@ -65,6 +65,7 @@ export async function sendSmtpEmail({ to, template, data = {}, env = {} }) {
       html: rendered.html,
       text: rendered.text,
     });
+    bumpEmailUsage(env, "smtp").catch(() => {});
     return { success: true, provider: "smtp", messageId: info.messageId };
   } catch (err) {
     return {

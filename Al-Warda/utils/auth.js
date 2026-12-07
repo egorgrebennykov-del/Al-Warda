@@ -360,6 +360,18 @@ async function getEmailJs() {
   return mod.default || mod;
 }
 
+// Best-effort: report a successful client-side EmailJS send to the Worker so
+// the privileged "services & quotas" panel can count remaining free quota.
+function logEmailUsage(provider) {
+  if (typeof window === "undefined") return;
+  fetch("/api/email/log-usage", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ provider }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
 export async function sendVerificationCodeEmail({
   email,
   code,
@@ -414,6 +426,7 @@ export async function sendVerificationCodeEmail({
           await emailjs.send(serviceId, EMAILJS_TEMPLATE_ID, templateParams, {
             publicKey: EMAILJS_PUBLIC_KEY,
           });
+          logEmailUsage("emailjs");
           return { success: true, provider: "emailjs" };
         } catch (err) {
           console.warn(

@@ -539,6 +539,31 @@ export async function logEmailDelivery(
 }
 
 /**
+ * Best-effort monthly usage counter for email providers.
+ *
+ * Counters live in Cloudflare KV (`SESSION_REVOCATION_KV`) under
+ * `email-usage:{YYYY-MM}:{provider}`. When KV is unavailable (local Node
+ * server), the counter is a no-op so the privileged usage panel simply
+ * reports what the production Worker has recorded.
+ */
+export async function bumpEmailUsage(env, provider) {
+  const kv = env?.SESSION_REVOCATION_KV;
+  if (!kv || typeof kv.get !== "function" || typeof kv.put !== "function") {
+    return { tracked: false, reason: "no_kv" };
+  }
+  const now = new Date();
+  const monthKey = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, "0")}`;
+  const key = `email-usage:${monthKey}:${String(provider || "unknown")}`;
+  try {
+    const current = parseInt((await kv.get(key)) || "0", 10) || 0;
+    await kv.put(key, String(current + 1), { expirationTtl: 60 * 24 * 3600 });
+    return { tracked: true, key, used: current + 1 };
+  } catch {
+    return { tracked: false, reason: "kv_error" };
+  }
+}
+
+/**
  * Send a structured template email via the official Resend REST API.
  */
 export async function sendResendEmail({
@@ -683,6 +708,7 @@ export async function sendResendEmail({
         env,
       );
     }
+    bumpEmailUsage(env, "resend").catch(() => {});
     return {
       success: true,
       provider: "resend",

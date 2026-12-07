@@ -654,7 +654,8 @@ import {
 } from "./wardaAssistantService.js";
 import { sendGuestInquiryEmail } from "./emailService.js";
 import { handleEmailSendRoute, handleEmailTestRoute } from "./emailRoutes.js";
-import { sendResendEmail } from "./resendEmailService.js";
+import { bumpEmailUsage, sendResendEmail } from "./resendEmailService.js";
+import { buildServicesUsage } from "./servicesUsage.js";
 import {
   getProductImageQueueStatus,
   deleteFailedProductItems,
@@ -2219,6 +2220,26 @@ export default {
       if (method === "POST" && pathname === "/api/email/send") {
         const mergedEmailEnv = { ...(workerEnv || {}), ...(env || {}) };
         return handleEmailSendRoute(request, mergedEmailEnv, jsonResponse);
+      }
+
+      if (method === "POST" && pathname === "/api/email/log-usage") {
+        try {
+          const body = await request.json().catch(() => ({}));
+          const provider = String(body?.provider || "").trim().toLowerCase();
+          if (!["emailjs", "resend", "smtp"].includes(provider)) {
+            return jsonResponse({ ok: false, error: "Unknown provider" }, 400);
+          }
+          const tracked = await bumpEmailUsage(env, provider);
+          return jsonResponse({ ok: true, tracked });
+        } catch {
+          return jsonResponse({ ok: false, error: "Failed to record usage" }, 500);
+        }
+      }
+
+      if (method === "GET" && pathname === "/api/services/usage") {
+        const adminCheck = await requireAdminSession(request, env);
+        if (adminCheck.response) return adminCheck.response;
+        return jsonResponse(await buildServicesUsage(env));
       }
 
       if (method === "POST" && pathname === "/api/email/test") {

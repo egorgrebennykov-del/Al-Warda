@@ -300,6 +300,31 @@ export default function Privileged() {
   const [orderStatusFilter, setOrderStatusFilter] = useState("all");
   const [actionNotice, setActionNotice] = useState(null);
   const [openCellPopover, setOpenCellPopover] = useState(null); // { id, field }
+  const [servicesUsage, setServicesUsage] = useState(null);
+  const [servicesError, setServicesError] = useState(null);
+
+  useEffect(() => {
+    if (!isPrivilegedUser || activeSection !== "services") return;
+    let cancelled = false;
+    setServicesError(null);
+    fetch("/api/services/usage", { credentials: "include" })
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+        return data;
+      })
+      .then((data) => {
+        if (!cancelled) setServicesUsage(data);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setServicesError(err?.message || "Failed to load services");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isPrivilegedUser, activeSection]);
 
   // Create user modal state
   const [showCreateUserModal, setShowCreateUserModal] = useState(false);
@@ -1849,6 +1874,10 @@ export default function Privileged() {
     0,
   );
 
+  const servicesAlertCount = (servicesUsage?.services || []).filter(
+    (s) => s.status === "warning" || s.status === "critical",
+  ).length;
+
   const filteredInquiries = inquiries.filter((inq) => {
     const info = inq.interlocutors_info || {};
     const isGuest = Boolean(info.isGuest);
@@ -2191,6 +2220,29 @@ export default function Privileged() {
         >
           <i className="ri-settings-3-line" />
           <span>{language === "ru" ? "Прочее" : "Other"}</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSection === "services"}
+          className={`privileged__nav-btn ${activeSection === "services" ? "privileged__nav-btn--active" : ""}`}
+          onClick={() => setActiveSection("services")}
+        >
+          <i className="ri-dashboard-3-line" />
+          <span>{language === "ru" ? "Сервисы и лимиты" : "Services & limits"}</span>
+          {servicesAlertCount > 0 && (
+            <span
+              className="privileged__unread-indicator privileged__unread-indicator--warn"
+              title={
+                language === "ru"
+                  ? "Есть сервисы, близкие к лимиту"
+                  : "Some services are near their limit"
+              }
+            >
+              !
+            </span>
+          )}
         </button>
       </div>
 
@@ -6372,6 +6424,137 @@ export default function Privileged() {
                 </button>
               </div>
             </form>
+          </div>
+        )}
+        {activeSection === "services" && (
+          <div className="privileged__panel">
+            <div className="privileged__panel-header">
+              <div>
+                <h2 className="privileged__panel-title">
+                  <i className="ri-dashboard-3-line" />
+                  {language === "ru"
+                    ? "Сервисы и лимиты"
+                    : "Services & limits"}
+                </h2>
+                <p className="privileged__stats-text">
+                  {language === "ru"
+                    ? "Сторонние сервисы, которые использует сайт, и остаток их бесплатных лимитов."
+                    : "Third-party services used by the site and their remaining free limits."}
+                </p>
+              </div>
+            </div>
+
+            {servicesError && (
+              <div className="privileged__banner privileged__banner--danger">
+                <i className="ri-error-warning-line" />
+                <span>
+                  {language === "ru"
+                    ? `Не удалось загрузить данные о сервисах: ${servicesError}`
+                    : `Failed to load services data: ${servicesError}`}
+                </span>
+              </div>
+            )}
+
+            {servicesAlertCount > 0 && (
+              <div className="privileged__banner privileged__banner--warn">
+                <i className="ri-alert-line" />
+                <span>
+                  {language === "ru"
+                    ? `Внимание: ${servicesAlertCount} сервис(а/ов) близки к исчерпанию лимита.`
+                    : `Attention: ${servicesAlertCount} service(s) are close to their limit.`}
+                </span>
+              </div>
+            )}
+
+            {!servicesUsage && !servicesError && (
+              <div className="privileged__spinner-wrap">
+                <div className="privileged__spinner" />
+                <p>
+                  {language === "ru"
+                    ? "Загрузка сервисов..."
+                    : "Loading services..."}
+                </p>
+              </div>
+            )}
+
+            {servicesUsage && (
+              <div className="privileged__services-grid">
+                {servicesUsage.services.map((svc) => {
+                  const statusLabel =
+                    svc.status === "critical"
+                      ? language === "ru"
+                        ? "Исчерпан"
+                        : "Exhausted"
+                      : svc.status === "warning"
+                        ? language === "ru"
+                          ? "Мало осталось"
+                          : "Low"
+                        : svc.status === "ok"
+                          ? language === "ru"
+                            ? "В норме"
+                            : "OK"
+                          : language === "ru"
+                            ? "Инфо"
+                            : "Info";
+                  const pct =
+                    svc.limit && typeof svc.used === "number"
+                      ? Math.min(100, Math.round((svc.used / svc.limit) * 100))
+                      : null;
+                  const categoryLabel =
+                    language === "ru"
+                      ? {
+                          email: "Email",
+                          hosting: "Хостинг",
+                          database: "База данных",
+                          ai: "ИИ",
+                          payments: "Платежи",
+                          auth: "Авторизация",
+                        }[svc.category] || svc.category
+                      : svc.category;
+                  return (
+                    <div
+                      key={svc.id}
+                      className={`privileged__service-card privileged__service-card--${svc.status}`}
+                    >
+                      <div className="privileged__service-card-head">
+                        <strong>{svc.name}</strong>
+                        <span
+                          className={`privileged__service-status privileged__service-status--${svc.status}`}
+                        >
+                          {statusLabel}
+                        </span>
+                      </div>
+                      <div className="privileged__service-meta">
+                        <span>{categoryLabel}</span>
+                        {svc.limit != null && (
+                          <span>
+                            {svc.used ?? 0} / {svc.limit}{" "}
+                            {language === "ru" ? "в мес" : "/mo"}
+                          </span>
+                        )}
+                      </div>
+                      <p className="privileged__stats-text">{svc.description}</p>
+                      {pct != null && (
+                        <div className="privileged__service-meter">
+                          <div
+                            className="privileged__service-meter-fill"
+                            style={{ width: `${pct}%` }}
+                          />
+                        </div>
+                      )}
+                      {svc.remaining != null && (
+                        <p className="privileged__stats-text">
+                          {language === "ru"
+                            ? `Осталось: ${svc.remaining}`
+                            : `Remaining: ${svc.remaining}`}
+                        </p>
+                      )}
+                      <p className="privileged__service-note">{svc.note}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </div>
