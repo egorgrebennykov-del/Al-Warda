@@ -342,7 +342,7 @@ const EMAIL_BODY_COPY = {
 const EMAILJS_SERVICE_ID =
   (typeof import.meta !== "undefined" &&
     import.meta.env?.VITE_EMAILJS_SERVICE_ID) ||
-  "default_service";
+  "service_nx7dfot";
 const EMAILJS_TEMPLATE_ID =
   (typeof import.meta !== "undefined" &&
     import.meta.env?.VITE_EMAILJS_TEMPLATE_ID) ||
@@ -352,7 +352,7 @@ const EMAILJS_PUBLIC_KEY =
     import.meta.env?.VITE_EMAILJS_PUBLIC_KEY) ||
   "mq7sRq7QGzp9XQUTh";
 const EMAILJS_CANDIDATE_SERVICES = Array.from(
-  new Set([EMAILJS_SERVICE_ID, "default_service", "service_zzl5x89"]),
+  new Set([EMAILJS_SERVICE_ID, "default_service"]),
 ).filter(Boolean);
 
 async function getEmailJs() {
