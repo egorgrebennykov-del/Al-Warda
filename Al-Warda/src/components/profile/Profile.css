@@ -417,3 +417,58 @@
     transform: rotate(360deg);
   }
 }
+
+/* Profile Self-Edit Form */
+.profile__edit-btn {
+  width: 100%;
+  margin-top: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+}
+
+.profile__edit-form {
+  width: 100%;
+  margin-top: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  text-align: left;
+}
+
+.profile__edit-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.profile__edit-field label {
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: rgba(232, 220, 200, 0.85);
+}
+
+.profile__input-readonly {
+  opacity: 0.58;
+  cursor: not-allowed;
+}
+
+.profile__edit-hint {
+  font-size: 0.75rem;
+  color: rgba(232, 220, 200, 0.55);
+}
+
+.profile__edit-error {
+  margin: 0;
+  color: hsl(0, 72%, 58%);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+.profile__edit-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.65rem;
+  margin-top: 0.35rem;
+}

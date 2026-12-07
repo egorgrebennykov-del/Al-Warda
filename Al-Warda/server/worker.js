@@ -2693,6 +2693,82 @@ export default {
         }
       }
 
+      if ((method === "POST" || method === "PATCH") && pathname === "/api/auth/profile") {
+        try {
+          const session = await getVerifiedSession(request, env);
+          if (!session?.uid) {
+            return jsonResponse({ error: "Unauthorized" }, 401);
+          }
+          const body = await request.json().catch(() => ({}));
+          const firstName = String(body?.firstName || "").trim().slice(0, 100);
+          const lastName = String(body?.lastName || "").trim().slice(0, 100);
+          const rawPhone = String(body?.phone || "").trim().slice(0, 40);
+          const rawGender = String(body?.gender || "").trim().toLowerCase();
+
+          if (!firstName) {
+            return jsonResponse({ error: "First name is required" }, 400);
+          }
+          if (rawGender !== "" && rawGender !== "male" && rawGender !== "female") {
+            return jsonResponse({ error: "Invalid gender value" }, 400);
+          }
+
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+          if (!graphqlUrl || !adminSecret) {
+            return jsonResponse({ error: "Service unavailable" }, 503);
+          }
+
+          // Strictly whitelist self-editable fields: never allow changing email, status, or role here
+          const changes = {
+            firstname: firstName,
+            lastname: lastName || null,
+            gender: rawGender || null,
+            phone: rawPhone ? [rawPhone] : [],
+          };
+
+          const updRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-hasura-admin-secret": adminSecret,
+            },
+            body: JSON.stringify({
+              query: `mutation UpdateOwnProfile($id: uuid!, $changes: user_set_input!) {
+                update_app_user(where: { id: { _eq: $id } }, _set: $changes) {
+                  returning { id firstname lastname email phone status role gender }
+                }
+              }`,
+              variables: { id: session.uid, changes },
+            }),
+          });
+          const updJson = updRes.ok ? await updRes.json().catch(() => null) : null;
+          const updatedRow = updJson?.data?.update_app_user?.returning?.[0] || null;
+          if (!updRes.ok || updJson?.errors?.length || !updatedRow) {
+            return jsonResponse({ error: "Could not update profile" }, 502);
+          }
+
+          const safeUser = {
+            id: updatedRow.id,
+            firstName: updatedRow.firstname || firstName,
+            lastName: updatedRow.lastname || "",
+            email: updatedRow.email || session.email || "",
+            gender: updatedRow.gender || "",
+            status: updatedRow.status || session.status || "user",
+            role: updatedRow.role || session.roles || "user",
+          };
+          const isHttps = new URL(request.url).protocol === "https:";
+          const signedToken = await signSessionToken(safeUser, env);
+          const res = jsonResponse({ ok: true, user: safeUser }, 200);
+          const headers = new Headers(res.headers);
+          headers.append(
+            "Set-Cookie",
+            `alwarda_session=${encodeURIComponent(signedToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 60 * 60}${isHttps ? "; Secure" : ""}`,
+          );
+          return new Response(res.body, { status: 200, headers });
+        } catch {
+          return jsonResponse({ error: "Could not update profile" }, 500);
+        }
+      }
+
       if (method === "POST" && pathname === "/api/auth/gender") {
         try {
           const session = await getVerifiedSession(request, env);

@@ -4,6 +4,8 @@ import {
   isPrivileged,
   resolveUserRoles,
   formatRoleName,
+  setUserCookie,
+  invalidateProfileCache,
 } from "../../../utils/auth";
 import { useLanguage } from "../../context/languageContext";
 import { useAuth } from "../../context/AuthContext";
@@ -140,14 +142,105 @@ function TruncatedField({
   );
 }
 
+const PROFILE_EDIT_COPY = {
+  ru: {
+    editBtn: "Редактировать данные",
+    saveBtn: "Сохранить",
+    savingBtn: "Сохранение...",
+    cancelBtn: "Отмена",
+    genderLabel: "Пол",
+    genderFemale: "Женский",
+    genderMale: "Мужской",
+    genderNotSet: "Не указан",
+    emailReadOnly: "Email нельзя изменить",
+    savedNotice: "Данные профиля успешно обновлены",
+    saveError: "Не удалось сохранить изменения",
+  },
+  bg: {
+    editBtn: "Редактирай данните",
+    saveBtn: "Запази",
+    savingBtn: "Запазване...",
+    cancelBtn: "Отказ",
+    genderLabel: "Пол",
+    genderFemale: "Жена",
+    genderMale: "Мъж",
+    genderNotSet: "Не е посочен",
+    emailReadOnly: "Имейлът не може да бъде променян",
+    savedNotice: "Данните в профила са обновени",
+    saveError: "Неуспешно запазване на промените",
+  },
+  en: {
+    editBtn: "Edit Profile",
+    saveBtn: "Save Changes",
+    savingBtn: "Saving...",
+    cancelBtn: "Cancel",
+    genderLabel: "Gender",
+    genderFemale: "Female",
+    genderMale: "Male",
+    genderNotSet: "Not set",
+    emailReadOnly: "Email cannot be changed",
+    savedNotice: "Profile details updated",
+    saveError: "Could not save changes",
+  },
+  ro: {
+    editBtn: "Editează datele",
+    saveBtn: "Salvează",
+    savingBtn: "Se salvează...",
+    cancelBtn: "Anulează",
+    genderLabel: "Gen",
+    genderFemale: "Feminin",
+    genderMale: "Masculin",
+    genderNotSet: "Nespecificat",
+    emailReadOnly: "Adresa de email nu poate fi schimbată",
+    savedNotice: "Datele profilului au fost actualizate",
+    saveError: "Nu s-au putut salva modificările",
+  },
+  el: {
+    editBtn: "Επεξεργασία στοιχείων",
+    saveBtn: "Αποθήκευση",
+    savingBtn: "Αποθήκευση...",
+    cancelBtn: "Ακύρωση",
+    genderLabel: "Φύλο",
+    genderFemale: "Γυναίκα",
+    genderMale: "Άνδρας",
+    genderNotSet: "Δεν έχει οριστεί",
+    emailReadOnly: "Το email δεν μπορεί να αλλάξει",
+    savedNotice: "Τα στοιχεία του προφίλ ενημερώθηκαν",
+    saveError: "Αποτυχία αποθήκευσης αλλαγών",
+  },
+  hu: {
+    editBtn: "Adatok szerkesztése",
+    saveBtn: "Mentés",
+    savingBtn: "Mentés...",
+    cancelBtn: "Mégse",
+    genderLabel: "Nem",
+    genderFemale: "Nő",
+    genderMale: "Férfi",
+    genderNotSet: "Nincs megadva",
+    emailReadOnly: "Az e-mail cím nem módosítható",
+    savedNotice: "A profil adatai frissítve lettek",
+    saveError: "Nem sikerült menteni a módosításokat",
+  },
+};
+
 export default function Profile() {
   const { t, language } = useLanguage();
+  const editCopy = PROFILE_EDIT_COPY[language] || PROFILE_EDIT_COPY.en;
   const navigate = useNavigate();
   const confirm = useConfirm();
   const { user, isLoggedIn: loggedIn, logout: authLogout, refreshUser } = useAuth();
   const [profile, setProfile] = useState(() => user);
   const [notice, setNotice] = useState(null);
   const [avatarImgFailed, setAvatarImgFailed] = useState(false);
+  const [isEditing, setIsEditing] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [editError, setEditError] = useState("");
+  const [editForm, setEditForm] = useState({
+    firstName: "",
+    lastName: "",
+    phone: "",
+    gender: "",
+  });
 
   useEffect(() => {
     if (!loggedIn) return;
@@ -161,6 +254,67 @@ export default function Profile() {
   }, [loggedIn, refreshUser]);
 
   if (!loggedIn) return <Navigate to="/login" replace />;
+
+  const openEditProfile = () => {
+    const active = profile || user || {};
+    const primaryPhone =
+      (Array.isArray(active.phones) && active.phones[0]) ||
+      (typeof active.phone === "string" ? active.phone : "");
+    setEditForm({
+      firstName: active.firstName || active.firstname || "",
+      lastName: active.lastName || active.lastname || "",
+      phone: primaryPhone,
+      gender: active.gender || "",
+    });
+    setEditError("");
+    setIsEditing(true);
+  };
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    if (savingProfile) return;
+    if (!editForm.firstName.trim()) {
+      setEditError(t("auth.firstNameRequired"));
+      return;
+    }
+    setSavingProfile(true);
+    setEditError("");
+    try {
+      const res = await fetch("/api/auth/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({
+          firstName: editForm.firstName.trim(),
+          lastName: editForm.lastName.trim(),
+          phone: editForm.phone.trim(),
+          gender: editForm.gender,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.user) {
+        throw new Error(data?.error || editCopy.saveError);
+      }
+      setUserCookie(data.user);
+      invalidateProfileCache();
+      const fresh = await refreshUser().catch(() => null);
+      setProfile(
+        fresh || {
+          ...(profile || {}),
+          ...data.user,
+          phone: editForm.phone.trim(),
+          phones: editForm.phone.trim() ? [editForm.phone.trim()] : [],
+        },
+      );
+      setIsEditing(false);
+      setNotice(editCopy.savedNotice);
+      setTimeout(() => setNotice(null), 3500);
+    } catch (err) {
+      setEditError(err?.message || editCopy.saveError);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const handleLogout = async () => {
     const activeUser = profile || user;
@@ -304,71 +458,210 @@ export default function Profile() {
               </Link>
             )}
 
-            <dl className="profile__details">
-              <div className="profile__row">
-                <dt>{t("auth.firstName")}</dt>
-                <dd>
-                  <TruncatedField
-                    text={profile.firstName}
-                    label={t("auth.firstName")}
-                    onCopy={handleCopy}
+            {!isEditing ? (
+              <>
+                <dl className="profile__details">
+                  <div className="profile__row">
+                    <dt>{t("auth.firstName")}</dt>
+                    <dd>
+                      <TruncatedField
+                        text={profile.firstName}
+                        label={t("auth.firstName")}
+                        onCopy={handleCopy}
+                      />
+                    </dd>
+                  </div>
+                  {profile.lastName && (
+                    <div className="profile__row">
+                      <dt>{t("auth.lastName")}</dt>
+                      <dd>
+                        <TruncatedField
+                          text={profile.lastName}
+                          label={t("auth.lastName")}
+                          onCopy={handleCopy}
+                        />
+                      </dd>
+                    </div>
+                  )}
+                  <div className="profile__row">
+                    <dt>{editCopy.genderLabel}</dt>
+                    <dd>
+                      <span>
+                        {profile.gender === "female"
+                          ? editCopy.genderFemale
+                          : profile.gender === "male"
+                            ? editCopy.genderMale
+                            : editCopy.genderNotSet}
+                      </span>
+                    </dd>
+                  </div>
+                  {profile.email && (
+                    <div className="profile__row">
+                      <dt>{t("auth.email")}</dt>
+                      <dd>
+                        <TruncatedField
+                          text={profile.email}
+                          type="email"
+                          label={t("auth.email")}
+                          onCopy={handleCopy}
+                        />
+                      </dd>
+                    </div>
+                  )}
+                  {profile.phones && profile.phones.length > 0 ? (
+                    <div className="profile__row">
+                      <dt>{t("checkout.phone")}</dt>
+                      <dd>
+                        <TruncatedField
+                          text={profile.phones.join(", ")}
+                          items={profile.phones}
+                          type="phone"
+                          label={t("checkout.phone")}
+                          primaryBadge={t("checkout.primaryBadge")}
+                          onCopy={handleCopy}
+                        />
+                      </dd>
+                    </div>
+                  ) : profile.phone ? (
+                    <div className="profile__row">
+                      <dt>{t("checkout.phone")}</dt>
+                      <dd>
+                        <TruncatedField
+                          text={profile.phone}
+                          items={[profile.phone]}
+                          type="phone"
+                          label={t("checkout.phone")}
+                          onCopy={handleCopy}
+                        />
+                      </dd>
+                    </div>
+                  ) : null}
+                </dl>
+
+                <button
+                  type="button"
+                  className="profile__edit-btn button button--ghost"
+                  onClick={openEditProfile}
+                >
+                  <i className="ri-edit-line" />
+                  <span>{editCopy.editBtn}</span>
+                </button>
+              </>
+            ) : (
+              <form className="profile__edit-form" onSubmit={handleSaveProfile}>
+                <div className="profile__edit-field">
+                  <label htmlFor="profile-edit-first">{t("auth.firstName")}</label>
+                  <input
+                    id="profile-edit-first"
+                    type="text"
+                    className="login__input"
+                    value={editForm.firstName}
+                    maxLength={100}
+                    required
+                    onChange={(e) =>
+                      setEditForm((prev) => ({ ...prev, firstName: e.target.value }))
+                    }
                   />
-                </dd>
-              </div>
-              {profile.lastName && (
-                <div className="profile__row">
-                  <dt>{t("auth.lastName")}</dt>
-                  <dd>
-                    <TruncatedField
-                      text={profile.lastName}
-                      label={t("auth.lastName")}
-                      onCopy={handleCopy}
-                    />
-                  </dd>
                 </div>
-              )}
-              {profile.email && (
-                <div className="profile__row">
-                  <dt>{t("auth.email")}</dt>
-                  <dd>
-                    <TruncatedField
-                      text={profile.email}
-                      type="email"
-                      label={t("auth.email")}
-                      onCopy={handleCopy}
-                    />
-                  </dd>
+
+                <div className="profile__edit-field">
+                  <label htmlFor="profile-edit-last">{t("auth.lastName")}</label>
+                  <input
+                    id="profile-edit-last"
+                    type="text"
+                    className="login__input"
+                    value={editForm.lastName}
+                    maxLength={100}
+                    onChange={(e) =>
+                      setEditForm((prev) => ({ ...prev, lastName: e.target.value }))
+                    }
+                  />
                 </div>
-              )}
-              {profile.phones && profile.phones.length > 0 ? (
-                <div className="profile__row">
-                  <dt>{t("checkout.phone")}</dt>
-                  <dd>
-                    <TruncatedField
-                      text={profile.phones.join(", ")}
-                      items={profile.phones}
-                      type="phone"
-                      label={t("checkout.phone")}
-                      primaryBadge={t("checkout.primaryBadge")}
-                      onCopy={handleCopy}
-                    />
-                  </dd>
+
+                <div className="profile__edit-field">
+                  <label>{editCopy.genderLabel}</label>
+                  <div className="signup__gender-group" role="group" aria-label={editCopy.genderLabel}>
+                    <button
+                      type="button"
+                      className={`signup__gender-btn${editForm.gender === "female" ? " is-active" : ""}`}
+                      aria-pressed={editForm.gender === "female"}
+                      onClick={() =>
+                        setEditForm((prev) => ({
+                          ...prev,
+                          gender: prev.gender === "female" ? "" : "female",
+                        }))
+                      }
+                    >
+                      {editCopy.genderFemale}
+                    </button>
+                    <button
+                      type="button"
+                      className={`signup__gender-btn${editForm.gender === "male" ? " is-active" : ""}`}
+                      aria-pressed={editForm.gender === "male"}
+                      onClick={() =>
+                        setEditForm((prev) => ({
+                          ...prev,
+                          gender: prev.gender === "male" ? "" : "male",
+                        }))
+                      }
+                    >
+                      {editCopy.genderMale}
+                    </button>
+                  </div>
                 </div>
-              ) : profile.phone ? (
-                <div className="profile__row">
-                  <dt>{t("checkout.phone")}</dt>
-                  <dd>
-                    <TruncatedField
-                      text={profile.phone}
-                      items={[profile.phone]}
-                      type="phone"
-                      label={t("checkout.phone")}
-                      onCopy={handleCopy}
-                    />
-                  </dd>
+
+                <div className="profile__edit-field">
+                  <label htmlFor="profile-edit-phone">{t("checkout.phone")}</label>
+                  <input
+                    id="profile-edit-phone"
+                    type="tel"
+                    className="login__input"
+                    value={editForm.phone}
+                    maxLength={40}
+                    onChange={(e) =>
+                      setEditForm((prev) => ({ ...prev, phone: e.target.value }))
+                    }
+                  />
                 </div>
-              ) : null}
-            </dl>
+
+                <div className="profile__edit-field">
+                  <label htmlFor="profile-edit-email">{t("auth.email")}</label>
+                  <input
+                    id="profile-edit-email"
+                    type="email"
+                    className="login__input profile__input-readonly"
+                    value={profile.email || ""}
+                    disabled
+                    readOnly
+                  />
+                  <span className="profile__edit-hint">{editCopy.emailReadOnly}</span>
+                </div>
+
+                {editError && (
+                  <p className="profile__edit-error" role="alert">
+                    {editError}
+                  </p>
+                )}
+
+                <div className="profile__edit-actions">
+                  <button
+                    type="button"
+                    className="button button--ghost"
+                    disabled={savingProfile}
+                    onClick={() => setIsEditing(false)}
+                  >
+                    {editCopy.cancelBtn}
+                  </button>
+                  <button
+                    type="submit"
+                    className="button"
+                    disabled={savingProfile}
+                  >
+                    {savingProfile ? editCopy.savingBtn : editCopy.saveBtn}
+                  </button>
+                </div>
+              </form>
+            )}
 
             <button
               type="button"
