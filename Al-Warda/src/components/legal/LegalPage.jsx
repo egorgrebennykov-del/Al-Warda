@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
+import { useLanguage } from "../../context/languageContext";
 import {
   LEGAL_PAGE_REGISTRY,
   MODEL_WITHDRAWAL_FORM_TEXT,
@@ -40,7 +41,73 @@ function DraftStatusBanner({ meta }) {
   );
 }
 
+const LEGAL_NAV_LABELS = {
+  ru: {
+    terms: "Условия использования",
+    "privacy-policy": "Политика конфиденциальности",
+    "cookie-policy": "Политика файлов cookie",
+    "returns-refunds": "Возврат и возмещение",
+    shipping: "Доставка и оплата",
+    "legal-information": "Юридическая информация",
+    contact: "Связаться с Al-Warda",
+    cookieSettings: "Настройки cookie",
+  },
+  bg: {
+    terms: "Общи условия",
+    "privacy-policy": "Политика за поверителност",
+    "cookie-policy": "Политика за бисквитки",
+    "returns-refunds": "Връщане и възстановяване",
+    shipping: "Доставка",
+    "legal-information": "Правна информация",
+    contact: "Свържете се с Al-Warda",
+    cookieSettings: "Настройки за бисквитки",
+  },
+  ro: {
+    terms: "Termeni și condiții",
+    "privacy-policy": "Politica de confidențialitate",
+    "cookie-policy": "Politica privind modulele cookie",
+    "returns-refunds": "Retururi și rambursări",
+    shipping: "Livrare și expediere",
+    "legal-information": "Informații legale",
+    contact: "Contactați Al-Warda",
+    cookieSettings: "Setări cookie",
+  },
+  el: {
+    terms: "Όροι και Προϋποθέσεις",
+    "privacy-policy": "Πολιτική Απορρήτου",
+    "cookie-policy": "Πολιτική Cookies",
+    "returns-refunds": "Επιστροφές και Επιστροφές Χρημάτων",
+    shipping: "Αποστολή και Παράδοση",
+    "legal-information": "Νομικές Πληροφορίες",
+    contact: "Επικοινωνία με Al-Warda",
+    cookieSettings: "Ρυθμίσεις Cookies",
+  },
+  hu: {
+    terms: "Általános Szerződési Feltételek",
+    "privacy-policy": "Adatvédelmi tájékoztató",
+    "cookie-policy": "Süti szabályzat",
+    "returns-refunds": "Visszaküldés és visszatérítés",
+    shipping: "Szállítás és kézbesítés",
+    "legal-information": "Jogi információk",
+    contact: "Kapcsolat az Al-Warda-val",
+    cookieSettings: "Süti beállítások",
+  },
+  en: {
+    terms: "Terms and Conditions",
+    "privacy-policy": "Privacy Policy",
+    "cookie-policy": "Cookie Policy",
+    "returns-refunds": "Returns and Refunds",
+    shipping: "Shipping and Delivery",
+    "legal-information": "Legal Information",
+    contact: "Contact Al-Warda",
+    cookieSettings: "Cookie Settings",
+  },
+};
+
 function LegalNavSidebar({ currentSlug }) {
+  const { language } = useLanguage();
+  const labels = LEGAL_NAV_LABELS[language] || LEGAL_NAV_LABELS.en;
+
   return (
     <nav className="warda-legal-nav" aria-label="Legal pages navigation">
       {LEGAL_PAGE_REGISTRY.map((page) => (
@@ -51,7 +118,7 @@ function LegalNavSidebar({ currentSlug }) {
             page.slug === currentSlug ? "warda-legal-nav__link--active" : ""
           }`}
         >
-          {page.title}
+          {labels[page.slug] || page.title}
         </Link>
       ))}
       <button
@@ -59,7 +126,7 @@ function LegalNavSidebar({ currentSlug }) {
         className="warda-legal-nav__btn"
         onClick={openCookieSettings}
       >
-        Cookie Settings
+        {labels.cookieSettings}
       </button>
     </nav>
   );
