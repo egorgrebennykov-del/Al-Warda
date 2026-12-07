@@ -18,6 +18,8 @@ import {
   updateUserStatus,
   updateUserRoles,
   createUserByAdmin,
+  updateUserByAdmin,
+  deleteUserByAdmin,
 } from "../../../utils/auth";
 import { getAllOrdersAdmin, updateOrderStatus } from "../../../utils/orders";
 import { buildAromadealAddToCartUrl } from "../../../utils/aromadealProductUrls";
@@ -301,6 +303,19 @@ export default function Privileged() {
 
   // Create user modal state
   const [showCreateUserModal, setShowCreateUserModal] = useState(false);
+  const [editingUser, setEditingUser] = useState(null);
+  const [editUserForm, setEditUserForm] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    phone: "",
+    gender: "",
+    password: "",
+    status: "user",
+    roles: ["user"],
+  });
+  const [savingEditUser, setSavingEditUser] = useState(false);
+  const [deletingUserId, setDeletingUserId] = useState(null);
   const [createUserForm, setCreateUserForm] = useState({
     firstName: "",
     lastName: "",
@@ -883,6 +898,88 @@ export default function Privileged() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [openCellPopover]);
+
+  const openEditUserModal = (targetUser) => {
+    const isPriv =
+      targetUser.status === "privileged" ||
+      targetUser.status === "priveleged" ||
+      targetUser.role === "privileged";
+    const phones = Array.isArray(targetUser.phone)
+      ? targetUser.phone.join(", ")
+      : targetUser.phone || "";
+    setEditingUser(targetUser);
+    setEditUserForm({
+      firstName: targetUser.firstName || targetUser.firstname || "",
+      lastName: targetUser.lastName || targetUser.lastname || "",
+      email: targetUser.email || "",
+      phone: phones,
+      gender: targetUser.gender || "",
+      password: "",
+      status: isPriv ? "privileged" : "user",
+      roles: isPriv ? resolveUserRoles(targetUser) : ["user"],
+    });
+  };
+
+  const handleSaveEditUser = async (e) => {
+    e.preventDefault();
+    if (!editingUser || savingEditUser) return;
+    setSavingEditUser(true);
+    try {
+      const updated = await updateUserByAdmin(editingUser.id, editUserForm);
+      setUsers((prev) =>
+        prev.map((u) => (u.id === editingUser.id ? { ...u, ...updated } : u)),
+      );
+      setEditingUser(null);
+      showNotice(
+        language === "ru"
+          ? `Пользователь ${updated.email} обновлён`
+          : `User ${updated.email} updated`,
+      );
+    } catch (err) {
+      showNotice(err.message, true);
+    } finally {
+      setSavingEditUser(false);
+    }
+  };
+
+  const handleDeleteUser = async (targetUser) => {
+    const currentId = (cookieUser || getCookieUser())?.id;
+    if (currentId && targetUser.id === currentId) {
+      showNotice(
+        language === "ru"
+          ? "Нельзя удалить собственный аккаунт"
+          : "You cannot delete your own account",
+        true,
+      );
+      return;
+    }
+    const ok = await confirm({
+      title: language === "ru" ? "Удалить пользователя?" : "Delete user?",
+      message:
+        language === "ru"
+          ? `Вы уверены, что хотите безвозвратно удалить пользователя ${targetUser.email || targetUser.firstName}?`
+          : `Are you sure you want to permanently delete ${targetUser.email || targetUser.firstName}?`,
+      confirmText: language === "ru" ? "Удалить" : "Delete",
+      cancelText: language === "ru" ? "Отмена" : "Cancel",
+      type: "danger",
+    });
+    if (!ok) return;
+
+    setDeletingUserId(targetUser.id);
+    try {
+      await deleteUserByAdmin(targetUser.id);
+      setUsers((prev) => prev.filter((u) => u.id !== targetUser.id));
+      showNotice(
+        language === "ru"
+          ? `Пользователь ${targetUser.email || targetUser.id} удалён`
+          : `User ${targetUser.email || targetUser.id} deleted`,
+      );
+    } catch (err) {
+      showNotice(err.message, true);
+    } finally {
+      setDeletingUserId(null);
+    }
+  };
 
   const handleToggleUserStatus = async (targetUser) => {
     const isTargetPrivileged =
@@ -2163,6 +2260,7 @@ export default function Privileged() {
                           : "(click to change)"}
                       </span>
                     </th>
+                    <th>{language === "ru" ? "Действия" : "Actions"}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -2418,12 +2516,46 @@ export default function Privileged() {
                             )}
                           </div>
                         </td>
+                        <td>
+                          <div className="privileged__user-actions">
+                            <button
+                              type="button"
+                              className="privileged__user-action-btn"
+                              onClick={() => openEditUserModal(u)}
+                              title={language === "ru" ? "Редактировать" : "Edit"}
+                              aria-label={language === "ru" ? "Редактировать" : "Edit"}
+                            >
+                              <i className="ri-edit-line" />
+                            </button>
+                            <button
+                              type="button"
+                              className="privileged__user-action-btn privileged__user-action-btn--danger"
+                              disabled={
+                                deletingUserId === u.id ||
+                                ((cookieUser || getCookieUser())?.id === u.id)
+                              }
+                              onClick={() => handleDeleteUser(u)}
+                              title={
+                                (cookieUser || getCookieUser())?.id === u.id
+                                  ? language === "ru"
+                                    ? "Нельзя удалить себя"
+                                    : "Cannot delete self"
+                                  : language === "ru"
+                                    ? "Удалить"
+                                    : "Delete"
+                              }
+                              aria-label={language === "ru" ? "Удалить" : "Delete"}
+                            >
+                              <i className="ri-delete-bin-line" />
+                            </button>
+                          </div>
+                        </td>
                       </tr>
                     );
                   })}
                   {filteredUsers.length === 0 && (
                     <tr>
-                      <td colSpan="6" className="privileged__no-data">
+                      <td colSpan="7" className="privileged__no-data">
                         {t("privileged.users.empty")}
                       </td>
                     </tr>
@@ -2431,6 +2563,260 @@ export default function Privileged() {
                 </tbody>
               </table>
             </div>
+
+            {/* Edit User Modal */}
+            {editingUser && (
+              <div
+                className="privileged__modal-backdrop"
+                onClick={() => {
+                  if (!savingEditUser) setEditingUser(null);
+                }}
+              >
+                <div
+                  className="privileged__modal privileged__modal--create-user"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="privileged__modal-header">
+                    <h3>
+                      <i className="ri-user-settings-line" />
+                      {language === "ru"
+                        ? "Редактировать пользователя"
+                        : "Edit User"}
+                    </h3>
+                    <button
+                      type="button"
+                      className="privileged__modal-close"
+                      disabled={savingEditUser}
+                      onClick={() => setEditingUser(null)}
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  <form
+                    onSubmit={handleSaveEditUser}
+                    className="privileged__create-user-form"
+                  >
+                    <div className="privileged__create-user-body">
+                      <div className="privileged__form-row-2">
+                        <div className="privileged__form-group">
+                          <label className="privileged__form-label">
+                            {language === "ru" ? "Имя" : "First Name"}{" "}
+                            <span className="privileged__required">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            className="privileged__form-input"
+                            value={editUserForm.firstName}
+                            onChange={(e) =>
+                              setEditUserForm((prev) => ({
+                                ...prev,
+                                firstName: e.target.value,
+                              }))
+                            }
+                            required
+                          />
+                        </div>
+
+                        <div className="privileged__form-group">
+                          <label className="privileged__form-label">
+                            {language === "ru" ? "Фамилия" : "Last Name"}
+                          </label>
+                          <input
+                            type="text"
+                            className="privileged__form-input"
+                            value={editUserForm.lastName}
+                            onChange={(e) =>
+                              setEditUserForm((prev) => ({
+                                ...prev,
+                                lastName: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      <div className="privileged__form-row-2">
+                        <div className="privileged__form-group">
+                          <label className="privileged__form-label">
+                            {language === "ru" ? "Email / Логин" : "Email / Login"}{" "}
+                            <span className="privileged__required">*</span>
+                          </label>
+                          <input
+                            type="text"
+                            className="privileged__form-input"
+                            value={editUserForm.email}
+                            onChange={(e) =>
+                              setEditUserForm((prev) => ({
+                                ...prev,
+                                email: e.target.value,
+                              }))
+                            }
+                            required
+                          />
+                        </div>
+
+                        <div className="privileged__form-group">
+                          <label className="privileged__form-label">
+                            {language === "ru" ? "Телефон" : "Phone"}
+                          </label>
+                          <input
+                            type="text"
+                            className="privileged__form-input"
+                            value={editUserForm.phone}
+                            onChange={(e) =>
+                              setEditUserForm((prev) => ({
+                                ...prev,
+                                phone: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      <div className="privileged__form-row-2">
+                        <div className="privileged__form-group">
+                          <label className="privileged__form-label">
+                            {language === "ru" ? "Пол" : "Gender"}
+                          </label>
+                          <select
+                            className="privileged__form-input"
+                            value={editUserForm.gender}
+                            onChange={(e) =>
+                              setEditUserForm((prev) => ({
+                                ...prev,
+                                gender: e.target.value,
+                              }))
+                            }
+                          >
+                            <option value="">
+                              {language === "ru" ? "Не указан" : "Not set"}
+                            </option>
+                            <option value="female">
+                              {language === "ru" ? "Женский" : "Female"}
+                            </option>
+                            <option value="male">
+                              {language === "ru" ? "Мужской" : "Male"}
+                            </option>
+                          </select>
+                        </div>
+
+                        <div className="privileged__form-group">
+                          <label className="privileged__form-label">
+                            {language === "ru"
+                              ? "Новый пароль (если нужно сменить)"
+                              : "New Password (optional)"}
+                          </label>
+                          <input
+                            type="password"
+                            className="privileged__form-input"
+                            placeholder="••••••••"
+                            value={editUserForm.password}
+                            onChange={(e) =>
+                              setEditUserForm((prev) => ({
+                                ...prev,
+                                password: e.target.value,
+                              }))
+                            }
+                          />
+                        </div>
+                      </div>
+
+                      <div className="privileged__form-row-2">
+                        <div className="privileged__form-group">
+                          <label className="privileged__form-label">
+                            {language === "ru" ? "Статус" : "Status"}
+                          </label>
+                          <select
+                            className="privileged__form-input"
+                            value={editUserForm.status}
+                            onChange={(e) => {
+                              const nextStatus = e.target.value;
+                              setEditUserForm((prev) => ({
+                                ...prev,
+                                status: nextStatus,
+                                roles:
+                                  nextStatus === "privileged"
+                                    ? prev.roles.filter((r) => r !== "user").length > 0
+                                      ? prev.roles.filter((r) => r !== "user")
+                                      : ["vip"]
+                                    : ["user"],
+                              }));
+                            }}
+                          >
+                            <option value="user">
+                              {language === "ru" ? "Юзер" : "User"}
+                            </option>
+                            <option value="privileged">
+                              {language === "ru" ? "Привилегированный" : "Privileged"}
+                            </option>
+                          </select>
+                        </div>
+
+                        {editUserForm.status === "privileged" && (
+                          <div className="privileged__form-group">
+                            <label className="privileged__form-label">
+                              {language === "ru" ? "Роли" : "Roles"}
+                            </label>
+                            <div className="privileged__role-quick-toggle">
+                              {["vip", "admin", "developer"].map((r) => {
+                                const active = editUserForm.roles.includes(r);
+                                return (
+                                  <button
+                                    key={r}
+                                    type="button"
+                                    className={`privileged__mini-role-btn ${active ? "privileged__mini-role-btn--active" : ""}`}
+                                    onClick={() =>
+                                      setEditUserForm((prev) => {
+                                        const cur = prev.roles.filter((x) => x !== "user");
+                                        const next = cur.includes(r)
+                                          ? cur.filter((x) => x !== r)
+                                          : [...cur, r];
+                                        return {
+                                          ...prev,
+                                          roles: next.length > 0 ? next : ["vip"],
+                                        };
+                                      })
+                                    }
+                                  >
+                                    {active ? "✓ " : "+ "}
+                                    {formatRoleName(r, language)}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="privileged__modal-footer">
+                      <button
+                        type="button"
+                        className="button button--ghost"
+                        disabled={savingEditUser}
+                        onClick={() => setEditingUser(null)}
+                      >
+                        {language === "ru" ? "Отмена" : "Cancel"}
+                      </button>
+                      <button
+                        type="submit"
+                        className="button"
+                        disabled={savingEditUser}
+                      >
+                        {savingEditUser
+                          ? language === "ru"
+                            ? "Сохранение..."
+                            : "Saving..."
+                          : language === "ru"
+                            ? "Сохранить"
+                            : "Save"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
 
             {/* Create User Modal */}
             {showCreateUserModal && (

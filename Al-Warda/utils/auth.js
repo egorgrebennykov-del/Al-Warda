@@ -565,7 +565,7 @@ export function hasRole(user, roleName) {
 export async function getAllUsers() {
   try {
     const response = await fetch(
-      `${TABLE_URL}?select=id,created_at,firstname,lastname,email,phone,status,role&order=created_at.desc`,
+      `${TABLE_URL}?select=id,created_at,firstname,lastname,email,phone,status,role,gender&order=created_at.desc`,
       { headers },
     );
     if (!response.ok) return [];
@@ -738,6 +738,131 @@ export async function createUserByAdmin({
     roles: userRoles,
     role: created.role,
   };
+}
+
+export async function updateUserByAdmin(
+  userId,
+  {
+    firstName,
+    lastName,
+    email,
+    phone,
+    gender,
+    password,
+    status = "user",
+    roles = ["user"],
+  },
+) {
+  if (!userId) throw new Error("User ID is required");
+  const cleanEmail = (email || "").trim().toLowerCase();
+  if (!cleanEmail) throw new Error("Email/login is required");
+
+  const phoneArray = Array.isArray(phone)
+    ? phone.map((p) => String(p || "").trim()).filter(Boolean)
+    : typeof phone === "string"
+      ? phone
+          .split(",")
+          .map((p) => p.trim())
+          .filter(Boolean)
+      : [];
+
+  const isPriv = status === "privileged";
+  let finalRoles;
+  if (isPriv) {
+    const filtered = (Array.isArray(roles) ? roles : [roles]).filter(
+      (r) => r === "vip" || r === "admin" || r === "developer",
+    );
+    finalRoles = filtered.length > 0 ? filtered : ["vip"];
+  } else {
+    finalRoles = ["user"];
+  }
+
+  const normGender = String(gender || "").trim().toLowerCase();
+  const safeGender = normGender === "male" || normGender === "female" ? normGender : null;
+
+  const payload = {
+    firstname: (firstName || "").trim() || cleanEmail,
+    lastname: (lastName || "").trim() || null,
+    email: cleanEmail,
+    phone: phoneArray,
+    gender: safeGender,
+    status: isPriv ? "privileged" : "user",
+    role: JSON.stringify(finalRoles),
+  };
+
+  if (password && String(password).trim()) {
+    const cleanPass = String(password).trim();
+    if (cleanPass.length < 4) {
+      throw new Error("Password must be at least 4 characters");
+    }
+    const bcrypt = await getBcrypt();
+    payload.password_hash = await bcrypt.hash(cleanPass, 10);
+  }
+
+  const response = await fetch(
+    `${TABLE_URL}?id=eq.${encodeURIComponent(userId)}`,
+    {
+      method: "PATCH",
+      headers: { ...headers, Prefer: "return=representation" },
+      credentials: "same-origin",
+      body: JSON.stringify(payload),
+    },
+  );
+  if (
+    response.status === 409 ||
+    (await response.clone().text()).includes("23505")
+  ) {
+    throw new Error("User with this email/login already exists");
+  }
+  if (!response.ok) {
+    const err = await response.json().catch(() => null);
+    throw new Error(err?.message || err?.error || "Could not update user");
+  }
+  const rows = await response.json();
+  const updated = rows?.[0];
+  if (!updated) throw new Error("Could not update user");
+
+  const userStatus =
+    updated.status || (updated.role === "privileged" ? "privileged" : "user");
+  const userRoles = resolveUserRoles({
+    status: userStatus,
+    role: updated.role,
+  });
+  return {
+    ...updated,
+    firstName: updated.firstname ?? updated.firstName ?? "",
+    lastName: updated.lastname ?? updated.lastName ?? "",
+    status: userStatus,
+    roles: userRoles,
+    role: updated.role,
+  };
+}
+
+export async function deleteUserByAdmin(userId) {
+  if (!userId) throw new Error("User ID is required");
+  const encodedId = encodeURIComponent(userId);
+  // Best-effort cleanup of dependent user rows (cart, favorites) before deleting user
+  await Promise.all([
+    fetch(`${restUrl("cart")}?user_id=eq.${encodedId}`, {
+      method: "DELETE",
+      credentials: "same-origin",
+    }).catch(() => {}),
+    fetch(`${restUrl("favorites")}?user_id=eq.${encodedId}`, {
+      method: "DELETE",
+      credentials: "same-origin",
+    }).catch(() => {}),
+  ]);
+
+  const response = await fetch(`${TABLE_URL}?id=eq.${encodedId}`, {
+    method: "DELETE",
+    headers,
+    credentials: "same-origin",
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => null);
+    throw new Error(err?.message || err?.error || "Could not delete user");
+  }
+  return true;
 }
 
 export async function getUserPhones(userId) {
