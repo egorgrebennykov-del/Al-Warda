@@ -164,11 +164,6 @@ export default function DeliveryPointModal({
   onConfirm,
 }) {
   const txt = useMemo(() => getTexts(language), [language]);
-  const [activeTab, setActiveTab] = useState("map"); // "map" | "list"
-  const [searchQuery, setSearchQuery] = useState(initialCity || "");
-  const [points, setPoints] = useState([]);
-  const [apiMode, setApiMode] = useState("official_api");
-  const [loadingList, setLoadingList] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [verifyError, setVerifyError] = useState("");
   const [verifiedCandidate, setVerifiedCandidate] = useState(null);
@@ -215,9 +210,7 @@ export default function DeliveryPointModal({
   // Reset state whenever modal opens or provider/type changes
   useEffect(() => {
     if (!isOpen) return;
-    setActiveTab("map");
     setVerifyError("");
-    setSearchQuery(initialCity || "");
     if (
       currentSelection &&
       currentSelection.delivery_provider === provider &&
@@ -227,7 +220,7 @@ export default function DeliveryPointModal({
     } else {
       setVerifiedCandidate(null);
     }
-  }, [isOpen, provider, deliveryType, initialCity, currentSelection]);
+  }, [isOpen, provider, deliveryType, currentSelection]);
 
   // Escape key closes modal & lock body scroll while open
   useEffect(() => {
@@ -325,46 +318,6 @@ export default function DeliveryPointModal({
     return () => window.removeEventListener("message", handleMessage);
   }, [isOpen, provider, deliveryType, countryCode]);
 
-  // Fetch live points list when Search List tab is active
-  useEffect(() => {
-    if (!isOpen || activeTab !== "list") return;
-    let cancelled = false;
-    const timer = setTimeout(async () => {
-      setLoadingList(true);
-      try {
-        const params = new URLSearchParams({
-          provider,
-          deliveryType,
-          country: countryCode,
-          limit: "80",
-        });
-        if (searchQuery.trim()) {
-          params.set("q", searchQuery.trim());
-        }
-        const res = await fetch(`/api/delivery/points?${params.toString()}`, {
-          credentials: "same-origin",
-        });
-        const data = await res.json().catch(() => null);
-        if (cancelled) return;
-        if (res.ok && data?.ok) {
-          setPoints(Array.isArray(data.points) ? data.points : []);
-          setApiMode(data.apiMode || "official_api");
-        } else {
-          setPoints([]);
-        }
-      } catch {
-        if (!cancelled) setPoints([]);
-      } finally {
-        if (!cancelled) setLoadingList(false);
-      }
-    }, 220);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [isOpen, activeTab, provider, deliveryType, countryCode, searchQuery]);
-
   if (!isOpen) return null;
 
   const modalNode = (
@@ -401,93 +354,17 @@ export default function DeliveryPointModal({
           </button>
         </header>
 
-        <div className="dp-modal__tabs" role="tablist">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "map"}
-            className={`dp-modal__tab ${activeTab === "map" ? "dp-modal__tab--active" : ""}`}
-            onClick={() => setActiveTab("map")}
-          >
-            {txt.tabMap}
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "list"}
-            className={`dp-modal__tab ${activeTab === "list" ? "dp-modal__tab--active" : ""}`}
-            onClick={() => setActiveTab("list")}
-          >
-            {txt.tabList}
-          </button>
-        </div>
-
         <div className="dp-modal__body">
-          {activeTab === "map" ? (
-            <div className="dp-modal__iframe-wrap">
-              <iframe
-                key={iframeUrl}
-                title={modalTitle}
-                src={iframeUrl}
-                className="dp-modal__iframe"
-                allow="geolocation"
-                loading="eager"
-              />
-            </div>
-          ) : (
-            <div className="dp-modal__list-view">
-              <div className="dp-modal__search-bar">
-                <input
-                  type="search"
-                  className="dp-modal__search-input"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={txt.searchPlaceholder}
-                  autoFocus
-                />
-              </div>
-
-              {loadingList ? (
-                <div className="dp-modal__list-state">{txt.loadingPoints}</div>
-              ) : points.length === 0 ? (
-                <div className="dp-modal__list-state">
-                  {provider === "speedy" && apiMode === "official_widget_only"
-                    ? txt.speedyListHint
-                    : txt.emptyList}
-                </div>
-              ) : (
-                <ul className="dp-modal__points-list">
-                  {points.map((pt) => {
-                    const isSelected =
-                      verifiedCandidate &&
-                      String(verifiedCandidate.delivery_office_id) === String(pt.id);
-                    return (
-                      <li key={`${pt.provider}-${pt.id}-${pt.code}`}>
-                        <button
-                          type="button"
-                          className={`dp-modal__point-item ${isSelected ? "dp-modal__point-item--selected" : ""}`}
-                          onClick={() =>
-                            runServerVerification({ officeId: pt.id, officeCode: pt.code })
-                          }
-                        >
-                          <div className="dp-modal__point-head">
-                            <strong>{pt.name}</strong>
-                            <span className="dp-modal__point-code">#{pt.code || pt.id}</span>
-                          </div>
-                          <p className="dp-modal__point-addr">{pt.fullAddress}</p>
-                          {pt.workingHours && (
-                            <span className="dp-modal__point-hours">
-                              {txt.hoursLabel}: {pt.workingHours}
-                            </span>
-                          )}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          )}
+          <div className="dp-modal__iframe-wrap">
+            <iframe
+              key={iframeUrl}
+              title={modalTitle}
+              src={iframeUrl}
+              className="dp-modal__iframe"
+              allow="geolocation"
+              loading="eager"
+            />
+          </div>
         </div>
 
         <footer className="dp-modal__footer">
