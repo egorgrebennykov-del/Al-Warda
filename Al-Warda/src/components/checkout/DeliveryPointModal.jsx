@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { getLocalizedCarrierLabel } from "../../../utils/blazoDelivery";
 import "./DeliveryPointModal.css";
 
@@ -366,7 +367,7 @@ export default function DeliveryPointModal({
 
   if (!isOpen) return null;
 
-  return (
+  const modalNode = (
     <div
       className="dp-modal__backdrop"
       role="dialog"
@@ -541,4 +542,6 @@ export default function DeliveryPointModal({
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modalNode, document.body) : modalNode;
 }

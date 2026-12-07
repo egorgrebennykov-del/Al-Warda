@@ -6,7 +6,7 @@
 .dp-modal__backdrop {
   position: fixed;
   inset: 0;
-  z-index: 99990;
+  z-index: 2147483000;
   background: rgba(5, 4, 3, 0.82);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -345,41 +345,71 @@
   cursor: not-allowed;
 }
 
-@media screen and (max-width: 640px) {
+@media screen and (max-width: 900px) {
   .dp-modal__backdrop {
     padding: 0;
+    width: 100vw;
+    height: 100svh;
+    height: 100dvh;
   }
 
   .dp-modal__panel {
-    width: 100%;
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    max-width: 100vw;
     height: 100dvh;
+    max-height: 100dvh;
     border-radius: 0;
     border: 0;
+    box-shadow: none;
+    padding-top: env(safe-area-inset-top, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .dp-modal__header {
-    padding: 0.75rem 0.9rem;
+    padding: 0.55rem 0.75rem;
   }
 
   .dp-modal__title {
-    font-size: 0.92rem;
+    font-size: 0.88rem;
   }
 
   .dp-modal__tabs {
-    padding: 0.5rem 0.9rem;
+    padding: 0.4rem 0.75rem;
+    gap: 0.4rem;
+  }
+
+  .dp-modal__tab {
+    flex: 1;
+    padding: 0.4rem 0.65rem;
+    font-size: 0.8rem;
+    text-align: center;
   }
 
   .dp-modal__footer {
-    padding: 0.75rem 0.9rem;
+    padding: 0.55rem 0.75rem;
+    gap: 0.5rem;
     flex-direction: column;
     align-items: stretch;
   }
 
+  .dp-modal__selection-info {
+    flex: 0 0 auto;
+  }
+
+  .dp-modal__status--hint {
+    display: none;
+  }
+
   .dp-modal__footer-actions {
     width: 100%;
+    gap: 0.5rem;
   }
 
   .dp-modal__btn {
     flex: 1;
+    padding: 0.6rem 0.85rem;
+    font-size: 0.84rem;
   }
 }
