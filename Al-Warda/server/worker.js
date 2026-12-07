@@ -1798,10 +1798,305 @@ export default {
         try {
           const body = await request.json().catch(() => ({}));
           const { text, language } = body || {};
-          const result = await filterInquiryMessageWithAI({ text, language });
+          const clean = String(text || "").trim();
+          const PROFANITY_RE =
+            /(?:^|[^\p{L}])(сука|суки|бляд\p{L}*|блять|хуй\p{L}*|хуе\p{L}*|пизд\p{L}*|ебат\p{L}*|ебан\p{L}*|нахуй|fuck\p{L}*|bitch\p{L}*|shit\p{L}*|курва|педал\p{L}*)(?:$|[^\p{L}])/iu;
+          if (PROFANITY_RE.test(clean)) {
+            const langKey = String(language || "bg").toLowerCase().slice(0, 2);
+            const reasonMap = {
+              bg: "Моля, използвайте учтив тон. Съобщението не беше изпратено.",
+              ru: "Пожалуйста, используйте вежливый тон. Сообщение не отправлено.",
+              ro: "Vă rugăm să folosiți un ton politicos. Mesajul nu a fost trimis.",
+              el: "Παρακαλούμε χρησιμοποιήστε ευγενικό τόνο. Το μήνυμα δεν στάλθηκε.",
+              hu: "Kérjük, használjon udvarias hangnemet. Az üzenet nem lett elküldve.",
+              en: "Please keep the conversation polite. The message was not sent.",
+            };
+            return jsonResponse({ allowed: false, reason: reasonMap[langKey] || reasonMap.en });
+          }
+          const result = await filterInquiryMessageWithAI({ text: clean, language });
           return jsonResponse(result);
         } catch (err) {
           return jsonResponse({ allowed: false, message: err.message }, 500);
+        }
+      }
+
+      // Customer & Guest Support Inquiry API (strictly owner-scoped via session or HMAC-signed HttpOnly cookie)
+      if (pathname.startsWith("/api/support/inquiry")) {
+        try {
+          const mergedEnv = { ...(workerEnv || {}), ...(env || {}) };
+          const graphqlUrl = mergedEnv?.NHOST_GRAPHQL_URL;
+          const adminSecret = mergedEnv?.NHOST_ADMIN_SECRET;
+          if (!graphqlUrl || !adminSecret) {
+            return jsonResponse({ error: "Support service is temporarily unavailable" }, 503);
+          }
+
+          const session = await getVerifiedSession(request, env);
+          const supportSecret =
+            String(mergedEnv?.SESSION_SECRET || adminSecret || "").trim() || "alwarda-support";
+
+          const signInquiryToken = async (inqId) => {
+            const key = await crypto.subtle.importKey(
+              "raw",
+              new TextEncoder().encode(supportSecret),
+              { name: "HMAC", hash: "SHA-256" },
+              false,
+              ["sign"],
+            );
+            const sigBuf = await crypto.subtle.sign(
+              "HMAC",
+              key,
+              new TextEncoder().encode(`sup:${inqId}`),
+            );
+            const hex = Array.from(new Uint8Array(sigBuf))
+              .map((b) => b.toString(16).padStart(2, "0"))
+              .join("");
+            return `${inqId}.${hex}`;
+          };
+
+          const verifyInquiryToken = async (rawCookie) => {
+            if (!rawCookie || !rawCookie.includes(".")) return null;
+            const [inqId, sig] = rawCookie.split(".");
+            if (!inqId || !sig) return null;
+            const expected = await signInquiryToken(inqId);
+            return expected === `${inqId}.${sig}` ? inqId : null;
+          };
+
+          const cookieToken = parseCookieHeaderValue(
+            request.headers.get("Cookie") || "",
+            "alwarda_support_inq",
+          );
+          const verifiedCookieInqId = await verifyInquiryToken(cookieToken);
+          const isHttps = urlObj.protocol === "https:";
+          const buildSupportCookie = (token) =>
+            `alwarda_support_inq=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000${isHttps ? "; Secure" : ""}`;
+
+          const runHasura = async (query, variables = {}) => {
+            const r = await fetch(graphqlUrl, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-hasura-admin-secret": adminSecret,
+              },
+              body: JSON.stringify({ query, variables }),
+            });
+            if (!r.ok) return null;
+            const j = await r.json().catch(() => null);
+            return j?.data || null;
+          };
+
+          const resolveCallerInquiry = async (requestedId = "") => {
+            // 1. If caller has a verified signed cookie for an inquiry ID, fetch that exact row
+            const targetId =
+              verifiedCookieInqId && (!requestedId || requestedId === verifiedCookieInqId)
+                ? verifiedCookieInqId
+                : null;
+            if (targetId) {
+              const d = await runHasura(
+                `query GetSupportInq($id: uuid!) {
+                  inquiries_by_pk(id: $id) {
+                    id created_at interlocutors_info chat notifications_admin notifications_user
+                  }
+                }`,
+                { id: targetId },
+              );
+              if (d?.inquiries_by_pk) return d.inquiries_by_pk;
+            }
+            // 2. If logged in, find caller's own inquiry by session.uid / session.email
+            if (session?.uid) {
+              const d = await runHasura(
+                `query ListMyInq {
+                  inquiries(order_by: { created_at: desc }, limit: 100) {
+                    id created_at interlocutors_info chat notifications_admin notifications_user
+                  }
+                }`,
+              );
+              const rows = Array.isArray(d?.inquiries) ? d.inquiries : [];
+              const found = rows.find((row) => {
+                const info = row?.interlocutors_info || {};
+                if (requestedId && String(row.id) !== String(requestedId)) return false;
+                return (
+                  (info.userId && String(info.userId) === String(session.uid)) ||
+                  (session.email &&
+                    info.userEmail &&
+                    String(info.userEmail).toLowerCase() === String(session.email).toLowerCase())
+                );
+              });
+              if (found) return found;
+            }
+            return null;
+          };
+
+          // POST /api/support/inquiry — get or create caller's own inquiry
+          if (method === "POST" && pathname === "/api/support/inquiry") {
+            const body = await request.json().catch(() => ({}));
+            const guestEmail = String(body?.guestEmail || "").trim().toLowerCase();
+            const guestName = String(body?.guestName || "").trim() || "Гость";
+            const clientLanguage = String(body?.clientLanguage || "bg").trim();
+
+            const userId = session?.uid || null;
+            const userEmail = (session?.email || guestEmail || "").trim().toLowerCase();
+            const userName = session
+              ? `${session.firstName || ""} ${session.lastName || ""}`.trim() ||
+                session.email ||
+                "Customer"
+              : guestName;
+
+            if (!userId && !userEmail) {
+              return jsonResponse({ error: "Email is required for guest support chat" }, 400);
+            }
+
+            // Look up existing inquiry for this user/email
+            const listData = await runHasura(
+              `query FindSupportInq {
+                inquiries(order_by: { created_at: desc }, limit: 200) {
+                  id created_at interlocutors_info chat notifications_admin notifications_user
+                }
+              }`,
+            );
+            const allInqs = Array.isArray(listData?.inquiries) ? listData.inquiries : [];
+            let inquiry =
+              allInqs.find((row) => {
+                const info = row?.interlocutors_info || {};
+                if (userId && info.userId && String(info.userId) === String(userId)) return true;
+                if (userEmail && info.userEmail && String(info.userEmail).toLowerCase() === userEmail) return true;
+                return false;
+              }) || null;
+
+            if (!inquiry) {
+              const ins = await runHasura(
+                `mutation CreateSupportInq($obj: inquiries_insert_input!) {
+                  insert_inquiries_one(object: $obj) {
+                    id created_at interlocutors_info chat notifications_admin notifications_user
+                  }
+                }`,
+                {
+                  obj: {
+                    interlocutors_info: {
+                      userId: userId || null,
+                      userName,
+                      userEmail: userEmail || `user_${String(userId).slice(0, 8)}@al-warda.customer`,
+                      isGuest: !userId,
+                      adminId: "warda_admin_default",
+                      adminName: "Al-Warda Support",
+                      adminEmail: "alwardaperf@gmail.com",
+                      clientLanguage,
+                      assignedAt: new Date().toISOString(),
+                    },
+                    chat: [],
+                    notifications_admin: 0,
+                    notifications_user: 0,
+                  },
+                },
+              );
+              inquiry = ins?.insert_inquiries_one || null;
+            }
+
+            if (!inquiry) {
+              return jsonResponse({ error: "Could not initialize support conversation" }, 502);
+            }
+
+            const token = await signInquiryToken(inquiry.id);
+            const res = jsonResponse({ ok: true, inquiry }, 200);
+            res.headers.append("Set-Cookie", buildSupportCookie(token));
+            return res;
+          }
+
+          // GET /api/support/inquiry — fetch caller's own inquiry
+          if (method === "GET" && pathname === "/api/support/inquiry") {
+            const reqId = urlObj.searchParams.get("id") || "";
+            const inquiry = await resolveCallerInquiry(reqId);
+            if (!inquiry) {
+              return jsonResponse({ ok: false, error: "Conversation not found" }, 404);
+            }
+            return jsonResponse({ ok: true, inquiry }, 200);
+          }
+
+          // POST /api/support/inquiry/message — append user message to caller's own inquiry
+          if (method === "POST" && pathname === "/api/support/inquiry/message") {
+            const body = await request.json().catch(() => ({}));
+            const cleanText = String(body?.text || "").trim();
+            const langKey = String(body?.clientLanguage || "bg").toLowerCase().slice(0, 2);
+            if (!cleanText) {
+              return jsonResponse({ error: "Message cannot be empty" }, 400);
+            }
+            const PROFANITY_RE =
+              /(?:^|[^\p{L}])(сука|суки|бляд\p{L}*|блять|хуй\p{L}*|хуе\p{L}*|пизд\p{L}*|ебат\p{L}*|ебан\p{L}*|нахуй|fuck\p{L}*|bitch\p{L}*|shit\p{L}*|курва|педал\p{L}*)(?:$|[^\p{L}])/iu;
+            if (PROFANITY_RE.test(cleanText)) {
+              const reasonMap = {
+                bg: "Моля, използвайте учтив тон. Съобщението не беше изпратено.",
+                ru: "Пожалуйста, используйте вежливый тон. Сообщение не отправлено.",
+                ro: "Vă rugăm să folosiți un ton politicos. Mesajul nu a fost trimis.",
+                el: "Παρακαλούμε χρησιμοποιήστε ευγενικό τόνο. Το μήνυμα δεν στάλθηκε.",
+                hu: "Kérjük, használjon udvarias hangnemet. Az üzenet nem lett elküldve.",
+                en: "Please keep the conversation polite. The message was not sent.",
+              };
+              return jsonResponse({ error: reasonMap[langKey] || reasonMap.en }, 400);
+            }
+
+            const inquiry = await resolveCallerInquiry(String(body?.inquiryId || ""));
+            if (!inquiry) {
+              const notFoundMap = {
+                bg: "Диалогът не е намерен. Моля, презаредете страницата.",
+                ru: "Диалог не найден. Попробуйте обновить страницу.",
+                ro: "Conversația nu a fost găsită. Reîncărcați pagina.",
+                el: "Η συνομιλία δεν βρέθηκε. Ανανεώστε τη σελίδα.",
+                hu: "A beszélgetés nem található. Frissítse az oldalt.",
+                en: "Conversation not found. Please refresh the page.",
+              };
+              return jsonResponse({ error: notFoundMap[langKey] || notFoundMap.en }, 404);
+            }
+
+            const info = inquiry.interlocutors_info || {};
+            const currentChat = pruneExpiredMessages(
+              Array.isArray(inquiry.chat) ? inquiry.chat : [],
+            ).messages;
+
+            const newMsg = {
+              id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              sender: "user",
+              senderName: info.userName || session?.email || "Customer",
+              text: cleanText,
+              language: langKey,
+              timestamp: new Date().toISOString(),
+            };
+            const updatedChat = [...currentChat, newMsg];
+            const updatedInfo = { ...info, clientLanguage: langKey };
+
+            const upd = await runHasura(
+              `mutation AppendSupportMsg($id: uuid!, $chat: jsonb!, $info: jsonb!, $nAdmin: Int!) {
+                update_inquiries_by_pk(
+                  pk_columns: { id: $id },
+                  _set: { chat: $chat, interlocutors_info: $info, notifications_admin: $nAdmin }
+                ) {
+                  id created_at interlocutors_info chat notifications_admin notifications_user
+                }
+              }`,
+              {
+                id: inquiry.id,
+                chat: updatedChat,
+                info: updatedInfo,
+                nAdmin: Number(inquiry.notifications_admin || 0) + 1,
+              },
+            );
+            const saved = upd?.update_inquiries_by_pk || { ...inquiry, chat: updatedChat };
+            return jsonResponse({ ok: true, inquiry: saved, message: newMsg }, 200);
+          }
+
+          // POST /api/support/inquiry/read — mark caller's own inquiry as read
+          if (method === "POST" && pathname === "/api/support/inquiry/read") {
+            const body = await request.json().catch(() => ({}));
+            const inquiry = await resolveCallerInquiry(String(body?.inquiryId || ""));
+            if (!inquiry) return jsonResponse({ ok: true }, 200);
+            await runHasura(
+              `mutation MarkSupportRead($id: uuid!) {
+                update_inquiries_by_pk(pk_columns: { id: $id }, _set: { notifications_user: 0 }) { id }
+              }`,
+              { id: inquiry.id },
+            );
+            return jsonResponse({ ok: true }, 200);
+          }
+        } catch {
+          return jsonResponse({ error: "Support chat error" }, 500);
         }
       }
 

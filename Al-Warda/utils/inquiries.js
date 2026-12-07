@@ -239,9 +239,20 @@ export function sanitizeInquiryRetention(inquiry, { persist = true } = {}) {
  */
 export async function fetchInquiryById(inquiryId) {
   if (!inquiryId) return null;
+  // Prefer owner-scoped server endpoint (works for guests & customers without exposing /api/rest/v1/inquiries)
+  try {
+    const supRes = await fetch(
+      `/api/support/inquiry?id=${encodeURIComponent(inquiryId)}`,
+      { credentials: "same-origin" },
+    );
+    if (supRes.ok) {
+      const supJson = await supRes.json().catch(() => null);
+      if (supJson?.inquiry) return sanitizeInquiryRetention(supJson.inquiry);
+    }
+  } catch {}
   const res = await fetch(
     `${TABLE_URL}?id=eq.${encodeURIComponent(inquiryId)}&limit=1`,
-    { headers },
+    { headers, credentials: "same-origin" },
   );
   if (!res.ok) return null;
   const data = await res.json();
@@ -290,7 +301,30 @@ export async function getOrCreateInquiry({
   user = null,
   guestEmail = null,
   guestName = "Гость",
+  clientLanguage = "bg",
 }) {
+  // Primary secure server-side path (sets signed HttpOnly owner cookie & never hits admin-only REST table)
+  try {
+    const supRes = await fetch("/api/support/inquiry", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        guestEmail: (user?.email || guestEmail || "").trim().toLowerCase(),
+        guestName: user
+          ? `${user.firstName || ""} ${user.lastName || ""}`.trim() || user.email || guestName
+          : guestName,
+        clientLanguage,
+      }),
+    });
+    if (supRes.ok) {
+      const supJson = await supRes.json().catch(() => null);
+      if (supJson?.inquiry) {
+        return sanitizeInquiryRetention(supJson.inquiry);
+      }
+    }
+  } catch {}
+
   const userId = user?.id || null;
   let userEmail = (user?.email || guestEmail || "").trim().toLowerCase();
   let userName = user
@@ -486,14 +520,38 @@ export async function sendInquiryMessage({
 
   const cleanText = text.trim();
 
-  // If message is from user to admin, filter via AI
+  // If message is from user to admin, filter via AI & send via owner-scoped server endpoint
   if (sender === "user") {
-    const check = await filterInquiryMessage({ text: cleanText });
+    const check = await filterInquiryMessage({
+      text: cleanText,
+      language: clientLanguage || "bg",
+    });
     if (!check.allowed) {
       throw new Error(
         check.reason ||
           "Сообщение отклонено: администратор принимает сообщения только по вопросам парфюмерии, заказов, работы магазина или сотрудничества.",
       );
+    }
+
+    const supRes = await fetch("/api/support/inquiry/message", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        inquiryId,
+        text: cleanText,
+        clientLanguage: clientLanguage || "bg",
+      }),
+    });
+    const supJson = await supRes.json().catch(() => null);
+    if (supRes.ok && supJson?.inquiry) {
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new CustomEvent("warda-inquiries-updated"));
+      }
+      return sanitizeInquiryRetention(supJson.inquiry);
+    }
+    if (supRes.status === 400 && supJson?.error) {
+      throw new Error(supJson.error);
     }
   }
   let inquiry = await fetchInquiryById(inquiryId);
@@ -797,10 +855,11 @@ export async function transferInquiryAdmin({
 export async function markInquiryReadByUser(inquiryId) {
   if (!inquiryId) return;
   try {
-    await fetch(`${TABLE_URL}?id=eq.${encodeURIComponent(inquiryId)}`, {
-      method: "PATCH",
-      headers,
-      body: JSON.stringify({ notifications_user: 0 }),
+    await fetch("/api/support/inquiry/read", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ inquiryId }),
     });
     if (typeof window !== "undefined") {
       window.dispatchEvent(new CustomEvent("warda-inquiries-updated"));
