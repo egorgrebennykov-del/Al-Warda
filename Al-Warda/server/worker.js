@@ -2390,6 +2390,232 @@ export default {
         }
       }
 
+      if (method === "POST" && pathname === "/api/auth/check-email") {
+        try {
+          const body = await request.json().catch(() => ({}));
+          const email = String(body?.email || "").trim().toLowerCase();
+          if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+            return jsonResponse({ error: "Enter a valid email" }, 400);
+          }
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+          if (!graphqlUrl || !adminSecret) {
+            return jsonResponse({ error: "Authentication service unavailable" }, 503);
+          }
+          const gqlRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-hasura-admin-secret": adminSecret,
+            },
+            body: JSON.stringify({
+              query: `query CheckEmail($email: String!) {
+                app_user(where: { email: { _ilike: $email } }, limit: 1) { id }
+              }`,
+              variables: { email },
+            }),
+          });
+          if (!gqlRes.ok) {
+            return jsonResponse({ error: "Server error, try again later" }, 502);
+          }
+          const gqlJson = await gqlRes.json().catch(() => null);
+          const exists = Boolean(gqlJson?.data?.app_user?.[0]?.id);
+          return jsonResponse({ available: !exists }, 200);
+        } catch {
+          return jsonResponse({ error: "Server error, try again later" }, 500);
+        }
+      }
+
+      if (method === "POST" && pathname === "/api/auth/register") {
+        try {
+          const body = await request.json().catch(() => ({}));
+          const firstName = String(body?.firstName || "").trim().slice(0, 100);
+          const lastName = String(body?.lastName || "").trim().slice(0, 100);
+          const email = String(body?.email || "").trim().toLowerCase();
+          const password = String(body?.password || "");
+          const rawPhone = String(body?.phone || "").trim().slice(0, 40);
+          const rawGender = String(body?.gender || "").trim().toLowerCase();
+          const safeGender = rawGender === "male" || rawGender === "female" ? rawGender : null;
+
+          if (!firstName) {
+            return jsonResponse({ error: "First name is required" }, 400);
+          }
+          if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+            return jsonResponse({ error: "Enter a valid email" }, 400);
+          }
+          if (!password || password.length < 8 || password.length > 72) {
+            return jsonResponse({ error: "Password must be at least 8 characters" }, 400);
+          }
+
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+          if (!graphqlUrl || !adminSecret) {
+            return jsonResponse({ error: "Authentication service unavailable" }, 503);
+          }
+          const gqlHeaders = {
+            "Content-Type": "application/json",
+            "x-hasura-admin-secret": adminSecret,
+          };
+
+          const checkRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: gqlHeaders,
+            body: JSON.stringify({
+              query: `query CheckEmailReg($email: String!) {
+                app_user(where: { email: { _ilike: $email } }, limit: 1) { id }
+              }`,
+              variables: { email },
+            }),
+          });
+          if (!checkRes.ok) {
+            return jsonResponse({ error: "Server error, try again later" }, 502);
+          }
+          const checkJson = await checkRes.json().catch(() => null);
+          if (checkJson?.data?.app_user?.[0]?.id) {
+            return jsonResponse({ error: "This email is already registered" }, 409);
+          }
+
+          const bcryptMod = await import("bcryptjs");
+          const bcrypt = bcryptMod.default || bcryptMod;
+          const passwordHash = await bcrypt.hash(password, 10);
+
+          const insertObj = {
+            firstname: firstName,
+            lastname: lastName || null,
+            email,
+            password_hash: passwordHash,
+            phone: rawPhone ? [rawPhone] : [],
+            status: "user",
+            role: JSON.stringify(["user"]),
+            ...(safeGender ? { gender: safeGender } : {}),
+          };
+
+          const insRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: gqlHeaders,
+            body: JSON.stringify({
+              query: `mutation RegisterUser($obj: user_insert_input!) {
+                insert_app_user_one(object: $obj) {
+                  id firstname lastname email phone status role gender
+                }
+              }`,
+              variables: { obj: insertObj },
+            }),
+          });
+          const insJson = await insRes.json().catch(() => null);
+          if (!insRes.ok || insJson?.errors?.length) {
+            const errMsg = JSON.stringify(insJson?.errors || "");
+            if (errMsg.includes("23505") || errMsg.toLowerCase().includes("unique")) {
+              return jsonResponse({ error: "This email is already registered" }, 409);
+            }
+            return jsonResponse({ error: "Could not create the account" }, 502);
+          }
+          const row = insJson?.data?.insert_app_user_one;
+          if (!row?.id) {
+            return jsonResponse({ error: "Could not create the account" }, 502);
+          }
+
+          const safeUser = {
+            id: row.id,
+            firstName: row.firstname || firstName,
+            lastName: row.lastname || "",
+            email: row.email || email,
+            gender: row.gender || safeGender || "",
+            status: row.status || "user",
+            role: row.role || "user",
+          };
+          const isHttps = new URL(request.url).protocol === "https:";
+          const signedToken = await signSessionToken(safeUser, env);
+          const res = jsonResponse({ user: safeUser }, 201);
+          const headers = new Headers(res.headers);
+          headers.append(
+            "Set-Cookie",
+            `alwarda_session=${encodeURIComponent(signedToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 60 * 60}${isHttps ? "; Secure" : ""}`,
+          );
+          return new Response(res.body, { status: 201, headers });
+        } catch {
+          return jsonResponse({ error: "Could not create the account" }, 500);
+        }
+      }
+
+      if (method === "POST" && pathname === "/api/auth/reset-password") {
+        try {
+          const body = await request.json().catch(() => ({}));
+          const email = String(body?.email || "").trim().toLowerCase();
+          const newPassword = String(body?.newPassword || "");
+          if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+            return jsonResponse({ error: "Enter a valid email" }, 400);
+          }
+          if (!newPassword || newPassword.length < 8 || newPassword.length > 72) {
+            return jsonResponse({ error: "Password must be at least 8 characters" }, 400);
+          }
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+          if (!graphqlUrl || !adminSecret) {
+            return jsonResponse({ error: "Authentication service unavailable" }, 503);
+          }
+          const gqlHeaders = {
+            "Content-Type": "application/json",
+            "x-hasura-admin-secret": adminSecret,
+          };
+          const lookupRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: gqlHeaders,
+            body: JSON.stringify({
+              query: `query LookupResetUser($email: String!) {
+                app_user(where: { email: { _ilike: $email } }, limit: 1) {
+                  id firstname lastname email status role gender
+                }
+              }`,
+              variables: { email },
+            }),
+          });
+          const lookupJson = lookupRes.ok ? await lookupRes.json().catch(() => null) : null;
+          const row = lookupJson?.data?.app_user?.[0] || null;
+          if (!row?.id) {
+            return jsonResponse({ error: "No account found with this email" }, 404);
+          }
+          const bcryptMod = await import("bcryptjs");
+          const bcrypt = bcryptMod.default || bcryptMod;
+          const passwordHash = await bcrypt.hash(newPassword, 10);
+
+          const updRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: gqlHeaders,
+            body: JSON.stringify({
+              query: `mutation ResetPassword($id: uuid!, $hash: String!) {
+                update_app_user(where: { id: { _eq: $id } }, _set: { password_hash: $hash }) {
+                  affected_rows
+                }
+              }`,
+              variables: { id: row.id, hash: passwordHash },
+            }),
+          });
+          const updJson = updRes.ok ? await updRes.json().catch(() => null) : null;
+          if (!updRes.ok || updJson?.errors?.length) {
+            return jsonResponse({ error: "Could not update password" }, 502);
+          }
+
+          const safeUser = {
+            id: row.id,
+            firstName: row.firstname || "",
+            lastName: row.lastname || "",
+            email: row.email || email,
+            gender: row.gender || "",
+            status: row.status || "user",
+            role: row.role || "user",
+          };
+          const isHttps = new URL(request.url).protocol === "https:";
+          const signedToken = await signSessionToken(safeUser, env);
+          const res = jsonResponse({ user: safeUser }, 200);
+          const headers = new Headers(res.headers);
+          headers.append(
+            "Set-Cookie",
+            `alwarda_session=${encodeURIComponent(signedToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 60 * 60}${isHttps ? "; Secure" : ""}`,
+          );
+          return new Response(res.body, { status: 200, headers });
+        } catch {
+          return jsonResponse({ error: "Could not update password" }, 500);
+        }
+      }
+
       if (method === "POST" && pathname === "/api/auth/login") {
         try {
           const body = await request.json().catch(() => ({}));

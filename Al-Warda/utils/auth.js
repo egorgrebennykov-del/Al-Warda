@@ -220,7 +220,16 @@ async function findByEmail(email) {
 
 export async function checkEmailAvailable(email) {
   const normalized = checkEmail(email);
-  if (await findByEmail(normalized)) {
+  const response = await fetch("/api/auth/check-email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: normalized }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(payload?.error || "Server error, try again later");
+  }
+  if (!payload?.available) {
     throw new Error("This email is already registered");
   }
   return normalized;
@@ -228,14 +237,21 @@ export async function checkEmailAvailable(email) {
 
 export async function checkUserExistsForReset(email) {
   const normalized = checkEmail(email);
-  const user = await findByEmail(normalized);
-  if (!user) {
+  const response = await fetch("/api/auth/check-email", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: normalized }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(payload?.error || "Server error, try again later");
+  }
+  if (payload?.available) {
     throw new Error("No account found with this email");
   }
   return {
-    id: user.id,
-    email: user.email || normalized,
-    firstName: user.firstName || "",
+    email: normalized,
+    firstName: "",
   };
 }
 
@@ -284,28 +300,18 @@ export async function resetPasswordByEmail(email, newPassword) {
   if (!newPassword || newPassword.length < 8) {
     throw new Error("Password must be at least 8 characters");
   }
-  const user = await findByEmail(normalized);
-  if (!user) {
-    throw new Error("No account found with this email");
+  const response = await fetch("/api/auth/reset-password", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
+    body: JSON.stringify({ email: normalized, newPassword }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload?.user) {
+    throw new Error(payload?.error || "Could not update password");
   }
-
-  const bcrypt = await getBcrypt();
-  const password_hash = await bcrypt.hash(newPassword, 10);
-  const response = await fetch(
-    `${TABLE_URL}?id=eq.${encodeURIComponent(user.id)}`,
-    {
-      method: "PATCH",
-      headers: { ...headers, Prefer: "return=representation" },
-      body: JSON.stringify({ password_hash }),
-    },
-  );
-  if (!response.ok) {
-    throw new Error("Could not update password");
-  }
-  const rows = await response.json().catch(() => []);
-  const updatedUser = rows[0] || user;
-  setUserCookie(updatedUser);
-  return updatedUser;
+  setUserCookie(payload.user);
+  return payload.user;
 }
 
 export function parseUserPhones(rawPhone) {
@@ -353,51 +359,33 @@ export async function register({
   gender,
 }) {
   const normalized = checkEmail(email);
-  if (await findByEmail(normalized)) {
-    throw new Error("This email is already registered");
-  }
-
-  const phoneArray = phone && phone.trim() ? [phone.trim()] : [];
   const cleanFirstName = (firstName || "").trim();
   const cleanLastName = (lastName || "").trim();
   const normGender = String(gender || "").trim().toLowerCase();
   const safeGender = normGender === "male" || normGender === "female" ? normGender : null;
 
-  const bcrypt = await getBcrypt();
-  const response = await fetch(TABLE_URL, {
+  const response = await fetch("/api/auth/register", {
     method: "POST",
-    headers: { ...headers, Prefer: "return=representation" },
+    headers: { "Content-Type": "application/json" },
+    credentials: "same-origin",
     body: JSON.stringify({
-      firstname: cleanFirstName,
-      lastname: cleanLastName,
+      firstName: cleanFirstName,
+      lastName: cleanLastName,
       email: normalized,
-      password_hash: await bcrypt.hash(password, 10),
-      phone: phoneArray,
-      status: "user",
-      role: JSON.stringify(["user"]),
-      ...(safeGender ? { gender: safeGender } : {}),
+      password,
+      phone: phone && phone.trim() ? phone.trim() : "",
+      gender: safeGender,
     }),
   });
-  if (
-    response.status === 409 ||
-    (await response.clone().text()).includes("23505")
-  ) {
+  const payload = await response.json().catch(() => null);
+  if (response.status === 409) {
     throw new Error("This email is already registered");
   }
-  if (!response.ok) {
-    const errText = await response.text().catch(() => "");
-    console.error("register failed:", response.status, errText);
-    throw new Error("Could not create the account");
+  if (!response.ok || !payload?.user) {
+    throw new Error(payload?.error || "Could not create the account");
   }
-
-  const rows = await response.json();
-  const createdUser = rows[0] || {};
-  setUserCookie({
-    ...createdUser,
-    firstName: cleanFirstName,
-    lastName: cleanLastName,
-    gender: safeGender || createdUser.gender || "",
-  });
+  setUserCookie(payload.user);
+  return payload.user;
 }
 
 export async function login(email, password) {
