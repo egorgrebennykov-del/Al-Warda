@@ -1147,8 +1147,8 @@ export default function Privileged() {
         } else if (updated?.emailResult?.result?.warning) {
           showNotice(
             language === "ru"
-              ? `Ответ отправлен в чат. В тестовом режиме Resend письмо доставлено на ${updated.emailResult.result.deliveredTo} (для отправки гостю ${updated.interlocutors_info.userEmail} подтвердите домен в resend.com)`
-              : `Reply sent to chat. Delivered to ${updated.emailResult.result.deliveredTo} in Resend sandbox mode`,
+              ? `Ответ отправлен в чат. Предупреждение EmailJS: ${updated.emailResult.result.warning}`
+              : `Reply sent to chat. EmailJS warning: ${updated.emailResult.result.warning}`,
           );
         } else if (updated?.emailResult?.error) {
           showNotice(

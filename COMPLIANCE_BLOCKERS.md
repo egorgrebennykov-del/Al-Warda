@@ -22,7 +22,7 @@ Every legal page currently carries `Publication status: Awaiting business inform
 
 ## 2. Tax, VAT & Bulgarian Ordinance N-18 Blockers (Accountant + Courier)
 
-- **VAT registration & cross-border treatment**: Confirm whether the seller is VAT-registered in Bulgaria, subject to Art. 97a VAT registration (for receiving cross-border EU services such as Cloudflare/Nhost/Resend/Google), approaching the €10,000 EU distance-sales threshold (OSS), or eligible for the EU Cross-Border SME Scheme.
+- **VAT registration & cross-border treatment**: Confirm whether the seller is VAT-registered in Bulgaria, subject to Art. 97a VAT registration (for receiving cross-border EU services such as Cloudflare/Nhost/EmailJS/Google), approaching the €10,000 EU distance-sales threshold (OSS), or eligible for the EU Cross-Border SME Scheme.
 - **Ordinance N-18 (Наредба Н-18)**:
   - Confirm with a Bulgarian accountant and courier (e.g., Blazo / Speedy / Econt) whether cash-on-delivery payments qualify as **Postal Money Transfer (Пощенски паричен превод — ППП)** under a licensed postal operator agreement, or require a fiscal device (касов апарат) / СУПТО / NRA e-shop registration.
   - Confirm fiscal receipt / electronic receipt issuance workflow for card payments (once a card gateway is integrated), COD, refunds, and cancellations.
@@ -60,7 +60,7 @@ Every legal page currently carries `Publication status: Awaiting business inform
 
 ## 6. GDPR Governance & Technical Security Blockers (Lawyer + Developer)
 
-- **Data Processing Agreements (DPAs) & International Transfers**: Execute DPAs and verify GDPR transfer mechanisms (SCCs / EU-US DPF) for Cloudflare (Workers/CDN), Nhost/Hasura (EU-Central-1), Resend (email), Google (Fonts, Gemini AI Sommelier, Translate), and Blazo (delivery).
+- **Data Processing Agreements (DPAs) & International Transfers**: Execute DPAs and verify GDPR transfer mechanisms (SCCs / EU-US DPF) for Cloudflare (Workers/CDN), Nhost/Hasura (EU-Central-1), EmailJS (email), Google (Fonts, Gemini AI Sommelier, Translate), and Blazo (delivery).
 - **Documented Retention Schedule & RoPA**: Establish formal retention periods (e.g., Bulgarian Accounting Act statutory retention for invoices/orders vs. inactive accounts and support chats) and internal Record of Processing Activities (Art. 30 GDPR).
 - **Proxy Row-Level Authorization**: `/api/rest/v1/*` in `hasuraProxy.js` / `worker.js` should be tightened to require verified HMAC-signed `alwarda_session` cookies and enforce per-user `user_id` scoping on `orders_in_progress`, `cart`, `user`, and `inquiries`, plus admin-role enforcement on `coupons`, `announcements`, and `stocks` mutations.
 - **Database Cleanup**: Delete/deactivate any live `TEST` 100% discount coupon rows, public test accounts, and the `testPromo` announcement banner in the production database prior to launch.

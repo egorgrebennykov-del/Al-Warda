@@ -28,7 +28,7 @@ import {
 } from "./wardaAssistantService.js";
 import { sendGuestInquiryEmail } from "./emailService.js";
 import { handleEmailSendRoute, handleEmailTestRoute } from "./emailRoutes.js";
-import { bumpEmailUsage } from "./resendEmailService.js";
+import { bumpEmailUsage } from "./emailJsService.js";
 import { buildServicesUsage } from "./servicesUsage.js";
 import {
   syncPerfumeCatalog,
@@ -1315,7 +1315,7 @@ const server = createServer(async (req, res) => {
     return;
   }
 
-  // Resend Email API routes (centralized templates + protected test endpoint)
+  // EmailJS API routes (centralized templates + protected test endpoint)
   if (req.method === "POST" && pathname === "/api/translate-inquiry") {
     try {
       const body = await readJson(req);
@@ -1364,7 +1364,7 @@ const server = createServer(async (req, res) => {
     try {
       const body = await readJson(req);
       const provider = String(body?.provider || "").trim().toLowerCase();
-      if (!["emailjs", "resend", "smtp"].includes(provider)) {
+      if (provider !== "emailjs") {
         respond(res, 400, { ok: false, error: "Unknown provider" }, req);
         return;
       }

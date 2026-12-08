@@ -22,8 +22,8 @@ This list contains **only** actions that legally or contractually require **Yego
 
 9. **Sign B2B courier contracts with Econt and/or Speedy** under the ЕООД with **explicit written approval** for road-only perfume shipments (**UN 1266, Class 3 / Limited Quantities**) in **Bulgaria, Romania, and Greece**, plus verified tariffs, packaging rules, and return procedures. *(Confirm whether you actually want to use "GoBox" and provide its exact legal entity/URL if so; otherwise ignore it.)*
 10. **Align PayPal Business Live with the ЕООД** (company legal entity & corporate bank account), configure the production webhook URL (`https://al-warda.egor-grebennykov.workers.dev/api/payments/paypal/webhook`), and add `PAYPAL_LIVE_CLIENT_ID`, `PAYPAL_LIVE_CLIENT_SECRET`, and `PAYPAL_WEBHOOK_ID` as secrets in Cloudflare Workers.
-11. **Verify a custom domain in Resend** (so transactional emails do not fail DMARC/Resend `@gmail.com` restrictions) and set `RESEND_API_KEY` + `RESEND_FROM` in Cloudflare Secrets.
-12. **Accept Data Processing Agreements (DPAs)** in the Cloudflare, Nhost, Resend, and Google (Gemini API) dashboards.
+11. **Configure EmailJS** by setting the existing service ID, universal template ID, and public key as Cloudflare Worker variables, then verify delivery through the protected email test endpoint.
+12. **Accept Data Processing Agreements (DPAs)** in the Cloudflare, Nhost, EmailJS, and Google (Gemini API) dashboards.
 
 ## 4. Final Legal Sign-Off & Go-Live Authorization
 

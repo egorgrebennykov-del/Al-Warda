@@ -20,7 +20,7 @@
 - [ ] `NHOST_ADMIN_SECRET` set in Cloudflare Production Secrets.
 - [ ] `PAYPAL_LIVE_CLIENT_ID`, `PAYPAL_LIVE_CLIENT_SECRET`, and `PAYPAL_LIVE_WEBHOOK_ID` set in Cloudflare Production Secrets.
 - [ ] PayPal Live webhook registered at `https://al-warda.egor-grebennykov.workers.dev/api/payments/paypal/webhook`.
-- [ ] `RESEND_API_KEY` set in Cloudflare Production Secrets and `RESEND_FROM` set to a verified custom domain.
+- [ ] Existing EmailJS service ID, template ID, and public key set as Cloudflare Production Worker variables; optional `EMAILJS_PRIVATE_KEY` set as a secret only if the EmailJS account requires it.
 - [ ] Decide whether `PRE_LAUNCH_MODE` should be `"true"` during initial owner review (keeps orders blocked until legal/operational sign-off) or `"false"`.
 
 ---

@@ -1501,10 +1501,10 @@ export default function Checkout() {
                               onClick={() => setIsDeliveryModalOpen(true)}
                             >
                               {language === "bg"
-                                ? "Промени офис"
+                                ? "Промени"
                                 : language === "ru"
-                                  ? "Изменить офис"
-                                  : "Change office"}
+                                  ? "Изменить"
+                                  : "Change"}
                             </button>
                           </div>
                         ) : (

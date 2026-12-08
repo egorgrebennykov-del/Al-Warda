@@ -10,7 +10,8 @@
 - `SESSION_SECRET` *(REQUIRED — fail closed if missing)*: Minimum 32-byte cryptographically random secret (`openssl rand -hex 32`). Must be distinct from `NHOST_ADMIN_SECRET`.
 - `NHOST_GRAPHQL_URL`: Production Nhost Hasura GraphQL endpoint (`https://<subdomain>.graphql.eu-central-1.nhost.run/v1`).
 - `NHOST_ADMIN_SECRET`: Production Hasura admin secret (server-side only).
-- `RESEND_API_KEY`: Resend transactional email API key.
+- `VITE_EMAILJS_SERVICE_ID`, `VITE_EMAILJS_TEMPLATE_ID`, `VITE_EMAILJS_PUBLIC_KEY`: Existing EmailJS configuration, set as Cloudflare Worker variables.
+- `EMAILJS_PRIVATE_KEY`: Optional EmailJS access token; set as an encrypted secret only if required by the EmailJS account.
 - `GEMINI_API_KEY`: Google Gemini API key (optional; set `DISABLE_EXTERNAL_AI=true` to disable Yasmin AI calls until DPA is signed).
 
 ### Environment Variables (`wrangler.jsonc` / Dashboard)

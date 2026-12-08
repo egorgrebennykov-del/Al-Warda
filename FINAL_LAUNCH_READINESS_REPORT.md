@@ -48,7 +48,7 @@ The application codebase has completed technical security remediation, server-si
 
 ### B. Requires Production Administrator Action (Not Executed — Blocking Launch)
 1. Provision Cloudflare KV namespace `SESSION_REVOCATION_KV` and bind it in `wrangler.jsonc`.
-2. Set production Cloudflare secrets (`SESSION_SECRET`, `NHOST_GRAPHQL_URL`, `NHOST_ADMIN_SECRET`, `RESEND_API_KEY`, optional `GEMINI_API_KEY` or `DISABLE_EXTERNAL_AI=true`) and variables (`ENVIRONMENT="production"`, `DISABLE_EXTERNAL_TRANSLATE="true"`).
+2. Set production Cloudflare secrets (`SESSION_SECRET`, `NHOST_GRAPHQL_URL`, `NHOST_ADMIN_SECRET`, optional `EMAILJS_PRIVATE_KEY`, optional `GEMINI_API_KEY` or `DISABLE_EXTERNAL_AI=true`) and EmailJS variables (`VITE_EMAILJS_SERVICE_ID`, `VITE_EMAILJS_TEMPLATE_ID`, `VITE_EMAILJS_PUBLIC_KEY`) plus (`ENVIRONMENT="production"`, `DISABLE_EXTERNAL_TRANSLATE="true"`).
 3. Configure Cloudflare WAF rate-limiting rules (login, registration, orders, GDPR, email/inquiries, admin) and log redaction.
 4. Apply [Al-Warda/migrations/001_order_idempotency.sql](file:///c:/Users/testuser/Desktop/Al-Warda/Al-Warda/migrations/001_order_idempotency.sql) in Nhost PostgreSQL and track `idempotency_key` & `payload_hash` in Hasura metadata.
 5. Verify in Nhost/Hasura Console that anonymous/public direct GraphQL access to `user`, `orders_in_progress`, `cart`, `inquiries`, and `coupons` is **disabled** (`NOT VERIFIED` locally — cannot inspect live Nhost).
@@ -59,7 +59,7 @@ The application codebase has completed technical security remediation, server-si
 2. Provide lawyer-approved **Bulgarian-language** versions of all 7 legal pages, pre-contractual checkout disclosures, and Model Withdrawal Form (mandatory under Bulgarian Consumer Protection Act / ЗЗП for BG sales).
 3. Update dispute-resolution wording to cite Bulgarian KZP Conciliation Commissions / ADR (removing any reference to the discontinued EU ODR platform, repealed July 2025).
 4. Accountant sign-off on Bulgarian VAT (Art. 96, **Art. 97a for foreign B2B cloud/AI services**, Art. 99 ICA from Germany), EU €10,000 OSS / SME VAT scheme, **Ordinance N-18** NRA e-shop registration & fiscal receipt rules (IBAN vs. COD/ППП vs. future VPOS), and Bulgarian Packaging/EPR fees.
-5. Execute/confirm GDPR Data Processing Agreements (DPAs) with Cloudflare, Nhost, Resend, Google (Gemini API, or keep `DISABLE_EXTERNAL_AI=true`), and Blazo/couriers.
+5. Execute/confirm GDPR Data Processing Agreements (DPAs) with Cloudflare, Nhost, EmailJS, Google (Gemini API, or keep `DISABLE_EXTERNAL_AI=true`), and Blazo/couriers.
 
 ### D. Requires Supplier or Courier Confirmation (Blocking Launch)
 1. Written supplier confirmation from Aromadeal (`aromadeal.de`) on EU legal entity/VAT, authenticity & EEA exhaustion, EU Responsible Person (Art. 4 Reg. 1223/2009), and CPNP compliance for every launched SKU.
@@ -123,10 +123,10 @@ Before enabling `card_payment` (Stripe / myPOS / Borica VPOS), the following ser
 2. Sign written agreements with **Aromadeal** (authenticity, EU RP, CPNP confirmation) and **Econt/Speedy/Blazo** (UN 1266 perfume carriage, locker rules, ППП annex if COD).
 3. Confirm physical inventory location (Bulgaria vs. Germany) so advertised delivery times are accurate.
 4. Inspect initial launch SKUs physically, archive label photos & invoices, and populate `cosmeticsCompliance` records.
-5. Sign/confirm GDPR DPAs with Cloudflare, Nhost, Resend, Google (or keep `DISABLE_EXTERNAL_AI=true`), and couriers.
+5. Sign/confirm GDPR DPAs with Cloudflare, Nhost, EmailJS, Google (or keep `DISABLE_EXTERNAL_AI=true`), and couriers.
 
 ### Bulgarian Accountant
-6. Confirm VAT status (**Art. 96**, mandatory **Art. 97a** for Cloudflare/Nhost/Resend/AI services, **Art. 99** ICA from Germany) and future EU €10,000 OSS / SME VAT scheme plan.
+6. Confirm VAT status (**Art. 96**, mandatory **Art. 97a** for Cloudflare/Nhost/EmailJS/AI services, **Art. 99** ICA from Germany) and future EU €10,000 OSS / SME VAT scheme plan.
 7. Confirm **Ordinance N-18** NRA e-shop registration (Annex 33) and fiscal receipt requirements for Bank Transfer, COD-ППП, and future VPOS card payments.
 8. Confirm Bulgarian Packaging/EPR organization registration and statutory accounting retention workflow.
 

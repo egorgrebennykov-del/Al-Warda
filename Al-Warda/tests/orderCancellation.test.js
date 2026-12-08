@@ -10,7 +10,9 @@ test("Dropshipping order cancellation & admin status lifecycle (pending -> order
     SESSION_SECRET: "test-cancel-secret-0123456789abcdef",
     NHOST_GRAPHQL_URL: "https://mock.nhost.local/v1/graphql",
     NHOST_ADMIN_SECRET: "mock-admin-secret",
-    RESEND_API_KEY: "re_mock_test_key",
+    VITE_EMAILJS_SERVICE_ID: "service_test",
+    VITE_EMAILJS_TEMPLATE_ID: "template_test",
+    VITE_EMAILJS_PUBLIC_KEY: "public_test",
   };
 
   const customerSession = await signSessionToken(
@@ -85,10 +87,10 @@ test("Dropshipping order cancellation & admin status lifecycle (pending -> order
   const origFetch = globalThis.fetch;
   globalThis.fetch = async (url, opts = {}) => {
     const u = String(url);
-    if (u.startsWith("https://api.resend.com/emails")) {
+    if (u === "https://api.emailjs.com/api/v1.0/email/send") {
       const payload = JSON.parse(opts.body || "{}");
       sentEmails.push(payload);
-      return new Response(JSON.stringify({ id: "re_msg_1" }), { status: 200 });
+      return new Response("OK", { status: 200 });
     }
     if (u === env.NHOST_GRAPHQL_URL) {
       const body = JSON.parse(opts.body || "{}");
@@ -211,7 +213,7 @@ test("Dropshipping order cancellation & admin status lifecycle (pending -> order
     assert.equal(orderedRow.status, "ordered");
     assert.equal(orderedRow.content.statusHistory.at(-1).status, "ordered");
     assert.equal(sentEmails.length, 1);
-    assert.deepEqual(sentEmails[0].to, ["maria@example.com"]);
+    assert.equal(sentEmails[0].template_params.to_email, "maria@example.com");
 
     // 5. Direct API cancel attempt on an "ordered" order -> 409 ORDER_NOT_CANCELLABLE
     const cancelOrderedRes = await worker.fetch(

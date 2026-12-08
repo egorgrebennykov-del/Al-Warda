@@ -1,16 +1,14 @@
 /**
- * Secure HTTP route handlers for Resend email endpoints.
+ * Secure HTTP route handlers for EmailJS email endpoints.
  * Shared between Cloudflare Worker (`server/worker.js`) and local Node server (`server/index.js`).
  */
 import { requirePrivilegedUser } from "./productImageQueueAdmin.js";
 import {
   ALLOWED_TEMPLATES,
-  TEST_RESEND_RECIPIENT,
   checkRateLimit,
-  sendResendEmail,
+  sendEmailJsEmail,
   validateEmailAddress,
-} from "./resendEmailService.js";
-import { sendSmtpEmail } from "./smtpEmailService.js";
+} from "./emailJsService.js";
 
 const PUBLIC_AUTH_TEMPLATES = new Set([
   "registration_verification",
@@ -146,6 +144,16 @@ export async function handleEmailSendRoute(request, env, jsonResponse) {
     return jsonResponse({ error: "Invalid recipient email address" }, 400);
   }
 
+  if (PUBLIC_AUTH_TEMPLATES.has(template)) {
+    const code = String(templateData.code || "").trim();
+    if (!/^\d{6}$/.test(code)) {
+      return jsonResponse(
+        { error: "Valid 6-digit verification code is required" },
+        400,
+      );
+    }
+  }
+
   const recipientLimit = checkRateLimit(`email:to:${recipient}:${template}`, {
     maxRequests: PUBLIC_AUTH_TEMPLATES.has(template) ? 3 : 10,
     windowMs: 300_000,
@@ -160,30 +168,7 @@ export async function handleEmailSendRoute(request, env, jsonResponse) {
     );
   }
 
-  if (PUBLIC_AUTH_TEMPLATES.has(template)) {
-    const code = String(templateData.code || "").trim();
-    if (!/^\d{6}$/.test(code)) {
-      return jsonResponse(
-        { error: "Valid 6-digit verification code is required" },
-        400,
-      );
-    }
-  }
-
-  // Primary: self-hosted SMTP (no third-party email API). Only available on
-  // the Node.js API server; gracefully skipped on Cloudflare Workers.
-  const smtpResult = await sendSmtpEmail({
-    to: recipient,
-    template,
-    data: templateData,
-    env,
-  });
-  if (smtpResult.success) {
-    return jsonResponse({ success: true, result: smtpResult }, 200);
-  }
-
-  // Fallback: Resend HTTP API.
-  const result = await sendResendEmail({
+  const result = await sendEmailJsEmail({
     to: recipient,
     template,
     data: templateData,
@@ -223,13 +208,12 @@ export async function handleEmailTestRoute(request, env, jsonResponse) {
   }
 
   const body = await request.json().catch(() => ({}));
-  const requestedTo = validateEmailAddress(body?.to || TEST_RESEND_RECIPIENT);
-  if (!requestedTo || !requestedTo.endsWith("@resend.dev")) {
+  const requestedTo = validateEmailAddress(
+    body?.to || env?.SUPPORT_EMAIL || globalThis.process?.env?.SUPPORT_EMAIL,
+  );
+  if (!requestedTo) {
     return jsonResponse(
-      {
-        error:
-          "Test endpoint only accepts @resend.dev test addresses (e.g. delivered@resend.dev)",
-      },
+      { error: "Valid recipient email address or SUPPORT_EMAIL is required" },
       400,
     );
   }
@@ -241,17 +225,16 @@ export async function handleEmailTestRoute(request, env, jsonResponse) {
     body?.data && typeof body.data === "object"
       ? body.data
       : {
-          eventTitle: "Resend Integration Test",
+          eventTitle: "EmailJS Integration Test",
           summary:
-            "Automated test dispatch from Al-Warda Parfumes Cloudflare Worker.",
+            "Test dispatch from Al-Warda Parfumes.",
         };
 
-  const result = await sendResendEmail({
+  const result = await sendEmailJsEmail({
     to: requestedTo,
     template,
     data,
     env,
-    testMode: true,
   });
 
   if (!result.success) {

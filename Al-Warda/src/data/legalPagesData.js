@@ -32,7 +32,7 @@ export const LEGAL_PAGE_REGISTRY = [
     publicationStatus: PUBLICATION_STATUS.AWAITING_LEGAL_REVIEW,
     unresolvedPlaceholders: [
       "Bulgarian company registration (EIK / legal form)",
-      "Owner verification of signed Data Processing Agreements (Cloudflare, Nhost, Resend, Google)",
+      "Owner verification of signed Data Processing Agreements (Cloudflare, Nhost, EmailJS, Google)",
     ],
   },
   {

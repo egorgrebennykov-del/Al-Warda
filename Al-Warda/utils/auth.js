@@ -19,7 +19,15 @@ export const checkEmail = (email) => {
 };
 
 export function generateVerificationCode() {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  const range = 900_000;
+  const limit = Math.floor(0x1_0000_0000 / range) * range;
+  const value = new Uint32Array(1);
+  let number;
+  do {
+    globalThis.crypto.getRandomValues(value);
+    number = value[0];
+  } while (number >= limit);
+  return String(100_000 + (number % range));
 }
 
 // In-memory authenticated user cache hydrated exclusively from HttpOnly session via GET /api/auth/me.
@@ -339,39 +347,6 @@ const EMAIL_BODY_COPY = {
   },
 };
 
-const EMAILJS_SERVICE_ID =
-  (typeof import.meta !== "undefined" &&
-    import.meta.env?.VITE_EMAILJS_SERVICE_ID) ||
-  "service_nx7dfot";
-const EMAILJS_TEMPLATE_ID =
-  (typeof import.meta !== "undefined" &&
-    import.meta.env?.VITE_EMAILJS_TEMPLATE_ID) ||
-  "template_tco32u6";
-const EMAILJS_PUBLIC_KEY =
-  (typeof import.meta !== "undefined" &&
-    import.meta.env?.VITE_EMAILJS_PUBLIC_KEY) ||
-  "mq7sRq7QGzp9XQUTh";
-const EMAILJS_CANDIDATE_SERVICES = Array.from(
-  new Set([EMAILJS_SERVICE_ID, "default_service"]),
-).filter(Boolean);
-
-async function getEmailJs() {
-  const mod = await import("@emailjs/browser");
-  return mod.default || mod;
-}
-
-// Best-effort: report a successful client-side EmailJS send to the Worker so
-// the privileged "services & quotas" panel can count remaining free quota.
-function logEmailUsage(provider) {
-  if (typeof window === "undefined") return;
-  fetch("/api/email/log-usage", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ provider }),
-    keepalive: true,
-  }).catch(() => {});
-}
-
 export async function sendVerificationCodeEmail({
   email,
   code,
@@ -392,82 +367,46 @@ export async function sendVerificationCodeEmail({
     ? bodyCopy.resetText(cleanName, cleanCode)
     : bodyCopy.signupText(cleanName, cleanCode);
 
-  const templateParams = {
-    to_email: cleanEmail,
-    email: cleanEmail,
-    user_email: cleanEmail,
-    recipient: cleanEmail,
-    to: cleanEmail,
-    to_name: cleanName,
-    user_name: cleanName,
-    name: "Al-Warda Parfumes",
-    from_name: "Al-Warda Parfumes",
-    admin_name: "Al-Warda Parfumes",
-    sender_name: "Al-Warda Parfumes",
-    subject,
-    title: subject,
-    message: text,
-    text,
-    reply: text,
-    content: text,
-    code: cleanCode,
-    verification_code: cleanCode,
-    otp: cleanCode,
-    time: new Date().toLocaleString(),
-    reply_to: "alwardaperf@gmail.com",
-  };
-
-  // Primary: independent, free EmailJS send (no domain verification required).
-  if (typeof window !== "undefined") {
-    try {
-      const emailjs = await getEmailJs();
-      for (const serviceId of EMAILJS_CANDIDATE_SERVICES) {
-        try {
-          await emailjs.send(serviceId, EMAILJS_TEMPLATE_ID, templateParams, {
-            publicKey: EMAILJS_PUBLIC_KEY,
-          });
-          logEmailUsage("emailjs");
-          return { success: true, provider: "emailjs" };
-        } catch (err) {
-          console.warn(
-            `[EmailJS] Service ${serviceId} attempt failed:`,
-            err?.text || err?.message || err,
-          );
-        }
-      }
-    } catch (err) {
-      console.warn("[EmailJS] unavailable:", err?.message || err);
-    }
+  if (!/^\d{6}$/.test(cleanCode)) {
+    throw new Error(copy.failed);
   }
 
-  // Fallback: server-side Resend.
-  const res = await fetch("/api/email/send", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      to: cleanEmail,
-      template: isReset ? "password_recovery" : "registration_verification",
-      data: {
-        code: cleanCode,
-        firstName: cleanName,
-        language,
-      },
-    }),
-  });
+  let res;
+  try {
+    res = await fetch("/api/email/send", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        to: cleanEmail,
+        template: isReset ? "password_recovery" : "registration_verification",
+        data: {
+          code: cleanCode,
+          firstName: cleanName,
+          language,
+          subject,
+          text,
+        },
+      }),
+    });
+  } catch {
+    const err = new Error(copy.unavailable);
+    err.code = "EMAIL_NOT_CONFIGURED";
+    throw err;
+  }
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
     const rawErr = String(data?.message || data?.error || "");
     const isNotConfigured =
       res.status === 503 ||
-      /RESEND_API_KEY/i.test(rawErr) ||
-      /domain is not verified|add and verify your domain|verify your domain|unverified sender domain|EMAIL_SERVICE_NOT_CONFIGURED/i.test(
+      /EMAILJS_CONFIGURATION_MISSING|EMAILJS_SEND_FAILED|EMAILJS_NETWORK_ERROR/i.test(
         rawErr,
       );
     const err = new Error(isNotConfigured ? copy.unavailable : rawErr || copy.failed);
     if (isNotConfigured) err.code = "EMAIL_NOT_CONFIGURED";
     throw err;
   }
-  return { success: true, provider: "resend" };
+  return { success: true, provider: "emailjs" };
 }
 
 export async function resetPasswordByEmail(email, newPassword) {

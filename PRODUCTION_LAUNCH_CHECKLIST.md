@@ -14,7 +14,7 @@
 - [x] Cookie consent blocks GA4/Meta Pixel before opt-in, supports withdraw/custom/reload, and invalidates stale consent on policy version updates.
 - [x] Security headers (`HSTS`, `CSP`, `X-Frame-Options: DENY`, `COOP: same-origin-allow-popups`, PayPal-scoped `Permissions-Policy`) and `SESSION_REVOCATION_KV` fail-closed auth verified.
 - [ ] **Owner Infrastructure Step:** Add `PAYPAL_LIVE_CLIENT_ID`, `PAYPAL_LIVE_CLIENT_SECRET`, and `PAYPAL_WEBHOOK_ID` secrets in Cloudflare Workers dashboard (and register production webhook URL `https://al-warda.egor-grebennykov.workers.dev/api/payments/paypal/webhook`).
-- [ ] **Owner Email Step:** Verify a custom sending domain in Resend (since Resend rejects `@gmail.com` as `From`) and set `RESEND_API_KEY` + `RESEND_FROM` in Cloudflare Secrets.
+- [ ] **Owner Email Step:** Configure the existing EmailJS service ID, universal template ID, and public key as Cloudflare Worker variables, then verify delivery using the protected email test endpoint.
 - [ ] **Owner QA Step:** Run a clean incognito browser check on production to confirm zero pre-consent third-party trackers and verify live PayPal checkout end-to-end (after company/legal approvals).
 
 ---
@@ -25,7 +25,7 @@
 - [ ] **VAT Registration:** Register for VAT with NRA (Art. 100 voluntary full VAT recommended for German B2B supplier, or Art. 97a/99 per accountant's advice) and verify `BG` VAT ID in EU VIES.
 - [ ] **NRA Ordinance N-18 E-Shop Registration:** File **Annex No. 33 (Приложение № 33)** electronically with NRA (domain, Cloudflare hosting, PayPal payment method) and configure monthly XML audit file reporting + electronic sales receipts.
 - [ ] **Packaging EPR Registration:** Register in ExEA NWIS and sign a PRO recovery contract (Ecopack / Ecobulpack / Bulecopack / Eco Partners).
-- [ ] **DPAs Executed:** Verify and accept Data Processing Agreements with Cloudflare, Nhost, Resend, and Google (Gemini API).
+- [ ] **DPAs Executed:** Verify and accept Data Processing Agreements with Cloudflare, Nhost, EmailJS, and Google (Gemini API).
 - [ ] **Legal & Localized Text Review:** Have a qualified Bulgarian/EU e-commerce lawyer review the final Terms, Privacy Policy, Cookie Policy, Returns/Withdrawal Policy, and localized Bulgarian/Romanian/Greek consumer texts before marking pages `"Approved for publication"`.
 - [ ] **Update `operatorConfig.js`:** Enter verified ЕООД name, EIK, VAT number, registered company seat, and confirmed working hours.
 

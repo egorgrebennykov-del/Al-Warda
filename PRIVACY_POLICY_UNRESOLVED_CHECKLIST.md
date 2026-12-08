@@ -22,7 +22,7 @@
 
 | Section in `/privacy-policy` | Remaining Unresolved Item | Why It Cannot Be Auto-Filled |
 |---|---|---|
-| **Section 5 (International Transfers)** | Exact EEA/US transfer safeguards for each active provider (Cloudflare, Nhost, Resend, optional Google Gemini/GA4, optional Meta Pixel) | Requires verifying executed DPAs & SCCs / EU-US DPF coverage with each vendor. |
+| **Section 5 (International Transfers)** | Exact EEA/US transfer safeguards for each active provider (Cloudflare, Nhost, EmailJS, optional Google Gemini/GA4, optional Meta Pixel) | Requires verifying executed DPAs & SCCs / EU-US DPF coverage with each vendor. |
 | **Section 6 (Retention Table)** | Retention periods for future **Customer account data**, **Order & accounting records** (Bulgarian Accountancy Act 5–10 years), **Customer support messages**, **Security logs**, and **Consent records** | Only **Pre-launch notification emails** (`30 days after submission, or immediately upon unsubscribe`) is technically enforced in KV today; other periods require lawyer/accountant sign-off. |
 | **Section 4 (Recipients)** | Payment provider & delivery/fulfilment provider names (once commercial sales start) | No payment provider or courier contract is active during pre-launch. |
 | **Bulgarian Translation** | Approved Bulgarian-language version of Privacy Policy, Cookie Policy, and Legal Information | Requires Bulgarian legal counsel review if targeting Bulgarian consumers via Instagram ads. |

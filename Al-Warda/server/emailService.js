@@ -1,8 +1,7 @@
 /**
- * Autonomous Resend-backed support email adapter for Al-Warda.
- * Replaces all EmailJS dependencies with server-side Resend REST API calls.
+ * EmailJS-backed support email adapter for Al-Warda.
  */
-import { sendResendEmail } from "./resendEmailService.js";
+import { sendEmailJsEmail } from "./emailJsService.js";
 
 export async function sendGuestInquiryEmail({
   to,
@@ -16,7 +15,7 @@ export async function sendGuestInquiryEmail({
     throw new Error("Missing required email fields: to, text");
   }
 
-  const result = await sendResendEmail({
+  const result = await sendEmailJsEmail({
     to,
     template: "inquiry_reply",
     data: {
@@ -29,7 +28,7 @@ export async function sendGuestInquiryEmail({
   });
 
   if (!result.success) {
-    throw new Error(result.error || "Failed to send email via Resend");
+    throw new Error(result.error || "Failed to send email via EmailJS");
   }
 
   return result;

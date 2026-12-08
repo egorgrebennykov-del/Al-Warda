@@ -1,18 +1,13 @@
 /**
- * Centralized Resend Email Service for Al-Warda Parfumes.
+ * Centralized EmailJS service for Al-Warda Parfumes.
  *
- * Uses native `fetch` against https://api.resend.com/emails (no Nodemailer),
- * reads `RESEND_API_KEY` exclusively server-side (Cloudflare Worker `env` or
- * Node `process.env`), validates recipients & templates, enforces rate limits,
- * and logs delivery metadata (never secrets or sensitive bodies) to Nhost
- * `email_logs` when available.
+ * Uses the EmailJS REST API from server routes and Workers, validates
+ * recipients and templates, enforces rate limits, and logs delivery metadata
+ * (never secrets or sensitive bodies) to Nhost `email_logs` when available.
  */
 
-export const RESEND_API_URL = "https://api.resend.com/emails";
-export const DEFAULT_RESEND_FROM = "Al-Warda Parfumes <onboarding@resend.dev>";
-export const TEST_RESEND_FROM = "Al-Warda Parfumes <onboarding@resend.dev>";
-export const DEFAULT_RESEND_REPLY_TO = "alwardaperf@gmail.com";
-export const TEST_RESEND_RECIPIENT = "delivered@resend.dev";
+export const EMAILJS_API_URL = "https://api.emailjs.com/api/v1.0/email/send";
+export const DEFAULT_EMAIL_REPLY_TO = "alwardaperf@gmail.com";
 
 export const ALLOWED_TEMPLATES = Object.freeze([
   "registration_verification",
@@ -56,18 +51,38 @@ export function validateEmailAddress(email) {
   return normalized;
 }
 
-export function getResendApiKey(env) {
-  return String(
-    env?.RESEND_API_KEY || globalThis.process?.env?.RESEND_API_KEY || "",
-  ).trim();
+function getEmailJsSetting(env, ...keys) {
+  for (const key of keys) {
+    const value = String(env?.[key] || globalThis.process?.env?.[key] || "").trim();
+    if (value) return value;
+  }
+  return "";
 }
 
-export function getResendFromAddress(env, { testMode = false } = {}) {
-  if (testMode) return TEST_RESEND_FROM;
-  const configured = String(
-    env?.RESEND_FROM || globalThis.process?.env?.RESEND_FROM || "",
-  ).trim();
-  return configured || DEFAULT_RESEND_FROM;
+export function getEmailJsConfig(env) {
+  return {
+    serviceId: getEmailJsSetting(
+      env,
+      "EMAILJS_SERVICE_ID",
+      "VITE_EMAILJS_SERVICE_ID",
+    ),
+    templateId: getEmailJsSetting(
+      env,
+      "EMAILJS_TEMPLATE_ID",
+      "VITE_EMAILJS_TEMPLATE_ID",
+    ),
+    publicKey: getEmailJsSetting(
+      env,
+      "EMAILJS_PUBLIC_KEY",
+      "VITE_EMAILJS_PUBLIC_KEY",
+    ),
+    privateKey: getEmailJsSetting(env, "EMAILJS_PRIVATE_KEY"),
+  };
+}
+
+export function isEmailJsConfigured(env) {
+  const config = getEmailJsConfig(env);
+  return Boolean(config.serviceId && config.templateId && config.publicKey);
 }
 
 function escapeHtml(value) {
@@ -258,7 +273,11 @@ export function renderEmailTemplate(template, data = {}) {
       const name = escapeHtml(data.firstName || "Valued Guest");
       const code = escapeHtml(data.code || "");
       if (!code) throw new Error("Missing verification code");
-      const subject = "Al-Warda Parfumes — Email Verification Code";
+      const subject = String(
+        data.subject || "Al-Warda Parfumes — Email Verification Code",
+      )
+        .replace(/[\r\n]/g, " ")
+        .slice(0, 200);
       const html = wrapLuxuryLayout({
         title: subject,
         preheader: `Your Al-Warda verification code is ${data.code}`,
@@ -271,7 +290,10 @@ export function renderEmailTemplate(template, data = {}) {
           <p style="margin:0;font-size:13px;color:#a89a87;">If you did not create an account at Al-Warda Parfumes, you may safely ignore this message.</p>
         `,
       });
-      const text = `Welcome to Al-Warda, ${data.firstName || "Valued Guest"}.\n\nYour email verification code is: ${data.code}\n\nIf you did not request this, please ignore this email.`;
+      const text = String(
+        data.text ||
+          `Welcome to Al-Warda, ${data.firstName || "Valued Guest"}.\n\nYour email verification code is: ${data.code}\n\nIf you did not request this, please ignore this email.`,
+      ).slice(0, 5000);
       return { subject, html, text };
     }
 
@@ -279,7 +301,11 @@ export function renderEmailTemplate(template, data = {}) {
       const name = escapeHtml(data.firstName || "Valued Guest");
       const code = escapeHtml(data.code || "");
       if (!code) throw new Error("Missing password recovery code");
-      const subject = "Al-Warda Parfumes — Password Recovery Code";
+      const subject = String(
+        data.subject || "Al-Warda Parfumes — Password Recovery Code",
+      )
+        .replace(/[\r\n]/g, " ")
+        .slice(0, 200);
       const html = wrapLuxuryLayout({
         title: subject,
         preheader: `Your Al-Warda password reset code is ${data.code}`,
@@ -292,7 +318,10 @@ export function renderEmailTemplate(template, data = {}) {
           <p style="margin:0;font-size:13px;color:#a89a87;">If you did not request a password reset, please ignore this email — your password will remain unchanged.</p>
         `,
       });
-      const text = `Hello ${data.firstName || "Valued Guest"},\n\nYour Al-Warda password recovery code is: ${data.code}\n\nIf you did not request this, please ignore this email.`;
+      const text = String(
+        data.text ||
+          `Hello ${data.firstName || "Valued Guest"},\n\nYour Al-Warda password recovery code is: ${data.code}\n\nIf you did not request this, please ignore this email.`,
+      ).slice(0, 5000);
       return { subject, html, text };
     }
 
@@ -589,7 +618,7 @@ export async function logEmailDelivery(
 }
 
 /**
- * Best-effort monthly usage counter for email providers.
+ * Best-effort monthly EmailJS usage counter.
  *
  * Counters live in Cloudflare KV (`SESSION_REVOCATION_KV`) under
  * `email-usage:{YYYY-MM}:{provider}`. When KV is unavailable (local Node
@@ -613,23 +642,77 @@ export async function bumpEmailUsage(env, provider) {
   }
 }
 
+function buildEmailJsTemplateParams({
+  to,
+  template,
+  data,
+  rendered,
+  replyTo,
+  env,
+}) {
+  const safeName = String(
+    data.userName || data.customerName || data.firstName || "Al-Warda Guest",
+  ).slice(0, 120);
+  const safeAdminName = String(
+    data.adminName || "Al-Warda Concierge",
+  ).slice(0, 120);
+  const emailText = String(rendered.text || rendered.html || "").slice(0, 20_000);
+  const emailHtml = String(rendered.html || "").slice(0, 50_000);
+  const cleanReplyTo = validateEmailAddress(
+    replyTo ||
+      env?.EMAILJS_REPLY_TO ||
+      globalThis.process?.env?.EMAILJS_REPLY_TO ||
+      DEFAULT_EMAIL_REPLY_TO,
+  );
+
+  return {
+    ...data,
+    to_email: to,
+    email: to,
+    user_email: to,
+    recipient: to,
+    to,
+    to_name: safeName,
+    user_name: safeName,
+    name: "Al-Warda Parfumes",
+    from_name: "Al-Warda Parfumes",
+    admin_name: safeAdminName,
+    sender_name: "Al-Warda Parfumes",
+    subject: String(rendered.subject || "Al-Warda Parfumes").slice(0, 200),
+    title: String(rendered.subject || "Al-Warda Parfumes").slice(0, 200),
+    message: emailText,
+    text: emailText,
+    reply: emailText,
+    content: emailText,
+    html: emailHtml,
+    email_html: emailHtml,
+    code: String(data.code || ""),
+    verification_code: String(data.code || ""),
+    otp: String(data.code || ""),
+    reply_to: cleanReplyTo || "",
+    template_name: template || "custom",
+  };
+}
+
 /**
- * Send a structured template email via the official Resend REST API.
+ * Send a structured email through the configured EmailJS service and template.
  */
-export async function sendResendEmail({
+export async function sendEmailJsEmail({
   to,
   template,
   data = {},
+  subject,
+  html,
+  text,
   replyTo,
   env,
-  testMode = false,
   skipLogging = false,
 } = {}) {
   const cleanTo = validateEmailAddress(to);
   if (!cleanTo) {
     return {
       success: false,
-      provider: "resend",
+      provider: "emailjs",
       template: template || null,
       recipient: to || null,
       error: "Invalid recipient email address",
@@ -637,10 +720,10 @@ export async function sendResendEmail({
     };
   }
 
-  if (!ALLOWED_TEMPLATES.includes(template)) {
+  if (template && !ALLOWED_TEMPLATES.includes(template)) {
     return {
       success: false,
-      provider: "resend",
+      provider: "emailjs",
       template: template || null,
       recipient: cleanTo,
       error: "Unsupported or disallowed email template",
@@ -648,36 +731,40 @@ export async function sendResendEmail({
     };
   }
 
-  const apiKey = getResendApiKey(env);
-  if (!apiKey) {
+  const config = getEmailJsConfig(env);
+  if (!config.serviceId || !config.templateId || !config.publicKey) {
     if (!skipLogging) {
       await logEmailDelivery(
         {
           recipient: cleanTo,
-          template,
+          template: template || "custom",
           status: "failed",
-          errorMessage: "RESEND_API_KEY is not configured",
+          errorMessage: "EMAILJS_CONFIGURATION_MISSING",
         },
         env,
       );
     }
     return {
       success: false,
-      provider: "resend",
+      provider: "emailjs",
       template,
       recipient: cleanTo,
-      error: "RESEND_API_KEY is not configured",
-      statusCode: 500,
+      error: "EMAILJS_CONFIGURATION_MISSING",
+      statusCode: 503,
     };
   }
 
-  let rendered;
+  let rendered = { subject, html, text };
   try {
-    rendered = renderEmailTemplate(template, data);
+    if (template) {
+      rendered = renderEmailTemplate(template, data);
+    } else if (!subject || (!html && !text)) {
+      throw new Error("Custom email requires a subject and body");
+    }
   } catch (err) {
     return {
       success: false,
-      provider: "resend",
+      provider: "emailjs",
       template,
       recipient: cleanTo,
       error: err.message,
@@ -685,108 +772,92 @@ export async function sendResendEmail({
     };
   }
 
-  const from = getResendFromAddress(env, { testMode });
+  const emailTemplate = template || "custom";
+  const templateParams = buildEmailJsTemplateParams({
+    to: cleanTo,
+    template,
+    data,
+    rendered,
+    replyTo,
+    env,
+  });
   const payload = {
-    from,
-    to: [cleanTo],
-    subject: rendered.subject,
-    html: rendered.html,
-    text: rendered.text,
+    service_id: config.serviceId,
+    template_id: config.templateId,
+    user_id: config.publicKey,
+    template_params: templateParams,
   };
-  const cleanReplyTo = validateEmailAddress(
-    replyTo ||
-      env?.RESEND_REPLY_TO ||
-      globalThis.process?.env?.RESEND_REPLY_TO ||
-      DEFAULT_RESEND_REPLY_TO,
-  );
-  if (cleanReplyTo) {
-    payload.reply_to = cleanReplyTo;
+  if (config.privateKey) {
+    payload.accessToken = config.privateKey;
   }
 
   try {
-    const res = await fetch(RESEND_API_URL, {
+    const res = await fetch(EMAILJS_API_URL, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
 
-    const json = await res.json().catch(() => ({}));
     if (!res.ok) {
-      const rawMessage = String(
-        json?.message || json?.error || `Resend API error (HTTP ${res.status})`,
-      );
-      const isDomainVerificationError =
-        /domain is not verified|add and verify your domain|verify your domain|unverified sender domain/i.test(
-          rawMessage,
-        );
-      const errorMsg = isDomainVerificationError
-        ? "EMAIL_SERVICE_NOT_CONFIGURED"
-        : rawMessage;
+      const error = `EmailJS request failed (HTTP ${res.status})`;
       if (!skipLogging) {
         await logEmailDelivery(
           {
             recipient: cleanTo,
-            template,
+            template: emailTemplate,
             status: "failed",
-            errorMessage: rawMessage,
+            errorMessage: error,
           },
           env,
         );
       }
       return {
         success: false,
-        provider: "resend",
-        template,
+        provider: "emailjs",
+        template: emailTemplate,
         recipient: cleanTo,
-        error: errorMsg,
-        statusCode: isDomainVerificationError ? 503 : res.status,
+        error: "EMAILJS_SEND_FAILED",
+        statusCode: res.status === 429 ? 429 : 502,
       };
     }
 
-    const messageId = json?.id || null;
     if (!skipLogging) {
       await logEmailDelivery(
         {
           recipient: cleanTo,
-          template,
+          template: emailTemplate,
           status: "sent",
-          providerMessageId: messageId,
         },
         env,
       );
     }
-    bumpEmailUsage(env, "resend").catch(() => {});
+    bumpEmailUsage(env, "emailjs").catch(() => {});
     return {
       success: true,
-      provider: "resend",
-      template,
+      provider: "emailjs",
+      template: emailTemplate,
       recipient: cleanTo,
-      messageId,
-      from,
       statusCode: 200,
     };
   } catch (err) {
-    const errorMsg = err?.message || "Network error calling Resend API";
+    const error = err?.message || "EmailJS network request failed";
     if (!skipLogging) {
       await logEmailDelivery(
         {
           recipient: cleanTo,
-          template,
+          template: emailTemplate,
           status: "failed",
-          errorMessage: errorMsg,
+          errorMessage: error,
         },
         env,
       );
     }
     return {
       success: false,
-      provider: "resend",
-      template,
+      provider: "emailjs",
+      template: emailTemplate,
       recipient: cleanTo,
-      error: errorMsg,
+      error: "EMAILJS_NETWORK_ERROR",
       statusCode: 502,
     };
   }

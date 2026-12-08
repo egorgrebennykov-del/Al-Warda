@@ -8,7 +8,7 @@
  * as informational entries because their quotas are metered externally
  * (Cloudflare / Nhost / Gemini / PayPal dashboards).
  */
-import { sendResendEmail } from "./resendEmailService.js";
+import { sendEmailJsEmail } from "./emailJsService.js";
 
 export const EMAIL_PROVIDER_LIMITS = {
   emailjs: {
@@ -16,18 +16,6 @@ export const EMAIL_PROVIDER_LIMITS = {
     limit: 200,
     period: "month",
     note: "Free plan: 200 emails/month",
-  },
-  resend: {
-    name: "Resend",
-    limit: 3000,
-    period: "month",
-    note: "Free plan: 3000 emails/month (100/day)",
-  },
-  smtp: {
-    name: "SMTP (self-hosted)",
-    limit: null,
-    period: null,
-    note: "Own server — no third-party monthly cap",
   },
 };
 
@@ -76,7 +64,7 @@ async function notifyServiceLimits(env, services) {
         "",
         "Панель: /privileged/services",
       ].join("\n");
-      await sendResendEmail({
+      await sendEmailJsEmail({
         to: ownerEmail,
         template: "admin_notification",
         data: {

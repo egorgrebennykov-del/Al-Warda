@@ -25,7 +25,7 @@
 ## Category B — Requires Production Administrator Action (Blocking Launch)
 
 - [ ] Provision `SESSION_REVOCATION_KV` in Cloudflare and bind its ID in `Al-Warda/wrangler.jsonc`.
-- [ ] Set production secrets (`SESSION_SECRET`, `NHOST_GRAPHQL_URL`, `NHOST_ADMIN_SECRET`, `RESEND_API_KEY`, optional `GEMINI_API_KEY`) and env vars (`ENVIRONMENT="production"`, `DISABLE_EXTERNAL_TRANSLATE="true"`, `DISABLE_EXTERNAL_AI="true"` until Google DPA signed).
+- [ ] Set production secrets (`SESSION_SECRET`, `NHOST_GRAPHQL_URL`, `NHOST_ADMIN_SECRET`, optional `EMAILJS_PRIVATE_KEY` and `GEMINI_API_KEY`), EmailJS variables (`VITE_EMAILJS_SERVICE_ID`, `VITE_EMAILJS_TEMPLATE_ID`, `VITE_EMAILJS_PUBLIC_KEY`), and env vars (`ENVIRONMENT="production"`, `DISABLE_EXTERNAL_TRANSLATE="true"`, `DISABLE_EXTERNAL_AI="true"` until Google DPA signed).
 - [ ] Configure Cloudflare WAF rate-limiting rules (login, registration, orders, GDPR, inquiries, admin) and verify log redaction.
 - [ ] Take Nhost PostgreSQL backup, apply [001_order_idempotency.sql](file:///c:/Users/testuser/Desktop/Al-Warda/Al-Warda/migrations/001_order_idempotency.sql), reload Hasura metadata, and run post-migration verification queries.
 - [ ] Audit Nhost/Hasura Console permissions to verify `public`/`anonymous` direct GraphQL access to `user`, `orders_in_progress`, `cart`, `inquiries`, and `coupons` is completely disabled (`NOT VERIFIED` locally).
@@ -40,7 +40,7 @@
 - [ ] **Accountant:** Sign off on Bulgarian VAT (Art. 96, **Art. 97a for foreign B2B cloud/AI services**, Art. 99 ICA from Germany) and future EU €10,000 OSS / SME VAT scheme.
 - [ ] **Accountant:** Sign off on **Ordinance N-18** NRA e-shop registration (Annex 33) and fiscal receipt rules for Bank Transfer, COD-ППП, and future VPOS card payments.
 - [ ] **Accountant / Lawyer:** Confirm Bulgarian Packaging & EPR compliance (recovery organization or PUDOOS fees).
-- [ ] **Lawyer / Owner:** Approve [CUSTOMER_DATA_PROCESSING_MAP.md](file:///c:/Users/testuser/Desktop/Al-Warda/CUSTOMER_DATA_PROCESSING_MAP.md) retention periods and execute DPAs with Cloudflare, Nhost, Resend, Google (or disable AI), and couriers.
+- [ ] **Lawyer / Owner:** Approve [CUSTOMER_DATA_PROCESSING_MAP.md](file:///c:/Users/testuser/Desktop/Al-Warda/CUSTOMER_DATA_PROCESSING_MAP.md) retention periods and execute DPAs with Cloudflare, Nhost, EmailJS, Google (or disable AI), and couriers.
 
 ---
 

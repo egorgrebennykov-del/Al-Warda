@@ -32,8 +32,9 @@ npx --prefix Al-Warda wrangler secret put PAYPAL_LIVE_CLIENT_ID --config wrangle
 npx --prefix Al-Warda wrangler secret put PAYPAL_LIVE_CLIENT_SECRET --config wrangler.jsonc
 npx --prefix Al-Warda wrangler secret put PAYPAL_LIVE_WEBHOOK_ID --config wrangler.jsonc
 
-# 3. Transactional Email (Resend)
-npx --prefix Al-Warda wrangler secret put RESEND_API_KEY --config wrangler.jsonc
+# 3. Transactional Email
+# Configure the EmailJS service/template/public key as Worker variables in the Cloudflare dashboard.
+# EMAILJS_PRIVATE_KEY is optional; if used, store it as a Worker secret.
 ```
 
 ### Step 2.2 — Set Optional Secrets (Only if Needed)
@@ -47,9 +48,13 @@ npx --prefix Al-Warda wrangler secret put PAYPAL_SANDBOX_WEBHOOK_ID --config wra
 npx --prefix Al-Warda wrangler secret put GEMINI_API_KEY --config wrangler.jsonc
 ```
 
-### Step 2.3 — Set Verified Email Sender Variable (Cloudflare Dashboard)
-In **Cloudflare Dashboard -> Workers & Pages -> `al-warda` -> Settings -> Variables and Secrets**, add plaintext variable:
-- `RESEND_FROM` = `Al-Warda Parfumes <orders@YOUR-VERIFIED-DOMAIN>` *(after verifying your domain in Resend)*
+### Step 2.3 — Configure EmailJS (Required)
+In **Cloudflare Dashboard -> Workers & Pages -> `al-warda` -> Settings -> Variables and Secrets**, add the existing EmailJS values as Worker variables:
+- `VITE_EMAILJS_SERVICE_ID`
+- `VITE_EMAILJS_TEMPLATE_ID`
+- `VITE_EMAILJS_PUBLIC_KEY`
+
+The configured universal template must support `to_email`, `subject`, and `message` (and optionally `html` / `email_html`). Add `EMAILJS_PRIVATE_KEY` as an encrypted secret only if the EmailJS account requires it.
 
 ### Step 2.4 — Configure PayPal Live Webhook (PayPal Developer Dashboard)
 In your **PayPal Business Live** app, create a webhook pointing to:
@@ -91,4 +96,4 @@ npx --prefix Al-Warda wrangler deploy --config wrangler.jsonc
 ### Step 4.2 — Checks That Can ONLY Be Verified via a Real PayPal Live Transaction *(Only After Legal & Business Approvals)*
 1. Real Live `create-order` -> PayPal Live popup approval -> `capture-order` settlement in PayPal Business Live dashboard.
 2. Live PayPal webhook delivery (`PAYMENT.CAPTURE.COMPLETED` and refund `PAYMENT.CAPTURE.REFUNDED`) verified with HTTP `200` in PayPal Live Webhook Event logs.
-3. Real customer `order_confirmation` email arriving in inbox via verified Resend domain.
+3. Real customer `order_confirmation` email arriving in inbox via the configured EmailJS template.

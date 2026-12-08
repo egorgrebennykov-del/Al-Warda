@@ -1492,7 +1492,7 @@ test("Compliance Implementation: cookie policy version invalidation, 7-route leg
   }
 });
 
-test("Post-Implementation Hardening E2E: production CoD blocked, PayPal direct-API unverified SKU & HU blocked, live webhook uses api-m.paypal.com, failed capture marks payment_failed, and capture sends Resend order_confirmation", async () => {
+test("Post-Implementation Hardening E2E: production CoD blocked, PayPal direct-API unverified SKU & HU blocked, live webhook uses api-m.paypal.com, failed capture marks payment_failed, and capture sends EmailJS order_confirmation", async () => {
   const prevFetch = globalThis.fetch;
   const sharedKv = createMemoryRevocationKv();
   const prodEnv = {
@@ -1505,7 +1505,9 @@ test("Post-Implementation Hardening E2E: production CoD blocked, PayPal direct-A
     PAYPAL_LIVE_CLIENT_ID: "live-client-id-abc",
     PAYPAL_LIVE_CLIENT_SECRET: "live-secret-xyz",
     PAYPAL_LIVE_WEBHOOK_ID: "WH-LIVE-123",
-    RESEND_API_KEY: "re_mock_live_key",
+    VITE_EMAILJS_SERVICE_ID: "service_test",
+    VITE_EMAILJS_TEMPLATE_ID: "template_test",
+    VITE_EMAILJS_PUBLIC_KEY: "public_test",
   };
   const token = await signSessionToken(
     { id: "cust-prod-1", firstName: "Maria", email: "maria@example.com", status: "user", roles: ["user"] },
@@ -1546,7 +1548,7 @@ test("Post-Implementation Hardening E2E: production CoD blocked, PayPal direct-A
   };
 
   let webhookVerifyUrlCalled = null;
-  let resendEmailPayload = null;
+  const emailJsPayloads = [];
   let captureShouldFailAmount = false;
   let lastCreatedTotal = "0.00";
   const waitUntilPromises = [];
@@ -1599,12 +1601,9 @@ test("Post-Implementation Hardening E2E: production CoD blocked, PayPal direct-A
         headers: { "Content-Type": "application/json" },
       });
     }
-    if (u === "https://api.resend.com/emails") {
-      resendEmailPayload = JSON.parse(opts.body);
-      return new Response(JSON.stringify({ id: "re_msg_301" }), {
-        status: 200,
-        headers: { "Content-Type": "application/json" },
-      });
+    if (u === "https://api.emailjs.com/api/v1.0/email/send") {
+      emailJsPayloads.push(JSON.parse(opts.body));
+      return new Response("OK", { status: 200 });
     }
     const body = JSON.parse(opts.body || "{}");
     if (body.query?.includes("OrderStocks")) {
@@ -1715,9 +1714,9 @@ test("Post-Implementation Hardening E2E: production CoD blocked, PayPal direct-A
     );
     assert.equal(failCapRes.status, 402);
     assert.equal((await failCapRes.json()).order.paymentStatus, "payment_failed");
-    assert.equal(resendEmailPayload, null);
+    assert.equal(emailJsPayloads.length, 0);
 
-    // 6. Successful PayPal capture marks payment_received (200) and dispatches Resend order_confirmation email
+    // 6. Successful PayPal capture marks payment_received (200) and dispatches EmailJS order_confirmation email
     captureShouldFailAmount = false;
     const okCapRes = await worker.fetch(
       new Request("https://al-warda.egor-grebennykov.workers.dev/api/payments/paypal/capture-order", {
@@ -1730,8 +1729,11 @@ test("Post-Implementation Hardening E2E: production CoD blocked, PayPal direct-A
     );
     assert.equal(okCapRes.status, 200);
     await Promise.all(waitUntilPromises);
-    assert.ok(resendEmailPayload, "Customer order confirmation email must be dispatched on paid capture");
-    assert.deepEqual(resendEmailPayload.to, ["maria@example.com"]);
+    const customerConfirmation = emailJsPayloads.find(
+      (payload) => payload.template_params.to_email === "maria@example.com",
+    );
+    assert.ok(customerConfirmation, "Customer order confirmation email must be dispatched on paid capture");
+    assert.equal(customerConfirmation.template_id, "template_test");
 
     // 7. Live webhook in production verifies against api-m.paypal.com (NOT sandbox)
     const liveWhRes = await worker.fetch(

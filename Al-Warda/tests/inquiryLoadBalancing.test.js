@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { selectBalancedAdmin } from "../utils/inquiries.js";
 import { resolveUserRoles } from "../utils/auth.js";
-import { renderEmailTemplate } from "../server/resendEmailService.js";
+import { renderEmailTemplate } from "../server/emailJsService.js";
 import { translateInquiryMessage } from "../server/wardaAssistantService.js";
 import {
   MESSAGE_TTL_MS,

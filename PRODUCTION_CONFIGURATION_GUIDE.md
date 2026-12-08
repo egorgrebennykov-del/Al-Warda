@@ -14,12 +14,14 @@ Set via `wrangler secret put <NAME>` or Cloudflare Dashboard -> Workers & Pages 
 | `SESSION_SECRET` | **REQUIRED** (fail-closed) | Minimum 32-byte cryptographically random hex/base64 string (`openssl rand -hex 32`). **Must be distinct** from `NHOST_ADMIN_SECRET`. | HMAC-SHA256 signing & verification of `alwarda_session` HttpOnly cookies. |
 | `NHOST_GRAPHQL_URL` | **REQUIRED** | `https://<subdomain>.graphql.eu-central-1.nhost.run/v1` | Production Nhost Hasura GraphQL endpoint. |
 | `NHOST_ADMIN_SECRET` | **REQUIRED** | Nhost Hasura Admin Secret (server-side only, never exposed to browser). | Server-side authenticated GraphQL access from Cloudflare Worker. |
-| `RESEND_API_KEY` | **REQUIRED** | `re_...` (Resend API key for verified sender domain). | Transactional order, inquiry, and GDPR notification emails. |
+| `EMAILJS_PRIVATE_KEY` | Optional | EmailJS private access token; configure as an encrypted secret only if required by the EmailJS account. | Optional authenticated access for transactional email. |
 | `GEMINI_API_KEY` | Optional | Google AI Studio / Vertex API key (paid tier with DPA & no training). | Powers Yasmin AI Sommelier (omit or set `DISABLE_EXTERNAL_AI="true"` until DPA is signed). |
 
 ---
 
 ## 2. Required Cloudflare Worker Environment Variables (`wrangler.jsonc` / Dashboard)
+
+Set the existing EmailJS values as Worker variables: `VITE_EMAILJS_SERVICE_ID`, `VITE_EMAILJS_TEMPLATE_ID`, and `VITE_EMAILJS_PUBLIC_KEY`. The universal EmailJS template must support the recipient, subject, and body parameters.
 
 | Variable Name | Expected Production Value | Behavior |
 |---|---|---|

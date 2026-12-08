@@ -658,9 +658,10 @@ import { sendGuestInquiryEmail } from "./emailService.js";
 import { handleEmailSendRoute, handleEmailTestRoute } from "./emailRoutes.js";
 import {
   bumpEmailUsage,
-  sendResendEmail,
+  sendEmailJsEmail,
+  isEmailJsConfigured,
   renderReturnDecisionEmail,
-} from "./resendEmailService.js";
+} from "./emailJsService.js";
 import { buildServicesUsage } from "./servicesUsage.js";
 import {
   getProductImageQueueStatus,
@@ -2240,7 +2241,7 @@ export default {
         try {
           const body = await request.json().catch(() => ({}));
           const provider = String(body?.provider || "").trim().toLowerCase();
-          if (!["emailjs", "resend", "smtp"].includes(provider)) {
+          if (provider !== "emailjs") {
             return jsonResponse({ ok: false, error: "Unknown provider" }, 400);
           }
           const tracked = await bumpEmailUsage(env, provider);
@@ -2253,7 +2254,9 @@ export default {
       if (method === "GET" && pathname === "/api/services/usage") {
         const adminCheck = await requireAdminSession(request, env);
         if (adminCheck.response) return adminCheck.response;
-        return jsonResponse(await buildServicesUsage(env));
+        return jsonResponse(
+          await buildServicesUsage({ ...(workerEnv || {}), ...(env || {}) }),
+        );
       }
 
       if (method === "POST" && pathname === "/api/email/test") {
@@ -2503,7 +2506,7 @@ export default {
           let emailSent = false;
           let emailError = null;
           if (customerEmail) {
-            const emailResult = await sendResendEmail({
+            const emailResult = await sendEmailJsEmail({
               to: customerEmail,
               subject: renderedEmail.subject,
               html: renderedEmail.html,
@@ -4042,9 +4045,9 @@ export default {
           const customerEmail =
             session?.email ||
             String(body?.customerEmail || canonicalAddr?.email || "").trim();
-          if (customerEmail && orderEmailEnv?.RESEND_API_KEY) {
+          if (customerEmail && isEmailJsConfigured(orderEmailEnv)) {
             const discountAmount = Number(priceSnapshot?.discountAmount || 0);
-            const orderEmailPromise = sendResendEmail({
+            const orderEmailPromise = sendEmailJsEmail({
               to: customerEmail,
               template: "order_confirmation",
               data: {
@@ -4330,7 +4333,7 @@ export default {
 
           // Best-effort customer notification email on status change
           const statusEmailPromise = (async () => {
-            if (!mergedEnv?.RESEND_API_KEY) return;
+            if (!isEmailJsConfigured(mergedEnv)) return;
             let customerEmail = String(
               content.address?.email ||
                 content.paypal?.payerEmail ||
@@ -4364,7 +4367,7 @@ export default {
               cancelled: "Your order has been cancelled.",
               pending: "Your order is awaiting processing.",
             };
-            await sendResendEmail({
+            await sendEmailJsEmail({
               to: customerEmail,
               template: "order_status_update",
               data: {
@@ -5092,10 +5095,10 @@ export default {
           if (
             paidOrder.paymentStatus === "payment_received" &&
             recipientEmail &&
-            paypalEnv?.RESEND_API_KEY
+            isEmailJsConfigured(paypalEnv)
           ) {
             const paidDiscount = Number(paidOrder.priceSnapshot?.discountAmount || 0);
-            const emailPromise = sendResendEmail({
+            const emailPromise = sendEmailJsEmail({
               to: recipientEmail,
               template: "order_confirmation",
               data: {
@@ -5130,7 +5133,7 @@ export default {
           if (
             paidOrder.paymentStatus === "payment_received" &&
             !paidOrder.isTest &&
-            paypalEnv?.RESEND_API_KEY
+            isEmailJsConfigured(paypalEnv)
           ) {
             const itemsSummary = (paidOrder.items || [])
               .map((it) => `• ${it.name} × ${it.quantity} (€${Number(it.lineTotalEur ?? 0).toFixed(2)})`)
@@ -5143,7 +5146,7 @@ export default {
             ]
               .filter(Boolean)
               .join(" — ");
-            const ownerEmailPromise = sendResendEmail({
+            const ownerEmailPromise = sendEmailJsEmail({
               to: ownerAlertEmail,
               subject: `Новый оплаченный заказ #${paidOrder.orderNumber} — Добавить в корзину Aromadeal`,
               html: `

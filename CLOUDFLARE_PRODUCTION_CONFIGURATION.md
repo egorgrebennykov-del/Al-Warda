@@ -1,6 +1,6 @@
 # Cloudflare Production Configuration Reference (`CLOUDFLARE_PRODUCTION_CONFIGURATION.md`)
 
-**Inspected Files:** Root `wrangler.jsonc`, `Al-Warda/wrangler.jsonc`, `Al-Warda/wrangler.staging.jsonc`, `Al-Warda/server/worker.js`, `Al-Warda/server/authGuard.js`, `Al-Warda/server/paypalService.js`, `Al-Warda/server/resendEmailService.js`.  
+**Inspected Files:** Root `wrangler.jsonc`, `Al-Warda/wrangler.jsonc`, `Al-Warda/wrangler.staging.jsonc`, `Al-Warda/server/worker.js`, `Al-Warda/server/authGuard.js`, `Al-Warda/server/paypalService.js`, `Al-Warda/server/emailJsService.js`.  
 **Security Rule:** Secret values are **never** printed or stored in this file.
 
 ---
@@ -27,8 +27,10 @@
 | `DISABLE_EXTERNAL_TRANSLATE` | `"true"` | `"true"` | Disables automatic external translation calls. |
 | `REQUIRE_COSMETICS_COMPLIANCE` | *(unset -> defaults ON in production)* | `"true"` (or unset in `ENVIRONMENT="production"`) | Enforces `evaluateCosmeticsCompliance()` on every order item. |
 | `ENABLE_CASH_ON_DELIVERY` | *(unset -> defaults OFF in production)* | `"false"` (or unset) | Keeps `POST /api/orders` CoD blocked until a postal-money-transfer courier contract exists. |
-| `RESEND_FROM` | *(unset)* | Verified custom domain sender (e.g., `Al-Warda Parfumes <orders@yourdomain.com>`) | Set after verifying custom domain in Resend. |
-| `RESEND_REPLY_TO` | *(unset -> defaults to `alwardaperf@gmail.com`)* | `alwardaperf@gmail.com` | Customer reply-to address. |
+| `VITE_EMAILJS_SERVICE_ID` | *(set in local env)* | Existing EmailJS service ID | Public service identifier used by server-side email adapter. |
+| `VITE_EMAILJS_TEMPLATE_ID` | *(set in local env)* | Existing universal EmailJS template ID | Template must use the dynamic recipient, subject, and body fields. |
+| `VITE_EMAILJS_PUBLIC_KEY` | *(set in local env)* | Existing EmailJS public key | Public EmailJS account key; not a secret. |
+| `EMAILJS_REPLY_TO` | *(unset -> defaults to `alwardaperf@gmail.com`)* | `alwardaperf@gmail.com` | Reply-to parameter passed to the EmailJS template. |
 
 ---
 
@@ -47,7 +49,7 @@
 | `PAYPAL_SANDBOX_CLIENT_SECRET` | Optional (Admin testing) | Server-side Sandbox secret for admin testing only. |
 | `PAYPAL_SANDBOX_WEBHOOK_ID` | Optional (Admin testing) | Sandbox webhook ID if testing sandbox webhooks. |
 | `GEMINI_API_KEY` | Optional (AI Sommelier) | Required only when `DISABLE_EXTERNAL_AI="false"`. |
-| `RESEND_API_KEY` | **Recommended for Live Sales** | Enables automated customer `order_confirmation` and GDPR/support emails. |
+| `EMAILJS_PRIVATE_KEY` | Optional | EmailJS private access token; only configure if required by the EmailJS account. |
 
 ---
 
