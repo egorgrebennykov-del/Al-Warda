@@ -2,15 +2,17 @@
 
 ## Configuration
 
-The website sends verification, password recovery, order, support, and admin emails through the server-side EmailJS REST API.
+The website sends all transactional emails through EmailJS. Verification and password-recovery codes use the existing browser SDK configuration; Worker-generated order, support, and admin messages use the EmailJS REST API.
 
-Configure these values in local `Al-Warda/.env` and as Cloudflare Worker runtime variables:
+Keep these existing values in local `Al-Warda/.env` and the frontend build environment:
 
 - `VITE_EMAILJS_SERVICE_ID`
 - `VITE_EMAILJS_TEMPLATE_ID`
 - `VITE_EMAILJS_PUBLIC_KEY`
 
 `EMAILJS_PRIVATE_KEY` is optional. If enabled in EmailJS, provide it as a Cloudflare secret, never as a `VITE_*` variable.
+
+The Cloudflare Worker also needs the same service ID, template ID, and public key as runtime variables to send server-generated messages.
 
 The current universal template must support these dynamic fields:
 

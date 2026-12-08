@@ -151,8 +151,8 @@ When processing a product row from `stocks`:
   - Full `info` is fetched on demand per product via `getPerfumeDetailsById(id)` with in-memory TTL caching and request deduplication.
 
 ### 6.1 Transactional Email
-- All transactional email (verification, recovery, orders, support, and admin alerts) is sent through the server-side EmailJS REST API and the configured EmailJS template.
-- Configure `VITE_EMAILJS_SERVICE_ID`, `VITE_EMAILJS_TEMPLATE_ID`, and `VITE_EMAILJS_PUBLIC_KEY` for both Node and Cloudflare Worker deployments. EmailJS private `accessToken` is optional and, if used, must be a runtime secret.
+- All transactional email (verification, recovery, orders, support, and admin alerts) uses EmailJS. Authentication codes use the existing browser SDK configuration; Worker-generated order/support/admin messages use the server-side EmailJS REST API.
+- Keep the existing `VITE_EMAILJS_SERVICE_ID`, `VITE_EMAILJS_TEMPLATE_ID`, and `VITE_EMAILJS_PUBLIC_KEY` settings for the browser SDK. Ensure the same public IDs are available to Cloudflare Worker runtime bindings for server-generated emails. EmailJS private `accessToken` is optional and, if used, must be a runtime secret.
 - Keep EmailJS credentials out of browser application code except the EmailJS public key and service/template identifiers. `scripts/generate-worker-env.js` may include only non-secret configuration.
 
 ---

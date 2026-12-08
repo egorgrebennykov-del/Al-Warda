@@ -15,6 +15,7 @@ import {
 import { sendVerificationCodeEmail } from "../utils/auth.js";
 
 const originalFetch = globalThis.fetch;
+const originalLocation = globalThis.location;
 const emailJsEnv = {
   VITE_EMAILJS_SERVICE_ID: "service_test",
   VITE_EMAILJS_TEMPLATE_ID: "template_test",
@@ -23,6 +24,11 @@ const emailJsEnv = {
 
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  if (originalLocation === undefined) {
+    delete globalThis.location;
+  } else {
+    globalThis.location = originalLocation;
+  }
   resetRateLimitsForTests();
 });
 
@@ -89,6 +95,7 @@ describe("emailJsService", () => {
       assert.equal(url, EMAILJS_API_URL);
       assert.equal(options.method, "POST");
       const payload = JSON.parse(options.body);
+      assert.equal(payload.lib_version, "5.0.3");
       assert.equal(payload.service_id, emailJsEnv.VITE_EMAILJS_SERVICE_ID);
       assert.equal(payload.template_id, emailJsEnv.VITE_EMAILJS_TEMPLATE_ID);
       assert.equal(payload.user_id, emailJsEnv.VITE_EMAILJS_PUBLIC_KEY);
@@ -233,13 +240,13 @@ describe("email routes", () => {
 });
 
 describe("verification code email client", () => {
-  it("sends the selected authentication template through the server route", async () => {
+  it("sends verification codes directly through the existing EmailJS configuration", async () => {
     let requestBody;
+    globalThis.location = { pathname: "/login" };
     globalThis.fetch = async (url, options) => {
-      assert.equal(url, "/api/email/send");
-      assert.equal(options.credentials, "same-origin");
+      assert.equal(url, EMAILJS_API_URL);
       requestBody = JSON.parse(options.body);
-      return makeJsonResponse({ success: true });
+      return new Response("OK", { status: 200 });
     };
 
     const result = await sendVerificationCodeEmail({
@@ -250,10 +257,12 @@ describe("verification code email client", () => {
       language: "bg",
     });
 
-    assert.equal(requestBody.to, "customer@example.com");
-    assert.equal(requestBody.template, "password_recovery");
-    assert.equal(requestBody.data.code, "123456");
-    assert.equal(requestBody.data.language, "bg");
+    assert.equal(requestBody.service_id, "service_nx7dfot");
+    assert.equal(requestBody.template_id, "template_tco32u6");
+    assert.equal(requestBody.user_id, "mq7sRq7QGzp9XQUTh");
+    assert.equal(requestBody.template_params.to_email, "customer@example.com");
+    assert.equal(requestBody.template_params.code, "123456");
+    assert.match(requestBody.template_params.subject, /Код за смяна/);
     assert.equal(result.provider, "emailjs");
   });
 

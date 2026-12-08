@@ -782,6 +782,7 @@ export async function sendEmailJsEmail({
     env,
   });
   const payload = {
+    lib_version: "5.0.3",
     service_id: config.serviceId,
     template_id: config.templateId,
     user_id: config.publicKey,

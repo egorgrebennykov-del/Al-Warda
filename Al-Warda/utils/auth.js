@@ -347,6 +347,37 @@ const EMAIL_BODY_COPY = {
   },
 };
 
+const EMAILJS_SERVICE_ID =
+  (typeof import.meta !== "undefined" &&
+    import.meta.env?.VITE_EMAILJS_SERVICE_ID) ||
+  "service_nx7dfot";
+const EMAILJS_TEMPLATE_ID =
+  (typeof import.meta !== "undefined" &&
+    import.meta.env?.VITE_EMAILJS_TEMPLATE_ID) ||
+  "template_tco32u6";
+const EMAILJS_PUBLIC_KEY =
+  (typeof import.meta !== "undefined" &&
+    import.meta.env?.VITE_EMAILJS_PUBLIC_KEY) ||
+  "mq7sRq7QGzp9XQUTh";
+const EMAILJS_CANDIDATE_SERVICES = Array.from(
+  new Set([EMAILJS_SERVICE_ID, "default_service"]),
+).filter(Boolean);
+
+async function getEmailJs() {
+  const mod = await import("@emailjs/browser");
+  return mod.default || mod;
+}
+
+function logEmailUsage(provider) {
+  if (typeof window === "undefined") return;
+  fetch("/api/email/log-usage", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ provider }),
+    keepalive: true,
+  }).catch(() => {});
+}
+
 export async function sendVerificationCodeEmail({
   email,
   code,
@@ -371,42 +402,60 @@ export async function sendVerificationCodeEmail({
     throw new Error(copy.failed);
   }
 
-  let res;
+  const templateParams = {
+    to_email: cleanEmail,
+    email: cleanEmail,
+    user_email: cleanEmail,
+    recipient: cleanEmail,
+    to: cleanEmail,
+    to_name: cleanName,
+    user_name: cleanName,
+    name: "Al-Warda Parfumes",
+    from_name: "Al-Warda Parfumes",
+    admin_name: "Al-Warda Parfumes",
+    sender_name: "Al-Warda Parfumes",
+    subject,
+    title: subject,
+    message: text,
+    text,
+    reply: text,
+    content: text,
+    code: cleanCode,
+    verification_code: cleanCode,
+    otp: cleanCode,
+    time: new Date().toLocaleString(),
+    reply_to: "alwardaperf@gmail.com",
+  };
+
   try {
-    res = await fetch("/api/email/send", {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        to: cleanEmail,
-        template: isReset ? "password_recovery" : "registration_verification",
-        data: {
-          code: cleanCode,
-          firstName: cleanName,
-          language,
-          subject,
-          text,
-        },
-      }),
-    });
-  } catch {
-    const err = new Error(copy.unavailable);
-    err.code = "EMAIL_NOT_CONFIGURED";
-    throw err;
+    const emailjs = await getEmailJs();
+    let lastError;
+    for (const serviceId of EMAILJS_CANDIDATE_SERVICES) {
+      try {
+        await emailjs.send(serviceId, EMAILJS_TEMPLATE_ID, templateParams, {
+          publicKey: EMAILJS_PUBLIC_KEY,
+        });
+        logEmailUsage("emailjs");
+        return { success: true, provider: "emailjs" };
+      } catch (error) {
+        lastError = error;
+        console.warn(
+          `[EmailJS] Service ${serviceId} attempt failed:`,
+          error?.text || error?.message || error,
+        );
+      }
+    }
+
+    const error = new Error(copy.failed);
+    error.cause = lastError;
+    throw error;
+  } catch (error) {
+    if (error?.message === copy.failed) throw error;
+    const unavailable = new Error(copy.unavailable);
+    unavailable.code = "EMAIL_NOT_CONFIGURED";
+    unavailable.cause = error;
+    throw unavailable;
   }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const rawErr = String(data?.message || data?.error || "");
-    const isNotConfigured =
-      res.status === 503 ||
-      /EMAILJS_CONFIGURATION_MISSING|EMAILJS_SEND_FAILED|EMAILJS_NETWORK_ERROR/i.test(
-        rawErr,
-      );
-    const err = new Error(isNotConfigured ? copy.unavailable : rawErr || copy.failed);
-    if (isNotConfigured) err.code = "EMAIL_NOT_CONFIGURED";
-    throw err;
-  }
-  return { success: true, provider: "emailjs" };
 }
 
 export async function resetPasswordByEmail(email, newPassword) {
