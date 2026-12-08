@@ -2517,6 +2517,218 @@ export async function filterInquiryMessageWithAI({ text, language = "ru", env = 
   return { allowed: true, category: "ok", redirectToWarda: false };
 }
 
+const RETURN_EMAIL_LANG_NAMES = {
+  ru: "Russian",
+  bg: "Bulgarian",
+  ro: "Romanian",
+  el: "Greek",
+  hu: "Hungarian",
+  en: "English",
+};
+
+const RETURN_EMAIL_SYSTEM_PROMPT = `You are the senior Client Care Concierge for Al-Warda Parfumes (a luxury Arabian & niche fragrance boutique).
+Your task is to compose a warm, refined, clear customer email regarding a return or refund decision based on the provided boutique template guidelines.
+
+Respond ONLY with a valid JSON object:
+{
+  "subject": "Short clear email subject in the customer's language (include order number)",
+  "heading": "Brief elegant email heading in the customer's language",
+  "bodyParagraphs": ["Paragraph 1", "Paragraph 2", "Paragraph 3"],
+  "apologyIncluded": boolean
+}
+
+Rules:
+1. Write 100% in the requested customer language (Russian, Bulgarian, Romanian, Greek, Hungarian, or English).
+2. Consider the customer's return/cancellation reason carefully:
+   - If the issue involves any inconvenience, defect, damaged bottle, leak, wrong item, shipping delay, or cancellation on our side, include a sincere, graceful apology ("apologyIncluded": true).
+   - Even when rejecting a return or granting a partial refund, remain deeply respectful, empathetic, and professional.
+3. For "full_refund": confirm the full refund amount, mention that the funds will return to the original payment method (typically within 3–7 business days), and express hope to welcome them back.
+4. For "partial_refund": confirm the exact partial refund amount out of the order total, clearly and politely explain the admin's reason for the partial refund, and mention the refund timeframe (3–7 business days).
+5. For "reject": politely inform the customer that the return/refund request could not be approved, clearly and empathetically explain the admin's reason, and invite them to reply if they have any questions.
+6. Keep bodyParagraphs concise (2 to 4 well-crafted paragraphs), natural, and free of raw placeholders or markdown formatting.`;
+
+function buildFallbackReturnEmail({
+  decision,
+  orderNumber,
+  customerName,
+  langKey,
+  totalEur,
+  refundAmountEur,
+  customerReturnReason,
+  adminReason,
+}) {
+  const num = String(orderNumber || "").trim() || "N/A";
+  const totalStr = `€${Number(totalEur || 0).toFixed(2)}`;
+  const refundStr = `€${Number(refundAmountEur || 0).toFixed(2)}`;
+  const faultRe = /(повреж|повред|пукн|разбит|брак|не тот|ошиб|задерж|забав|протек|дефект|счуп|греш|damaged|broken|cracked|wrong|defect|leak|delay)/i;
+  const needsApology = faultRe.test(String(customerReturnReason || ""));
+
+  const T = {
+    ru: {
+      hi: `Здравствуйте, ${customerName || "уважаемый клиент"}!`,
+      apology:
+        "Приносим наши искренние извинения за доставленные неудобства — для Al-Warda Parfumes безупречный сервис и ваш комфорт всегда на первом месте.",
+      fullSubj: `Al-Warda Parfumes — Полный возврат по заказу #${num}`,
+      fullHead: "Возврат средств оформлен",
+      fullBody: `Мы одобрили и оформили полный возврат средств по вашему заказу #${num} на сумму ${refundStr}. Средства вернутся на исходный способ оплаты в течение 3–7 рабочих дней.`,
+      partSubj: `Al-Warda Parfumes — Частичный возврат по заказу #${num}`,
+      partHead: "Частичный возврат средств оформлен",
+      partBody: `По вашему заказу #${num} (общая сумма ${totalStr}) оформлен частичный возврат средств на сумму ${refundStr}. Причина: ${adminReason || "согласно условиям возврата"}. Средства поступят на исходный способ оплаты в течение 3–7 рабочих дней.`,
+      rejSubj: `Al-Warda Parfumes — Решение по возврату заказа #${num}`,
+      rejHead: "Решение по запросу на возврат",
+      rejBody: `К сожалению, мы не можем одобрить возврат по заказу #${num}. Причина: ${adminReason || "несоответствие условиям возврата"}. Если у вас остались вопросы, пожалуйста, ответьте на это письмо — мы всегда готовы помочь.`,
+      sign: "С уважением, команда Al-Warda Parfumes.",
+    },
+    bg: {
+      hi: `Здравейте, ${customerName || "уважаеми клиенти"}!`,
+      apology:
+        "Поднасяме нашите искрени извинения за причиненото неудобство — за Al-Warda Parfumes вашето удовлетворение е на първо място.",
+      fullSubj: `Al-Warda Parfumes — Пълно възстановяване за поръчка #${num}`,
+      fullHead: "Възстановяването на сумата е одобрено",
+      fullBody: `Одобрихме и обработихме пълно възстановяване на сумата от ${refundStr} за вашата поръчка #${num}. Средствата ще бъдат върнати по оригиналния метод на плащане в рамките на 3–7 работни дни.`,
+      partSubj: `Al-Warda Parfumes — Частично възстановяване за поръчка #${num}`,
+      partHead: "Частично възстановяване на сумата",
+      partBody: `За вашата поръчка #${num} (обща сума ${totalStr}) е обработено частично възстановяване на сумата от ${refundStr}. Причина: ${adminReason || "съгласно условията за връщане"}. Средствата ще постъпят в рамките на 3–7 работни дни.`,
+      rejSubj: `Al-Warda Parfumes — Решение относно връщане #${num}`,
+      rejHead: "Решение по заявката за връщане",
+      rejBody: `За съжаление, не можем да одобрим връщането за поръчка #${num}. Причина: ${adminReason || "несъответствие с условията за връщане"}. Ако имате въпроси, моля отговорете на този имейл.`,
+      sign: "С уважение, екипът на Al-Warda Parfumes.",
+    },
+    en: {
+      hi: `Dear ${customerName || "Valued Customer"},`,
+      apology:
+        "Please accept our sincere apologies for the inconvenience you experienced — at Al-Warda Parfumes your satisfaction is our highest priority.",
+      fullSubj: `Al-Warda Parfumes — Full Refund for Order #${num}`,
+      fullHead: "Your Full Refund Has Been Processed",
+      fullBody: `We have approved and processed a full refund of ${refundStr} for your order #${num}. The funds will return to your original payment method within 3–7 business days.`,
+      partSubj: `Al-Warda Parfumes — Partial Refund for Order #${num}`,
+      partHead: "Partial Refund Processed",
+      partBody: `A partial refund of ${refundStr} (out of ${totalStr}) has been processed for your order #${num}. Reason: ${adminReason || "in accordance with our return policy"}. The funds will return to your original payment method within 3–7 business days.`,
+      rejSubj: `Al-Warda Parfumes — Update on Return Request #${num}`,
+      rejHead: "Return Request Decision",
+      rejBody: `Unfortunately, we are unable to approve the return request for order #${num}. Reason: ${adminReason || "outside return eligibility criteria"}. If you have any questions, please reply to this email and our team will gladly assist you.`,
+      sign: "Warm regards, Al-Warda Parfumes.",
+    },
+  };
+  const copy = T[langKey] || T.en;
+  const paragraphs = [copy.hi];
+  if (needsApology) paragraphs.push(copy.apology);
+  if (decision === "full_refund") {
+    paragraphs.push(copy.fullBody, copy.sign);
+    return { subject: copy.fullSubj, heading: copy.fullHead, bodyParagraphs: paragraphs, apologyIncluded: needsApology };
+  }
+  if (decision === "partial_refund") {
+    paragraphs.push(copy.partBody, copy.sign);
+    return { subject: copy.partSubj, heading: copy.partHead, bodyParagraphs: paragraphs, apologyIncluded: needsApology };
+  }
+  paragraphs.push(copy.rejBody, copy.sign);
+  return { subject: copy.rejSubj, heading: copy.rejHead, bodyParagraphs: paragraphs, apologyIncluded: needsApology };
+}
+
+export async function generateReturnDecisionEmailWithAI({
+  decision,
+  orderNumber,
+  customerName = "",
+  customerLanguage = "ru",
+  items = [],
+  totalEur = 0,
+  refundAmountEur = 0,
+  customerReturnReason = "",
+  adminReason = "",
+  env = null,
+}) {
+  const langKey = String(customerLanguage || "ru").toLowerCase().slice(0, 2);
+  const fallback = buildFallbackReturnEmail({
+    decision,
+    orderNumber,
+    customerName,
+    langKey,
+    totalEur,
+    refundAmountEur,
+    customerReturnReason,
+    adminReason,
+  });
+
+  const apiKey = getGeminiApiKey(env);
+  if (!apiKey || isExternalAiDisabled(env)) {
+    return { ...fallback, language: langKey, generatedByAi: false };
+  }
+
+  const targetLangName = RETURN_EMAIL_LANG_NAMES[langKey] || "English";
+  const itemsList = (Array.isArray(items) ? items : [])
+    .slice(0, 15)
+    .map((it) => `- ${it.name || it.title || "Fragrance"} x ${Number(it.quantity || 1)}`)
+    .join("\n");
+
+  const safeCustomerReason = redactPiiForExternalAi(String(customerReturnReason || "")).slice(0, 500);
+  const safeAdminReason = redactPiiForExternalAi(String(adminReason || "")).slice(0, 500);
+  const prompt = [
+    `Customer UI Language: ${targetLangName} (${langKey})`,
+    `Decision: ${decision}`,
+    `Order Number: #${orderNumber || "N/A"}`,
+    `Customer First Name: ${customerName || "Valued Customer"}`,
+    `Order Total: €${Number(totalEur || 0).toFixed(2)}`,
+    decision !== "reject" ? `Refund Amount: €${Number(refundAmountEur || 0).toFixed(2)}` : null,
+    itemsList ? `Items:\n${itemsList}` : null,
+    safeCustomerReason ? `Customer's return/cancellation reason: ${safeCustomerReason}` : null,
+    safeAdminReason ? `Admin's reason for this decision: ${safeAdminReason}` : null,
+  ]
+    .filter(Boolean)
+    .join("\n");
+
+  for (const model of GEMINI_MODELS) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    try {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: RETURN_EMAIL_SYSTEM_PROMPT }] },
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: "application/json",
+            maxOutputTokens: 1600,
+            temperature: 0.35,
+          },
+        }),
+        signal: controller.signal,
+      });
+      if (!res.ok) continue;
+      const data = await res.json().catch(() => null);
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) continue;
+      const cleanJson = rawText.replace(/^[\s\S]*?\{/, "{").replace(/\}[^\}]*?$/, "}");
+      const parsed = JSON.parse(cleanJson);
+      if (
+        typeof parsed?.subject === "string" &&
+        parsed.subject.trim() &&
+        Array.isArray(parsed?.bodyParagraphs) &&
+        parsed.bodyParagraphs.length > 0
+      ) {
+        return {
+          subject: parsed.subject.trim(),
+          heading: String(parsed.heading || fallback.heading).trim(),
+          bodyParagraphs: parsed.bodyParagraphs
+            .map((p) => String(p || "").trim())
+            .filter(Boolean)
+            .slice(0, 6),
+          apologyIncluded: Boolean(parsed.apologyIncluded),
+          language: langKey,
+          generatedByAi: true,
+        };
+      }
+    } catch {
+      continue;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  return { ...fallback, language: langKey, generatedByAi: false };
+}
+
 export async function translateWardaDialog({ messages, targetLanguage = "ru" } = {}) {
   const items = (Array.isArray(messages) ? messages : [])
     .filter((m) => m && m.id && typeof m.content === "string" && m.content.trim())

@@ -275,6 +275,58 @@ export async function capturePayPalOrder(env, { paypalOrderId, requestId = "", m
   };
 }
 
+export async function refundPayPalCapture(
+  env,
+  { captureId, amountEur = null, currency = "EUR", noteToPayer = "", modeOverride = "" } = {},
+) {
+  const cleanCaptureId = String(captureId || "").trim();
+  if (!cleanCaptureId || !/^[A-Z0-9_-]{8,64}$/i.test(cleanCaptureId)) {
+    throw new Error("Invalid PayPal capture ID");
+  }
+
+  const cfg = getPayPalConfig(env, { modeOverride });
+  const accessToken = await getPayPalAccessToken(env, { modeOverride });
+  const payload = {};
+  if (amountEur !== null && amountEur !== undefined && Number(amountEur) > 0) {
+    payload.amount = {
+      value: Number(amountEur).toFixed(2),
+      currency_code: String(currency || "EUR").toUpperCase(),
+    };
+  }
+  if (noteToPayer && String(noteToPayer).trim()) {
+    payload.note_to_payer = String(noteToPayer).trim().slice(0, 255);
+  }
+
+  const res = await fetch(
+    `${cfg.baseUrl}/v2/payments/captures/${encodeURIComponent(cleanCaptureId)}/refund`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+        Prefer: "return=representation",
+      },
+      body: JSON.stringify(payload),
+    },
+  );
+  const json = await res.json().catch(() => null);
+  if (!res.ok) {
+    const detail = json?.details?.[0]?.description || json?.message || "PayPal refund failed";
+    const err = new Error(detail);
+    err.paypalIssue = json?.details?.[0]?.issue || "";
+    err.httpStatus = res.status;
+    throw err;
+  }
+
+  return {
+    refundId: json?.id || null,
+    status: String(json?.status || "COMPLETED").toUpperCase(),
+    refundedAmount: json?.amount?.value != null ? Number(json.amount.value) : amountEur,
+    currency: json?.amount?.currency_code || currency,
+    environment: cfg.environment,
+  };
+}
+
 export async function verifyPayPalWebhookSignature(env, { headers, webhookEvent, modeOverride = "" }) {
   const cfg = getPayPalConfig(env, { modeOverride });
   const webhookId = String(

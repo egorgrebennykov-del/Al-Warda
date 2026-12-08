@@ -23,6 +23,7 @@ import {
   getPayPalConfig,
   createPayPalOrder,
   capturePayPalOrder,
+  refundPayPalCapture,
   verifyPayPalWebhookSignature,
 } from "./paypalService.js";
 import {
@@ -651,10 +652,15 @@ import {
   translateAnnouncementText,
   translateInquiryMessage,
   enrichPerfumeWithAI,
+  generateReturnDecisionEmailWithAI,
 } from "./wardaAssistantService.js";
 import { sendGuestInquiryEmail } from "./emailService.js";
 import { handleEmailSendRoute, handleEmailTestRoute } from "./emailRoutes.js";
-import { bumpEmailUsage, sendResendEmail } from "./resendEmailService.js";
+import {
+  bumpEmailUsage,
+  sendResendEmail,
+  renderReturnDecisionEmail,
+} from "./resendEmailService.js";
 import { buildServicesUsage } from "./servicesUsage.js";
 import {
   getProductImageQueueStatus,
@@ -2249,6 +2255,346 @@ export default {
         return handleEmailTestRoute(request, mergedEmailEnv, jsonResponse);
       }
 
+      if (method === "POST" && pathname === "/api/admin/returns/action") {
+        const adminCheck = await requireAdminSession(request, env);
+        if (adminCheck.response) return adminCheck.response;
+        try {
+          const mergedEnv = { ...(workerEnv || {}), ...(env || {}) };
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(mergedEnv);
+          if (!graphqlUrl || !adminSecret) {
+            return jsonResponse({ error: "Order database unavailable" }, 503);
+          }
+
+          const body = await request.json().catch(() => ({}));
+          const orderId = String(body?.orderId || "").trim();
+          const action = String(body?.action || "").trim().toLowerCase();
+          const adminReason = String(body?.adminReason || "").trim();
+          const customerReturnReason = String(body?.customerReturnReason || "").trim();
+          const previewOnly = Boolean(body?.previewOnly);
+
+          if (!orderId) {
+            return jsonResponse({ error: "orderId is required" }, 400);
+          }
+          if (
+            !["full_refund", "partial_refund", "reject", "mark_returned"].includes(
+              action,
+            )
+          ) {
+            return jsonResponse({ error: "Unsupported return action" }, 400);
+          }
+
+          const gqlHeaders = {
+            "Content-Type": "application/json",
+            "x-hasura-admin-secret": adminSecret,
+          };
+
+          const getRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: gqlHeaders,
+            body: JSON.stringify({
+              query: `query GetOrderForReturn($id: uuid!) {
+                orders_in_progress_by_pk(id: $id) {
+                  id created_at user_id status link content
+                }
+              }`,
+              variables: { id: orderId },
+            }),
+          });
+          const getJson = getRes.ok ? await getRes.json().catch(() => null) : null;
+          const orderRow = getJson?.data?.orders_in_progress_by_pk || null;
+          if (!orderRow) {
+            return jsonResponse({ error: "Order not found" }, 404);
+          }
+
+          const content =
+            orderRow.content && typeof orderRow.content === "object"
+              ? { ...orderRow.content }
+              : {};
+          const orderNumber = content.orderNumber || String(orderRow.id).slice(0, 8);
+          const totalEur = Number(
+            content.priceSnapshot?.finalTotal ??
+              content.finalTotal ??
+              content.priceSnapshot?.itemsSubtotal ??
+              content.itemsSubtotal ??
+              0,
+          );
+
+          // Quick action: move an existing paid/returned order into Returns queue
+          if (action === "mark_returned") {
+            const nextContent = {
+              ...content,
+              returnStatus: "requested",
+              returnReason: customerReturnReason || content.returnReason || "",
+              returnRequestedAt: new Date().toISOString(),
+            };
+            const updRes = await fetch(graphqlUrl, {
+              method: "POST",
+              headers: gqlHeaders,
+              body: JSON.stringify({
+                query: `mutation MarkOrderReturned($id: uuid!, $status: String!, $content: jsonb!) {
+                  update_orders_in_progress_by_pk(
+                    pk_columns: { id: $id },
+                    _set: { status: $status, content: $content }
+                  ) { id created_at user_id status link content }
+                }`,
+                variables: { id: orderRow.id, status: "returned", content: nextContent },
+              }),
+            });
+            const updJson = updRes.ok ? await updRes.json().catch(() => null) : null;
+            const saved = updJson?.data?.update_orders_in_progress_by_pk;
+            if (!saved) {
+              return jsonResponse({ error: "Failed to update order" }, 502);
+            }
+            return jsonResponse({ ok: true, order: saved }, 200);
+          }
+
+          if ((action === "partial_refund" || action === "reject") && !adminReason) {
+            return jsonResponse(
+              { error: "Reason is required for partial refund or rejection" },
+              400,
+            );
+          }
+
+          let refundAmountEur = 0;
+          if (action === "full_refund") {
+            refundAmountEur = totalEur;
+          } else if (action === "partial_refund") {
+            const parsedPartial = Number(body?.partialAmountEur);
+            if (
+              !Number.isFinite(parsedPartial) ||
+              parsedPartial <= 0 ||
+              (totalEur > 0 && parsedPartial > totalEur)
+            ) {
+              return jsonResponse(
+                { error: "Partial refund amount must be greater than 0 and not exceed order total" },
+                400,
+              );
+            }
+            refundAmountEur = Math.round(parsedPartial * 100) / 100;
+          }
+
+          // Resolve customer email & preferred language
+          let customerEmail = String(
+            content.address?.email ||
+              content.paypal?.payerEmail ||
+              content.customerEmail ||
+              "",
+          )
+            .trim()
+            .toLowerCase();
+          let customerName = String(
+            content.address?.recipientName || content.customerName || "",
+          ).trim();
+          const customerLanguage = String(
+            body?.customerLanguage ||
+              content.locale ||
+              content.language ||
+              content.clientLanguage ||
+              "bg",
+          )
+            .trim()
+            .toLowerCase()
+            .slice(0, 2);
+
+          if ((!customerEmail || !customerName) && orderRow.user_id) {
+            const uRes = await fetch(graphqlUrl, {
+              method: "POST",
+              headers: gqlHeaders,
+              body: JSON.stringify({
+                query: `query LookupReturnCustomer($id: uuid!) {
+                  app_user(where: { id: { _eq: $id } }, limit: 1) {
+                    email firstname lastname
+                  }
+                }`,
+                variables: { id: orderRow.user_id },
+              }),
+            }).catch(() => null);
+            const uJson = uRes && uRes.ok ? await uRes.json().catch(() => null) : null;
+            const uRow = uJson?.data?.app_user?.[0] || null;
+            if (uRow) {
+              if (!customerEmail && uRow.email) customerEmail = String(uRow.email).trim().toLowerCase();
+              if (!customerName && uRow.firstname) {
+                customerName = `${uRow.firstname} ${uRow.lastname || ""}`.trim();
+              }
+            }
+          }
+
+          const effectiveCustomerReason =
+            customerReturnReason || content.returnReason || content.cancellationReason || "";
+
+          // Generate AI email draft in the customer's language
+          const aiEmail = await generateReturnDecisionEmailWithAI({
+            decision: action,
+            orderNumber,
+            customerName,
+            customerLanguage,
+            items: Array.isArray(content.items) ? content.items : [],
+            totalEur,
+            refundAmountEur,
+            customerReturnReason: effectiveCustomerReason,
+            adminReason,
+            env: mergedEnv,
+          });
+
+          if (previewOnly) {
+            return jsonResponse(
+              {
+                ok: true,
+                preview: {
+                  ...aiEmail,
+                  recipient: customerEmail || "",
+                },
+              },
+              200,
+            );
+          }
+
+          // Execute PayPal refund if this was a captured PayPal payment
+          let paypalRefund = null;
+          let paypalRefundError = null;
+          const captureId = content.paypal?.captureId || null;
+          if ((action === "full_refund" || action === "partial_refund") && captureId) {
+            try {
+              const modeOverride = content.isTest ? "sandbox" : "live";
+              paypalRefund = await refundPayPalCapture(mergedEnv, {
+                captureId,
+                amountEur: action === "partial_refund" ? refundAmountEur : null,
+                currency: "EUR",
+                noteToPayer: adminReason || `Refund for order #${orderNumber}`,
+                modeOverride,
+              });
+            } catch (ppErr) {
+              paypalRefundError = ppErr?.message || "PayPal refund failed";
+              return jsonResponse(
+                { error: `PayPal refund error: ${paypalRefundError}` },
+                502,
+              );
+            }
+          }
+
+          // Allow admin-edited subject/body if provided from preview modal
+          const finalSubject =
+            typeof body?.customSubject === "string" && body.customSubject.trim()
+              ? body.customSubject.trim()
+              : aiEmail.subject;
+          const finalParagraphs =
+            Array.isArray(body?.customParagraphs) && body.customParagraphs.length > 0
+              ? body.customParagraphs.map((p) => String(p || "").trim()).filter(Boolean)
+              : aiEmail.bodyParagraphs;
+
+          const renderedEmail = renderReturnDecisionEmail({
+            subject: finalSubject,
+            heading: aiEmail.heading,
+            bodyParagraphs: finalParagraphs,
+            orderNumber,
+            decision: action,
+            refundAmountEur,
+            totalEur,
+          });
+
+          let emailSent = false;
+          let emailError = null;
+          if (customerEmail) {
+            const emailResult = await sendResendEmail({
+              to: customerEmail,
+              subject: renderedEmail.subject,
+              html: renderedEmail.html,
+              text: renderedEmail.text,
+              env: mergedEnv,
+              skipLogging: true,
+            }).catch((e) => ({ success: false, error: e?.message || "Email send failed" }));
+            emailSent = Boolean(emailResult?.success);
+            if (!emailSent) {
+              emailError = emailResult?.error || "Email service unavailable";
+            }
+          } else {
+            emailError = "Customer email not found on order";
+          }
+
+          const nextStatus =
+            action === "full_refund"
+              ? "refunded"
+              : action === "partial_refund"
+                ? "partially_refunded"
+                : "return_rejected";
+          const nextReturnStatus =
+            action === "full_refund"
+              ? "approved_full"
+              : action === "partial_refund"
+                ? "approved_partial"
+                : "rejected";
+
+          const nextContent = {
+            ...content,
+            ...(action === "full_refund" || action === "partial_refund"
+              ? { paymentStatus: "refund" }
+              : {}),
+            returnStatus: nextReturnStatus,
+            returnReason: effectiveCustomerReason || content.returnReason || "",
+            returnDecision: {
+              action,
+              refundAmountEur,
+              totalEur,
+              adminReason,
+              customerReturnReason: effectiveCustomerReason,
+              paypalRefundId: paypalRefund?.refundId || null,
+              paypalRefundStatus: paypalRefund?.status || null,
+              emailSent,
+              emailError,
+              emailRecipient: customerEmail || "",
+              emailLanguage: aiEmail.language,
+              emailSubject: renderedEmail.subject,
+              emailParagraphs: finalParagraphs,
+              apologyIncluded: Boolean(aiEmail.apologyIncluded),
+              generatedByAi: Boolean(aiEmail.generatedByAi),
+              processedAt: new Date().toISOString(),
+              processedBy: adminCheck.session?.email || "admin",
+            },
+          };
+
+          const updRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: gqlHeaders,
+            body: JSON.stringify({
+              query: `mutation SaveReturnDecision($id: uuid!, $status: String!, $content: jsonb!) {
+                update_orders_in_progress_by_pk(
+                  pk_columns: { id: $id },
+                  _set: { status: $status, content: $content }
+                ) { id created_at user_id status link content }
+              }`,
+              variables: { id: orderRow.id, status: nextStatus, content: nextContent },
+            }),
+          });
+          const updJson = updRes.ok ? await updRes.json().catch(() => null) : null;
+          const savedOrder = updJson?.data?.update_orders_in_progress_by_pk || {
+            ...orderRow,
+            status: nextStatus,
+            content: nextContent,
+          };
+
+          return jsonResponse(
+            {
+              ok: true,
+              order: savedOrder,
+              paypalRefund,
+              emailSent,
+              emailError,
+              emailPreview: {
+                subject: renderedEmail.subject,
+                bodyParagraphs: finalParagraphs,
+                language: aiEmail.language,
+              },
+            },
+            200,
+          );
+        } catch (err) {
+          return jsonResponse(
+            { error: err?.message || "Failed to process return action" },
+            500,
+          );
+        }
+      }
+
       if (method === "POST" && pathname === "/api/send-inquiry-email") {
         const adminCheck = await requireAdminSession(request, env);
         if (adminCheck.response) return adminCheck.response;
@@ -3717,6 +4063,202 @@ export default {
           return jsonResponse({ ok: true, order: orderRecord }, 201);
         } catch {
           return jsonResponse({ error: "Order creation failed" }, 500);
+        }
+      }
+
+      // Customer: cancel an active (not yet paid/shipped) order
+      if (method === "POST" && pathname === "/api/orders/cancel") {
+        try {
+          const session = await getVerifiedSession(request, env);
+          if (!session?.uid) {
+            return jsonResponse({ error: "Authentication required" }, 401);
+          }
+          const body = await request.json().catch(() => null);
+          const orderId = String(body?.orderId || "").trim();
+          if (!orderId) return jsonResponse({ error: "Missing orderId" }, 400);
+
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+          if (!graphqlUrl || !adminSecret) {
+            return jsonResponse({ error: "Order database unavailable" }, 503);
+          }
+
+          const lookupRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-hasura-admin-secret": adminSecret,
+            },
+            body: JSON.stringify({
+              query: `query GetOrderForCancel($id: uuid!) {
+                orders_in_progress_by_pk(id: $id) { id user_id status content }
+              }`,
+              variables: { id: orderId },
+            }),
+          });
+          if (!lookupRes.ok) {
+            return jsonResponse({ error: "Could not load order" }, 502);
+          }
+          const lookupJson = await lookupRes.json().catch(() => null);
+          const order = lookupJson?.data?.orders_in_progress_by_pk || null;
+          if (!order) return jsonResponse({ error: "Order not found" }, 404);
+          if (String(order.user_id || "") !== String(session.uid)) {
+            return jsonResponse({ error: "Forbidden" }, 403);
+          }
+          const currentStatus = String(order.status || "in_progress").toLowerCase();
+          if (currentStatus === "cancelled" || currentStatus === "completed") {
+            return jsonResponse({ error: "Order cannot be cancelled" }, 409);
+          }
+          const content =
+            order.content && typeof order.content === "object" ? order.content : {};
+          if (String(content.paymentStatus || "") === "payment_received") {
+            return jsonResponse({ error: "Paid orders cannot be cancelled here" }, 409);
+          }
+
+          const updatedContent = {
+            ...content,
+            paymentStatus: content.paymentStatus || "cancellation",
+            cancellation: {
+              cancelledAt: new Date().toISOString(),
+              cancelledBy: "customer",
+              previousStatus: order.status || "in_progress",
+            },
+          };
+          const updateRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-hasura-admin-secret": adminSecret,
+            },
+            body: JSON.stringify({
+              query: `mutation CancelOrder($id: uuid!, $content: jsonb!) {
+                update_orders_in_progress_by_pk(pk_columns: { id: $id }, _set: { status: "cancelled", content: $content }) { id }
+              }`,
+              variables: { id: orderId, content: updatedContent },
+            }),
+          });
+          if (!updateRes.ok) {
+            return jsonResponse({ error: "Could not cancel order" }, 502);
+          }
+          return jsonResponse({ ok: true, status: "cancelled" }, 200);
+        } catch {
+          return jsonResponse({ error: "Order cancellation failed" }, 500);
+        }
+      }
+
+      // Customer: update delivery contact/address (items are immutable)
+      if (method === "POST" && pathname === "/api/orders/update-delivery") {
+        try {
+          const session = await getVerifiedSession(request, env);
+          if (!session?.uid) {
+            return jsonResponse({ error: "Authentication required" }, 401);
+          }
+          const body = await request.json().catch(() => null);
+          const orderId = String(body?.orderId || "").trim();
+          const patch = body?.address && typeof body.address === "object" ? body.address : {};
+          if (!orderId) return jsonResponse({ error: "Missing orderId" }, 400);
+
+          const allowedFields = [
+            "recipientName",
+            "phone",
+            "street",
+            "city",
+            "postalCode",
+            "country",
+            "recipientEmail",
+          ];
+          const filtered = {};
+          for (const key of allowedFields) {
+            const value = String(patch[key] ?? "").trim();
+            if (value) filtered[key] = value.slice(0, 200);
+          }
+          if (Object.keys(filtered).length === 0) {
+            return jsonResponse({ error: "Nothing to update" }, 400);
+          }
+
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+          if (!graphqlUrl || !adminSecret) {
+            return jsonResponse({ error: "Order database unavailable" }, 503);
+          }
+
+          const lookupRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-hasura-admin-secret": adminSecret,
+            },
+            body: JSON.stringify({
+              query: `query GetOrderForDeliveryEdit($id: uuid!) {
+                orders_in_progress_by_pk(id: $id) { id user_id status content }
+              }`,
+              variables: { id: orderId },
+            }),
+          });
+          if (!lookupRes.ok) {
+            return jsonResponse({ error: "Could not load order" }, 502);
+          }
+          const lookupJson = await lookupRes.json().catch(() => null);
+          const order = lookupJson?.data?.orders_in_progress_by_pk || null;
+          if (!order) return jsonResponse({ error: "Order not found" }, 404);
+          if (String(order.user_id || "") !== String(session.uid)) {
+            return jsonResponse({ error: "Forbidden" }, 403);
+          }
+          const currentStatus = String(order.status || "in_progress").toLowerCase();
+          if (currentStatus !== "in_progress") {
+            return jsonResponse({ error: "Only active orders can be changed" }, 409);
+          }
+
+          const content =
+            order.content && typeof order.content === "object" ? order.content : {};
+          const deliveryType = String(
+            content.delivery?.delivery_type || content.delivery_type || "",
+          ).toLowerCase();
+          const isPickupPoint =
+            deliveryType === "office" || deliveryType === "locker";
+          // Pickup-point orders keep their verified office; only contact fields may change.
+          const safePatch = { ...filtered };
+          if (isPickupPoint) {
+            delete safePatch.street;
+            delete safePatch.city;
+            delete safePatch.postalCode;
+            delete safePatch.country;
+          }
+          if (Object.keys(safePatch).length === 0) {
+            return jsonResponse(
+              { error: "Only the contact details can be changed for this order" },
+              400,
+            );
+          }
+
+          const updatedAddress = {
+            ...(content.address && typeof content.address === "object"
+              ? content.address
+              : {}),
+            ...safePatch,
+          };
+          const updatedContent = {
+            ...content,
+            address: updatedAddress,
+            deliveryEditedAt: new Date().toISOString(),
+          };
+          const updateRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-hasura-admin-secret": adminSecret,
+            },
+            body: JSON.stringify({
+              query: `mutation UpdateOrderDelivery($id: uuid!, $content: jsonb!) {
+                update_orders_in_progress_by_pk(pk_columns: { id: $id }, _set: { content: $content }) { id }
+              }`,
+              variables: { id: orderId, content: updatedContent },
+            }),
+          });
+          if (!updateRes.ok) {
+            return jsonResponse({ error: "Could not update order" }, 502);
+          }
+          return jsonResponse({ ok: true, order: updatedContent }, 200);
+        } catch {
+          return jsonResponse({ error: "Order update failed" }, 500);
         }
       }
 

@@ -198,6 +198,56 @@ function wrapLuxuryLayout({ title, preheader, bodyHtml, lang = "en" }) {
 </html>`;
 }
 
+export function renderReturnDecisionEmail({
+  subject = "Al-Warda Parfumes — Return Update",
+  heading = "Return Update",
+  bodyParagraphs = [],
+  orderNumber = "",
+  decision = "full_refund",
+  refundAmountEur = 0,
+  totalEur = 0,
+}) {
+  const safeHeading = escapeHtml(heading);
+  const safeOrderNum = escapeHtml(orderNumber || "N/A");
+  const paragraphsHtml = (Array.isArray(bodyParagraphs) ? bodyParagraphs : [])
+    .map((p) => `<p style="margin:0 0 14px;color:#e9dfd2;line-height:1.65;">${escapeHtml(p)}</p>`)
+    .join("");
+
+  const showAmountBox = decision === "full_refund" || decision === "partial_refund";
+  const amountBoxHtml = showAmountBox
+    ? `<div style="margin:18px 0;padding:14px 18px;background-color:#1a140f;border:1px solid #d4af37;border-radius:8px;">
+         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:14px;">
+           <tr>
+             <td style="color:#b8aa96;padding:3px 0;">Order</td>
+             <td align="right" style="color:#f3d78a;font-weight:700;padding:3px 0;">#${safeOrderNum}</td>
+           </tr>
+           <tr>
+             <td style="color:#b8aa96;padding:3px 0;">Refunded Amount</td>
+             <td align="right" style="color:#8fd19e;font-weight:700;font-size:16px;padding:3px 0;">€${Number(refundAmountEur || 0).toFixed(2)}</td>
+           </tr>
+           ${
+             decision === "partial_refund" && Number(totalEur) > 0
+               ? `<tr><td style="color:#b8aa96;padding:3px 0;">Order Total</td><td align="right" style="color:#e9dfd2;padding:3px 0;">€${Number(totalEur).toFixed(2)}</td></tr>`
+               : ""
+           }
+         </table>
+       </div>`
+    : `<div style="margin:16px 0;padding:10px 16px;background-color:#1a140f;border:1px solid #3a2d1b;border-radius:8px;font-size:13px;color:#d6cbbd;">Order: <strong style="color:#f3d78a;">#${safeOrderNum}</strong></div>`;
+
+  const html = wrapLuxuryLayout({
+    title: subject,
+    preheader: subject,
+    bodyHtml: `
+      <h2 style="margin:0 0 14px;font-family:Georgia,serif;font-size:22px;color:#f3d78a;font-weight:600;">${safeHeading}</h2>
+      ${paragraphsHtml}
+      ${amountBoxHtml}
+    `,
+  });
+
+  const text = `${heading}\n\n${(Array.isArray(bodyParagraphs) ? bodyParagraphs : []).join("\n\n")}\n\nOrder: #${orderNumber || "N/A"}${showAmountBox ? `\nRefunded: €${Number(refundAmountEur || 0).toFixed(2)}` : ""}`;
+  return { subject, html, text };
+}
+
 export function renderEmailTemplate(template, data = {}) {
   if (!ALLOWED_TEMPLATES.includes(template)) {
     throw new Error(`Unsupported email template: ${template}`);

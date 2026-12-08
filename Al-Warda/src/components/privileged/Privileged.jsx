@@ -69,6 +69,7 @@ import FragranceNotesQueue from "./FragranceNotesQueue";
 import ProductsManager from "./ProductsManager";
 import DescriptionQueue from "./DescriptionQueue";
 import PricingTab from "./PricingTab";
+import ReturnsTab, { isReturnPendingOrder } from "./ReturnsTab";
 import "./Privileged.css";
 
 /**
@@ -2138,6 +2139,22 @@ export default function Privileged() {
         >
           <i className="ri-shopping-bag-3-line" />
           <span>{t("privileged.tabs.orders")}</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeSection === "returns"}
+          className={`privileged__nav-btn ${activeSection === "returns" ? "privileged__nav-btn--active" : ""}`}
+          onClick={() => setActiveSection("returns")}
+        >
+          <i className="ri-refund-2-line" />
+          <span>{language === "ru" ? "Возвраты" : language === "bg" ? "Връщания" : "Returns"}</span>
+          {orders.filter(isReturnPendingOrder).length > 0 && (
+            <span className="privileged__unread-indicator">
+              {orders.filter(isReturnPendingOrder).length}
+            </span>
+          )}
         </button>
 
         <button
@@ -4364,6 +4381,19 @@ export default function Privileged() {
         )}
 
         {/* SECTION 4: ЗАКАЗЫ */}
+        {activeSection === "returns" && (
+          <ReturnsTab
+            orders={orders}
+            language={language}
+            showNotice={showNotice}
+            onOrderUpdated={(updatedOrder) => {
+              setOrders((prev) =>
+                prev.map((o) => (o.id === updatedOrder.id ? updatedOrder : o)),
+              );
+            }}
+          />
+        )}
+
         {activeSection === "orders" && (
           <div className="privileged__panel">
             <div className="privileged__panel-header">
@@ -4511,6 +4541,46 @@ export default function Privileged() {
                               ? t("privileged.orders.markInProgress")
                               : t("privileged.orders.markCompleted")}
                           </span>
+                        </button>
+
+                        <button
+                          type="button"
+                          className="privileged__order-status-btn"
+                          onClick={async () => {
+                            try {
+                              const res = await fetch("/api/admin/returns/action", {
+                                method: "POST",
+                                headers: { "Content-Type": "application/json" },
+                                credentials: "same-origin",
+                                body: JSON.stringify({
+                                  orderId: order.id,
+                                  action: "mark_returned",
+                                }),
+                              });
+                              const data = await res.json().catch(() => null);
+                              if (!res.ok || !data?.order) {
+                                throw new Error(data?.error || "Failed to move to returns");
+                              }
+                              setOrders((prev) =>
+                                prev.map((o) => (o.id === order.id ? data.order : o)),
+                              );
+                              showNotice(
+                                language === "ru"
+                                  ? `Заказ #${orderNum} перенесён во вкладку «Возвраты»`
+                                  : `Order #${orderNum} moved to Returns`,
+                              );
+                            } catch (err) {
+                              showNotice(err.message, true);
+                            }
+                          }}
+                          title={
+                            language === "ru"
+                              ? "Перенести заказ во вкладку «Возвраты»"
+                              : "Move order to Returns tab"
+                          }
+                        >
+                          <i className="ri-refund-2-line" />
+                          <span>{language === "ru" ? "В возвраты" : "To Returns"}</span>
                         </button>
 
                         {aromadealCartUrl && (
