@@ -1,14 +1,92 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router";
 import { useAuth } from "../../context/AuthContext";
-import { getCurrentOrders, getCompletedOrders } from "../../../utils/orders";
+import {
+  getCurrentOrders,
+  getCompletedOrders,
+  cancelOrder,
+  updateOrderDelivery,
+  normalizeOrderStatus,
+} from "../../../utils/orders";
 import BookImage from "../common/BookImage";
 import decodeHtmlEntities from "../../../utils/decodeHtmlEntities";
 import { useLanguage } from "../../context/languageContext";
 import { useCurrency } from "../../context/currencyContext";
+import { useConfirm } from "../../context/ConfirmContext";
 import "./Orders.css";
 
 const LOCALE_MAP = { ru: "ru-RU", en: "en-GB", hu: "hu-HU", bg: "bg-BG", el: "el-GR", ro: "ro-RO" };
+
+const STATUS_LABELS = {
+  ru: {
+    pending: "Ожидает обработки",
+    ordered: "Оформлен у поставщика",
+    shipped: "Отправлен",
+    delivered: "Доставлен",
+    cancelled: "Отменён",
+    processedNote:
+      "Заказ уже передан в обработку у поставщика, поэтому стандартная отмена недоступна. Ваше законное право на возврат и отказ от дистанционной покупки сохраняется — ",
+    returnsLink: "подробнее о возврате и возмещении",
+  },
+  bg: {
+    pending: "Очаква обработка",
+    ordered: "Поръчан при доставчик",
+    shipped: "Изпратен",
+    delivered: "Доставен",
+    cancelled: "Отменен",
+    processedNote:
+      "Поръчката вече е подадена към доставчика и стандартното анулиране не е налично. Вашето законово право на отказ и връщане остава в сила — ",
+    returnsLink: "условия за връщане и възстановяване",
+  },
+  en: {
+    pending: "Pending",
+    ordered: "Ordered",
+    shipped: "Shipped",
+    delivered: "Delivered",
+    cancelled: "Cancelled",
+    processedNote:
+      "This order has already been placed with our supplier, so instant cancellation is no longer available. Your statutory right of withdrawal, return, and refund remains unaffected — ",
+    returnsLink: "see Returns & Refunds",
+  },
+  ro: {
+    pending: "În așteptare",
+    ordered: "Comandat la furnizor",
+    shipped: "Expediat",
+    delivered: "Livrat",
+    cancelled: "Anulat",
+    processedNote:
+      "Comanda a fost deja transmisă furnizorului, astfel încât anularea directă nu mai este disponibilă. Dreptul dvs. legal de retragere și retur rămâne neschimbat — ",
+    returnsLink: "vezi Retururi și rambursări",
+  },
+  el: {
+    pending: "Σε εκκρεμότητα",
+    ordered: "Παραγγέλθηκε στον προμηθευτή",
+    shipped: "Απεστάλη",
+    delivered: "Παραδόθηκε",
+    cancelled: "Ακυρώθηκε",
+    processedNote:
+      "Η παραγγελία έχει ήδη διαβιβαστεί στον προμηθευτή και η άμεση ακύρωση δεν είναι πλέον διαθέσιμη. Τα νόμιμα δικαιώματά σας υπαναχώρησης και επιστροφής παραμένουν ακέραια — ",
+    returnsLink: "δείτε Επιστροφές & Χρηματικές Επιστροφές",
+  },
+  hu: {
+    pending: "Feldolgozásra vár",
+    ordered: "Megrendelve a beszállítónál",
+    shipped: "Elküldve",
+    delivered: "Kézbesítve",
+    cancelled: "Törölve",
+    processedNote:
+      "A rendelést már továbbítottuk a beszállítónak, így az azonnali lemondás már nem érhető el. A törvényes elállási és visszaküldési joga változatlanul fennáll — ",
+    returnsLink: "Visszaküldés és visszatérítés",
+  },
+};
+
+const STATUS_META = {
+  pending: { icon: "ri-time-line", mod: "in-progress" },
+  ordered: { icon: "ri-shopping-bag-check-line", mod: "ordered" },
+  shipped: { icon: "ri-truck-line", mod: "shipped" },
+  delivered: { icon: "ri-checkbox-circle-fill", mod: "completed" },
+  cancelled: { icon: "ri-close-circle-fill", mod: "cancelled" },
+};
 
 function formatPrice(price, currency, language) {
   const locale = LOCALE_MAP[language] || "en-GB";
@@ -53,6 +131,20 @@ export default function Orders({ defaultTab = "current" }) {
 
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(loggedIn);
+  const confirm = useConfirm();
+  const [reloadKey, setReloadKey] = useState(0);
+  const [actionMsg, setActionMsg] = useState(null);
+  const [cancellingId, setCancellingId] = useState(null);
+  const [editingOrder, setEditingOrder] = useState(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+  const [editForm, setEditForm] = useState({
+    recipientName: "",
+    phone: "",
+    street: "",
+    city: "",
+    postalCode: "",
+    country: "",
+  });
 
   useEffect(() => {
     if (!highlightedOrderParam || loading || orders.length === 0) return;
@@ -81,7 +173,67 @@ export default function Orders({ defaultTab = "current" }) {
     return () => {
       cancelled = true;
     };
-  }, [loggedIn, user?.id, isCompletedTab]);
+  }, [loggedIn, user?.id, isCompletedTab, reloadKey]);
+
+  const showMsg = (type, text) => {
+    setActionMsg({ type, text });
+    window.setTimeout(() => setActionMsg(null), 5000);
+  };
+
+  const handleCancelOrder = async (order) => {
+    if (cancellingId === order.id) return;
+    const confirmMsg =
+      language === "en"
+        ? "Are you sure you want to cancel this order?"
+        : t("orders.cancelConfirmMessage");
+    const ok = await confirm({
+      title: t("orders.cancelConfirmTitle"),
+      message: confirmMsg,
+      confirmText: t("orders.cancelOrder"),
+      cancelText: t("confirm.cancel"),
+      type: "danger",
+    });
+    if (!ok) return;
+    setCancellingId(order.id);
+    try {
+      await cancelOrder(order.id);
+      showMsg("success", t("orders.cancelSuccess"));
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      showMsg("error", err?.message || t("orders.cancelError"));
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const openEdit = (order) => {
+    const address = order.content?.address || {};
+    setEditForm({
+      recipientName: address.recipientName || "",
+      phone: address.phone || "",
+      street: address.street || "",
+      city: address.city || "",
+      postalCode: address.postalCode || "",
+      country: address.country || "",
+    });
+    setEditingOrder(order);
+  };
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    if (!editingOrder) return;
+    setSavingEdit(true);
+    try {
+      await updateOrderDelivery(editingOrder.id, editForm);
+      showMsg("success", t("orders.editSuccess"));
+      setEditingOrder(null);
+      setReloadKey((k) => k + 1);
+    } catch (err) {
+      showMsg("error", err?.message || t("orders.editError"));
+    } finally {
+      setSavingEdit(false);
+    }
+  };
 
   if (!loggedIn) {
     return (
@@ -168,7 +320,19 @@ export default function Orders({ defaultTab = "current" }) {
             const items = Array.isArray(content.items) ? content.items : [];
             const address = content.address || {};
             const orderNum = content.orderNumber || order.id?.slice(0, 8);
-            const isCompleted = (order.status || "").toLowerCase() === "completed";
+            const orderStatus = normalizeOrderStatus(order.status);
+            const isPending = orderStatus === "pending";
+            const isOrderedOrLater =
+              orderStatus === "ordered" ||
+              orderStatus === "shipped" ||
+              orderStatus === "delivered";
+            const statusLabels = STATUS_LABELS[language] || STATUS_LABELS.en;
+            const statusMeta = STATUS_META[orderStatus] || STATUS_META.pending;
+            const deliveryType = String(
+              content.delivery?.delivery_type || content.delivery_type || "",
+            ).toLowerCase();
+            const isPickupPoint =
+              deliveryType === "office" || deliveryType === "locker";
             const isHighlighted =
               Boolean(highlightedOrderParam) &&
               (String(orderNum) === String(highlightedOrderParam) ||
@@ -191,17 +355,10 @@ export default function Orders({ defaultTab = "current" }) {
                   </div>
 
                   <div className="orders__status-wrap">
-                    {isCompleted ? (
-                      <span className="orders__badge orders__badge--completed">
-                        <i className="ri-checkbox-circle-fill" />
-                        {t("orders.statusCompleted")}
-                      </span>
-                    ) : (
-                      <span className="orders__badge orders__badge--in-progress">
-                        <i className="ri-time-line" />
-                        {t("orders.statusInProgress")}
-                      </span>
-                    )}
+                    <span className={`orders__badge orders__badge--${statusMeta.mod}`}>
+                      <i className={statusMeta.icon} />
+                      {statusLabels[orderStatus] || orderStatus}
+                    </span>
                   </div>
                 </div>
 
@@ -274,11 +431,192 @@ export default function Orders({ defaultTab = "current" }) {
                     </strong>
                   </div>
                 </div>
+
+                {isPending && (
+                  <div className="orders__card-actions">
+                    <button
+                      type="button"
+                      className="orders__action-btn"
+                      onClick={() => openEdit(order)}
+                    >
+                      <i className="ri-map-pin-2-line" />
+                      {t("orders.editDelivery")}
+                    </button>
+                    <button
+                      type="button"
+                      className="orders__action-btn orders__action-btn--danger"
+                      disabled={cancellingId === order.id}
+                      onClick={() => handleCancelOrder(order)}
+                    >
+                      <i className="ri-close-circle-line" />
+                      {cancellingId === order.id
+                        ? t("orders.cancelling")
+                        : t("orders.cancelOrder")}
+                    </button>
+                  </div>
+                )}
+
+                {isOrderedOrLater && (
+                  <p className="orders__statutory-note">
+                    <i className="ri-shield-check-line" />{" "}
+                    {statusLabels.processedNote}
+                    <Link to="/returns-refunds" className="orders__statutory-link">
+                      {statusLabels.returnsLink}
+                    </Link>
+                    .
+                  </p>
+                )}
               </div>
             );
           })}
         </div>
       )}
+
+      {actionMsg && (
+        <div
+          className={`orders__toast orders__toast--${actionMsg.type || "info"}`}
+          role="status"
+        >
+          <i
+            className={
+              actionMsg.type === "error"
+                ? "ri-error-warning-line"
+                : "ri-checkbox-circle-line"
+            }
+          />
+          <span>{actionMsg.text}</span>
+        </div>
+      )}
+
+      {editingOrder && (() => {
+        const address = editingOrder.content?.address || {};
+        const deliveryType = String(
+          editingOrder.content?.delivery?.delivery_type ||
+            editingOrder.content?.delivery_type ||
+            "",
+        ).toLowerCase();
+        const isPickupPoint =
+          deliveryType === "office" || deliveryType === "locker";
+        return (
+          <div
+            className="orders__modal-backdrop"
+            role="presentation"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setEditingOrder(null);
+            }}
+          >
+            <div
+              className="orders__modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="orders-edit-title"
+            >
+              <div className="orders__modal-header">
+                <h3 id="orders-edit-title">
+                  <i className="ri-map-pin-2-line" />
+                  {t("orders.editTitle")}
+                </h3>
+                <button
+                  type="button"
+                  className="orders__modal-close"
+                  onClick={() => setEditingOrder(null)}
+                >
+                  ×
+                </button>
+              </div>
+              <p className="orders__modal-note">{t("orders.editNote")}</p>
+
+              <form className="orders__edit-form" onSubmit={handleSaveEdit}>
+                <label>
+                  {t("orders.recipientName")}
+                  <input
+                    type="text"
+                    value={editForm.recipientName}
+                    onChange={(e) =>
+                      setEditForm((f) => ({ ...f, recipientName: e.target.value }))
+                    }
+                  />
+                </label>
+
+                <label>
+                  {t("orders.phone")}
+                  <input
+                    type="tel"
+                    value={editForm.phone}
+                    onChange={(e) =>
+                      setEditForm((f) => ({ ...f, phone: e.target.value }))
+                    }
+                  />
+                </label>
+
+                {!isPickupPoint && (
+                  <>
+                    <label>
+                      {t("orders.street")}
+                      <input
+                        type="text"
+                        value={editForm.street}
+                        onChange={(e) =>
+                          setEditForm((f) => ({ ...f, street: e.target.value }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      {t("orders.city")}
+                      <input
+                        type="text"
+                        value={editForm.city}
+                        onChange={(e) =>
+                          setEditForm((f) => ({ ...f, city: e.target.value }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      {t("orders.postalCode")}
+                      <input
+                        type="text"
+                        value={editForm.postalCode}
+                        onChange={(e) =>
+                          setEditForm((f) => ({ ...f, postalCode: e.target.value }))
+                        }
+                      />
+                    </label>
+                    <label>
+                      {t("orders.country")}
+                      <input
+                        type="text"
+                        value={editForm.country}
+                        onChange={(e) =>
+                          setEditForm((f) => ({ ...f, country: e.target.value }))
+                        }
+                      />
+                    </label>
+                  </>
+                )}
+
+                <div className="orders__modal-actions">
+                  <button
+                    type="button"
+                    className="button button--ghost"
+                    onClick={() => setEditingOrder(null)}
+                  >
+                    {t("orders.editCancel")}
+                  </button>
+                  <button
+                    type="submit"
+                    className="button"
+                    disabled={savingEdit}
+                  >
+                    {savingEdit
+                      ? t("orders.editSaving")
+                      : t("orders.editSave")}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        );
+      })()}
     </section>
   );
 }

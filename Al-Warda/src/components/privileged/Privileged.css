@@ -5085,3 +5085,43 @@ select.privileged__input {
   font-size: 0.78rem;
   color: #d4af37;
 }
+
+/* Dropshipping Order Status Controls in Privileged Orders Tab */
+.privileged__status-badge--ordered {
+  background: rgba(212, 175, 55, 0.16);
+  color: #f3d78a;
+  border: 1px solid rgba(212, 175, 55, 0.45);
+}
+
+.privileged__status-badge--shipped {
+  background: rgba(74, 158, 255, 0.14);
+  color: #93c5fd;
+  border: 1px solid rgba(74, 158, 255, 0.38);
+}
+
+.privileged__status-badge--cancelled {
+  background: rgba(220, 76, 76, 0.16);
+  color: #f08a8a;
+  border: 1px solid rgba(220, 76, 76, 0.45);
+}
+
+.privileged__order-status-btn--primary {
+  background: rgba(212, 175, 55, 0.2) !important;
+  border-color: #d4af37 !important;
+  color: #f7e2a4 !important;
+  font-weight: 600;
+}
+
+.privileged__order-status-btn--primary:hover {
+  background: rgba(212, 175, 55, 0.32) !important;
+}
+
+.privileged__order-status-select {
+  padding: 0.4rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid rgba(212, 175, 55, 0.32);
+  background: #14100c;
+  color: #e8dcc8;
+  font-size: 0.8rem;
+  cursor: pointer;
+}

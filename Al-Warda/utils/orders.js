@@ -125,16 +125,32 @@ export async function getUserOrders(userId) {
   }
 }
 
+export const ORDER_LIFECYCLE_STATUSES = {
+  PENDING: "pending",
+  ORDERED: "ordered",
+  SHIPPED: "shipped",
+  DELIVERED: "delivered",
+  CANCELLED: "cancelled",
+};
+
+export function normalizeOrderStatus(rawStatus) {
+  const s = String(rawStatus || "pending").trim().toLowerCase();
+  if (s === "in_progress") return "pending";
+  if (s === "completed") return "delivered";
+  return s || "pending";
+}
+
 export async function getCurrentOrders(userId) {
   const all = await getUserOrders(userId);
-  return all.filter(
-    (o) => (o.status || "in_progress").toLowerCase() !== "completed",
-  );
+  return all.filter((o) => {
+    const s = normalizeOrderStatus(o.status);
+    return s !== "delivered";
+  });
 }
 
 export async function getCompletedOrders(userId) {
   const all = await getUserOrders(userId);
-  return all.filter((o) => (o.status || "").toLowerCase() === "completed");
+  return all.filter((o) => normalizeOrderStatus(o.status) === "delivered");
 }
 
 export async function getAllOrdersAdmin() {
@@ -159,22 +175,45 @@ export async function getAllOrdersAdmin() {
 }
 
 export async function updateOrderStatus(orderId, newStatus) {
-  const response = await fetch(
-    `${TABLE_URL}?id=eq.${encodeURIComponent(orderId)}`,
-    {
-      method: "PATCH",
-      headers: {
-        apikey: "",
-        Authorization: "",
-        "Content-Type": "application/json",
-        Prefer: "return=representation",
-      },
-      body: JSON.stringify({ status: newStatus }),
+  const response = await fetch("/api/admin/orders/status", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
     },
-  );
-  if (!response.ok) {
-    const err = await response.json().catch(() => null);
-    throw new Error(err?.message || "Could not update order status");
+    body: JSON.stringify({ orderId, status: newStatus }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload?.order) {
+    throw new Error(payload?.error || "Could not update order status");
   }
-  return (await response.json())[0];
+  return payload.order;
+}
+
+export async function cancelOrder(orderId) {
+  const response = await fetch("/api/orders/cancel", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orderId }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(payload?.error || "Could not cancel order");
+  }
+  return payload;
+}
+
+export async function updateOrderDelivery(orderId, address) {
+  const response = await fetch("/api/orders/update-delivery", {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ orderId, address }),
+  });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok) {
+    throw new Error(payload?.error || "Could not update delivery details");
+  }
+  return payload;
 }

@@ -21,7 +21,11 @@ import {
   updateUserByAdmin,
   deleteUserByAdmin,
 } from "../../../utils/auth";
-import { getAllOrdersAdmin, updateOrderStatus } from "../../../utils/orders";
+import {
+  getAllOrdersAdmin,
+  updateOrderStatus,
+  normalizeOrderStatus,
+} from "../../../utils/orders";
 import { buildAromadealAddToCartUrl } from "../../../utils/aromadealProductUrls";
 import {
   createCoupon,
@@ -1179,17 +1183,42 @@ export default function Privileged() {
     }
   };
 
+  const getAdminOrderStatusLabel = (rawStatus) => {
+    const s = normalizeOrderStatus(rawStatus);
+    const mapRu = {
+      pending: "Ожидает обработки",
+      ordered: "Оформлен у поставщика",
+      shipped: "Отправлен",
+      delivered: "Доставлен",
+      cancelled: "Отменён",
+    };
+    const mapEn = {
+      pending: "Pending",
+      ordered: "Ordered",
+      shipped: "Shipped",
+      delivered: "Delivered",
+      cancelled: "Cancelled",
+    };
+    return (language === "ru" ? mapRu[s] : mapEn[s]) || s;
+  };
+
   const handleUpdateOrderStatus = async (orderId, newStatus) => {
     try {
-      await updateOrderStatus(orderId, newStatus);
+      const updated = await updateOrderStatus(orderId, newStatus);
       setOrders((prev) =>
-        prev.map((o) => (o.id === orderId ? { ...o, status: newStatus } : o)),
+        prev.map((o) =>
+          o.id === orderId
+            ? {
+                ...o,
+                ...(updated || {}),
+                status: updated?.status || newStatus,
+              }
+            : o,
+        ),
       );
-      const statusLabel =
-        newStatus === "completed"
-          ? t("privileged.orders.statusCompleted")
-          : t("privileged.orders.statusInProgress");
-      showNotice(`${t("privileged.orders.statusUpdated")} "${statusLabel}"`);
+      showNotice(
+        `${t("privileged.orders.statusUpdated")} "${getAdminOrderStatusLabel(newStatus)}"`,
+      );
     } catch (err) {
       showNotice(err.message, true);
     }
@@ -1866,8 +1895,7 @@ export default function Privileged() {
 
   const filteredOrders = orders.filter((o) => {
     if (orderStatusFilter === "all") return true;
-    const s = (o.status || "in_progress").toLowerCase();
-    return s === orderStatusFilter;
+    return normalizeOrderStatus(o.status) === orderStatusFilter;
   });
 
   const totalAdminUnread = inquiries.reduce(
@@ -4408,44 +4436,32 @@ export default function Privileged() {
               </div>
 
               <div className="privileged__order-filters">
-                <button
-                  type="button"
-                  className={`privileged__filter-pill ${orderStatusFilter === "all" ? "privileged__filter-pill--active" : ""}`}
-                  onClick={() => setOrderStatusFilter("all")}
-                >
-                  {t("privileged.orders.filterAll")} ({orders.length})
-                </button>
-                <button
-                  type="button"
-                  className={`privileged__filter-pill ${orderStatusFilter === "in_progress" ? "privileged__filter-pill--active" : ""}`}
-                  onClick={() => setOrderStatusFilter("in_progress")}
-                >
-                  {t("privileged.orders.filterInProgress")} (
-                  {
-                    orders.filter(
-                      (o) =>
-                        (o.status || "in_progress").toLowerCase() ===
-                        "in_progress",
-                    ).length
-                  }
-                  )
-                </button>
-                <button
-                  type="button"
-                  className={`privileged__filter-pill ${orderStatusFilter === "completed" ? "privileged__filter-pill--active" : ""}`}
-                  onClick={() => setOrderStatusFilter("completed")}
-                >
-                  {t("privileged.orders.filterCompleted")} (
-                  {
-                    orders.filter(
-                      (o) => (o.status || "").toLowerCase() === "completed",
-                    ).length
-                  }
-                  )
-                </button>
+                {[
+                  { key: "all", label: t("privileged.orders.filterAll") },
+                  { key: "pending", label: language === "ru" ? "Ожидают" : "Pending" },
+                  { key: "ordered", label: language === "ru" ? "Оформлены" : "Ordered" },
+                  { key: "shipped", label: language === "ru" ? "Отправлены" : "Shipped" },
+                  { key: "delivered", label: language === "ru" ? "Доставлены" : "Delivered" },
+                  { key: "cancelled", label: language === "ru" ? "Отменены" : "Cancelled" },
+                ].map((f) => {
+                  const count =
+                    f.key === "all"
+                      ? orders.length
+                      : orders.filter((o) => normalizeOrderStatus(o.status) === f.key).length;
+                  return (
+                    <button
+                      key={f.key}
+                      type="button"
+                      className={`privileged__filter-pill ${orderStatusFilter === f.key ? "privileged__filter-pill--active" : ""}`}
+                      onClick={() => setOrderStatusFilter(f.key)}
+                    >
+                      {f.label} ({count})
+                    </button>
+                  );
+                })}
                 {(() => {
                   const activeOrderItems = orders
-                    .filter((o) => (o.status || "in_progress").toLowerCase() !== "completed")
+                    .filter((o) => normalizeOrderStatus(o.status) === "pending")
                     .flatMap((o) => (Array.isArray(o.content?.items) ? o.content.items : []));
                   const bulkAromadealUrl = buildAromadealAddToCartUrl(activeOrderItems);
                   if (!bulkAromadealUrl) return null;
@@ -4456,7 +4472,7 @@ export default function Privileged() {
                       rel="noopener noreferrer"
                       className="privileged__order-status-btn"
                       style={{ marginLeft: "auto" }}
-                      title="Добавить духи из всех активных заказов в корзину Aromadeal"
+                      title="Добавить духи из всех ожидающих заказов в корзину Aromadeal"
                     >
                       <i className="ri-shopping-cart-2-line" />
                       <span>
@@ -4478,8 +4494,13 @@ export default function Privileged() {
                 const items = Array.isArray(content.items) ? content.items : [];
                 const address = content.address || {};
                 const orderNum = content.orderNumber || order.id?.slice(0, 8);
-                const isCompleted =
-                  (order.status || "").toLowerCase() === "completed";
+                const normStatus = normalizeOrderStatus(order.status);
+                const isPending = normStatus === "pending";
+                const isDelivered = normStatus === "delivered";
+                const isCancelled = normStatus === "cancelled";
+                const statusHistory = Array.isArray(content.statusHistory)
+                  ? content.statusHistory
+                  : [];
                 const rawAromadealUrl =
                   order.link ||
                   content.aromadealCartUrl ||
@@ -4510,38 +4531,66 @@ export default function Privileged() {
 
                       <div className="privileged__order-status-actions">
                         <span
-                          className={`privileged__status-badge ${isCompleted ? "privileged__status-badge--completed" : "privileged__status-badge--in-progress"}`}
+                          className={`privileged__status-badge ${
+                            isDelivered
+                              ? "privileged__status-badge--completed"
+                              : isCancelled
+                                ? "privileged__status-badge--cancelled"
+                                : normStatus === "ordered"
+                                  ? "privileged__status-badge--ordered"
+                                  : normStatus === "shipped"
+                                    ? "privileged__status-badge--shipped"
+                                    : "privileged__status-badge--in-progress"
+                          }`}
                         >
                           <i
                             className={
-                              isCompleted
+                              isDelivered
                                 ? "ri-checkbox-circle-fill"
-                                : "ri-time-line"
+                                : isCancelled
+                                  ? "ri-close-circle-fill"
+                                  : normStatus === "ordered"
+                                    ? "ri-shopping-bag-check-line"
+                                    : normStatus === "shipped"
+                                      ? "ri-truck-line"
+                                      : "ri-time-line"
                             }
                           />
-                          {isCompleted
-                            ? t("privileged.orders.statusCompleted")
-                            : t("privileged.orders.statusInProgress")}
+                          {getAdminOrderStatusLabel(normStatus)}
                         </span>
 
-                        <button
-                          type="button"
-                          className="privileged__order-status-btn"
-                          onClick={() =>
-                            handleUpdateOrderStatus(
-                              order.id,
-                              isCompleted ? "in_progress" : "completed",
-                            )
+                        {isPending && (
+                          <button
+                            type="button"
+                            className="privileged__order-status-btn privileged__order-status-btn--primary"
+                            onClick={() => handleUpdateOrderStatus(order.id, "ordered")}
+                            title={
+                              language === "ru"
+                                ? "Отметить заказ как оформленный у поставщика (отключит кнопку отмены у клиента)"
+                                : "Mark as Ordered with supplier (disables customer cancel button)"
+                            }
+                          >
+                            <i className="ri-check-double-line" />
+                            <span>
+                              {language === "ru" ? "Mark as Ordered" : "Mark as Ordered"}
+                            </span>
+                          </button>
+                        )}
+
+                        <select
+                          className="privileged__order-status-select"
+                          aria-label={language === "ru" ? "Статус заказа" : "Order status"}
+                          value={normStatus}
+                          onChange={(e) =>
+                            handleUpdateOrderStatus(order.id, e.target.value)
                           }
-                          title={t("privileged.orders.toggleStatusTitle")}
                         >
-                          <i className="ri-swap-line" />
-                          <span>
-                            {isCompleted
-                              ? t("privileged.orders.markInProgress")
-                              : t("privileged.orders.markCompleted")}
-                          </span>
-                        </button>
+                          <option value="pending">{getAdminOrderStatusLabel("pending")}</option>
+                          <option value="ordered">{getAdminOrderStatusLabel("ordered")}</option>
+                          <option value="shipped">{getAdminOrderStatusLabel("shipped")}</option>
+                          <option value="delivered">{getAdminOrderStatusLabel("delivered")}</option>
+                          <option value="cancelled">{getAdminOrderStatusLabel("cancelled")}</option>
+                        </select>
 
                         <button
                           type="button"

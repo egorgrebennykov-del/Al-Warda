@@ -703,6 +703,14 @@ import {
 
 const PROCESSED_ORDER_KEYS = new Map();
 const PAYPAL_ORDER_CACHE = new Map();
+const CANCEL_ORDER_INFLIGHT = new Set();
+const VALID_ORDER_STATUSES = new Set([
+  "pending",
+  "ordered",
+  "shipped",
+  "delivered",
+  "cancelled",
+]);
 let ORDER_MARKET_PRICES_CACHE = { prices: null, fetchedAt: 0 };
 
 async function getAuthoritativeMarketPricesMap(env) {
@@ -3961,10 +3969,14 @@ export default {
 
           const aromadealCartUrl = buildAromadealAddToCartUrl(verifiedItems);
 
+          const nowIso = new Date().toISOString();
           const orderRecord = {
             orderNumber,
             user_id: session ? session.uid : null,
-            status: "in_progress",
+            status: "pending",
+            statusHistory: [
+              { status: "pending", at: nowIso, by: "system" },
+            ],
             paymentMethod: "cash_on_delivery",
             paymentStatus: "payment_pending",
             items: verifiedItems,
@@ -4001,7 +4013,7 @@ export default {
               variables: {
                 obj: {
                   user_id: orderRecord.user_id,
-                  status: "in_progress",
+                  status: "pending",
                   ...(aromadealCartUrl ? { link: aromadealCartUrl } : {}),
                   content: {
                     ...orderRecord,
@@ -4066,8 +4078,9 @@ export default {
         }
       }
 
-      // Customer: cancel an active (not yet paid/shipped) order
+      // Customer: cancel a pending order (strictly server-verified, concurrency-protected, atomic)
       if (method === "POST" && pathname === "/api/orders/cancel") {
+        let lockedOrderId = "";
         try {
           const session = await getVerifiedSession(request, env);
           if (!session?.uid) {
@@ -4077,17 +4090,28 @@ export default {
           const orderId = String(body?.orderId || "").trim();
           if (!orderId) return jsonResponse({ error: "Missing orderId" }, 400);
 
+          if (CANCEL_ORDER_INFLIGHT.has(orderId)) {
+            return jsonResponse(
+              { error: "Cancellation is already in progress", code: "CANCELLATION_IN_PROGRESS" },
+              409,
+            );
+          }
+          CANCEL_ORDER_INFLIGHT.add(orderId);
+          lockedOrderId = orderId;
+
           const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
           if (!graphqlUrl || !adminSecret) {
             return jsonResponse({ error: "Order database unavailable" }, 503);
           }
 
+          const gqlHeaders = {
+            "Content-Type": "application/json",
+            "x-hasura-admin-secret": adminSecret,
+          };
+
           const lookupRes = await fetch(graphqlUrl, {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-hasura-admin-secret": adminSecret,
-            },
+            headers: gqlHeaders,
             body: JSON.stringify({
               query: `query GetOrderForCancel($id: uuid!) {
                 orders_in_progress_by_pk(id: $id) { id user_id status content }
@@ -4104,34 +4128,66 @@ export default {
           if (String(order.user_id || "") !== String(session.uid)) {
             return jsonResponse({ error: "Forbidden" }, 403);
           }
-          const currentStatus = String(order.status || "in_progress").toLowerCase();
-          if (currentStatus === "cancelled" || currentStatus === "completed") {
-            return jsonResponse({ error: "Order cannot be cancelled" }, 409);
+
+          const currentStatus = String(order.status || "pending").toLowerCase();
+          // Strictly allow cancellation ONLY while status is pending (or legacy in_progress)
+          if (currentStatus !== "pending" && currentStatus !== "in_progress") {
+            return jsonResponse(
+              {
+                error: "Order has already been processed and cannot be cancelled directly",
+                code: "ORDER_NOT_CANCELLABLE",
+                status: currentStatus,
+              },
+              409,
+            );
           }
+
           const content =
             order.content && typeof order.content === "object" ? order.content : {};
-          if (String(content.paymentStatus || "") === "payment_received") {
-            return jsonResponse({ error: "Paid orders cannot be cancelled here" }, 409);
-          }
+          const nowIso = new Date().toISOString();
+          const prevHistory = Array.isArray(content.statusHistory)
+            ? content.statusHistory
+            : [{ status: currentStatus, at: content.createdAt || nowIso, by: "system" }];
+          const isPaid =
+            String(content.paymentStatus || "").toLowerCase() === "payment_received" ||
+            Boolean(content.paypal?.captureId) ||
+            Boolean(content.paidAt);
 
           const updatedContent = {
             ...content,
-            paymentStatus: content.paymentStatus || "cancellation",
+            status: "cancelled",
+            paymentStatus: isPaid ? content.paymentStatus : "cancellation",
+            ...(isPaid ? { returnStatus: content.returnStatus || "requested" } : {}),
             cancellation: {
-              cancelledAt: new Date().toISOString(),
+              cancelledAt: nowIso,
               cancelledBy: "customer",
-              previousStatus: order.status || "in_progress",
+              previousStatus: currentStatus,
             },
+            statusHistory: [
+              ...prevHistory,
+              {
+                status: "cancelled",
+                previousStatus: currentStatus,
+                at: nowIso,
+                by: "customer",
+                actorEmail: session.email || "",
+              },
+            ],
           };
+
+          // Atomic conditional update: only succeeds if status is still pending/in_progress
           const updateRes = await fetch(graphqlUrl, {
             method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              "x-hasura-admin-secret": adminSecret,
-            },
+            headers: gqlHeaders,
             body: JSON.stringify({
-              query: `mutation CancelOrder($id: uuid!, $content: jsonb!) {
-                update_orders_in_progress_by_pk(pk_columns: { id: $id }, _set: { status: "cancelled", content: $content }) { id }
+              query: `mutation CancelPendingOrder($id: uuid!, $content: jsonb!) {
+                update_orders_in_progress(
+                  where: { id: { _eq: $id }, status: { _in: ["pending", "in_progress"] } },
+                  _set: { status: "cancelled", content: $content }
+                ) {
+                  affected_rows
+                  returning { id status content }
+                }
               }`,
               variables: { id: orderId, content: updatedContent },
             }),
@@ -4139,9 +4195,200 @@ export default {
           if (!updateRes.ok) {
             return jsonResponse({ error: "Could not cancel order" }, 502);
           }
-          return jsonResponse({ ok: true, status: "cancelled" }, 200);
+          const updateJson = await updateRes.json().catch(() => null);
+          const affected = Number(
+            updateJson?.data?.update_orders_in_progress?.affected_rows || 0,
+          );
+          if (affected === 0) {
+            return jsonResponse(
+              {
+                error: "Order status changed and can no longer be cancelled directly",
+                code: "ORDER_NOT_CANCELLABLE",
+              },
+              409,
+            );
+          }
+
+          return jsonResponse(
+            {
+              ok: true,
+              status: "cancelled",
+              order: updateJson?.data?.update_orders_in_progress?.returning?.[0] || null,
+            },
+            200,
+          );
         } catch {
           return jsonResponse({ error: "Order cancellation failed" }, 500);
+        } finally {
+          if (lockedOrderId) CANCEL_ORDER_INFLIGHT.delete(lockedOrderId);
+        }
+      }
+
+      // Admin: update order lifecycle status (pending -> ordered -> shipped -> delivered / cancelled)
+      // Saves full statusHistory and notifies customer via email.
+      if (method === "POST" && pathname === "/api/admin/orders/status") {
+        const adminCheck = await requireAdminSession(request, env);
+        if (adminCheck.response) return adminCheck.response;
+        try {
+          const mergedEnv = { ...(workerEnv || {}), ...(env || {}) };
+          const { graphqlUrl, adminSecret } = resolveNhostConfig(mergedEnv);
+          if (!graphqlUrl || !adminSecret) {
+            return jsonResponse({ error: "Order database unavailable" }, 503);
+          }
+
+          const body = await request.json().catch(() => null);
+          const orderId = String(body?.orderId || "").trim();
+          const rawStatus = String(body?.status || "").trim().toLowerCase();
+          const normalizedStatus =
+            rawStatus === "in_progress"
+              ? "pending"
+              : rawStatus === "completed"
+                ? "delivered"
+                : rawStatus;
+
+          if (!orderId || !VALID_ORDER_STATUSES.has(normalizedStatus)) {
+            return jsonResponse(
+              {
+                error: "Invalid orderId or status",
+                allowedStatuses: Array.from(VALID_ORDER_STATUSES),
+              },
+              400,
+            );
+          }
+
+          const gqlHeaders = {
+            "Content-Type": "application/json",
+            "x-hasura-admin-secret": adminSecret,
+          };
+
+          const getRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: gqlHeaders,
+            body: JSON.stringify({
+              query: `query GetOrderForStatus($id: uuid!) {
+                orders_in_progress_by_pk(id: $id) {
+                  id created_at user_id status link content
+                }
+              }`,
+              variables: { id: orderId },
+            }),
+          });
+          const getJson = getRes.ok ? await getRes.json().catch(() => null) : null;
+          const orderRow = getJson?.data?.orders_in_progress_by_pk || null;
+          if (!orderRow) {
+            return jsonResponse({ error: "Order not found" }, 404);
+          }
+
+          const prevStatus = String(orderRow.status || "pending").toLowerCase();
+          const content =
+            orderRow.content && typeof orderRow.content === "object"
+              ? { ...orderRow.content }
+              : {};
+          const nowIso = new Date().toISOString();
+          const prevHistory = Array.isArray(content.statusHistory)
+            ? content.statusHistory
+            : [{ status: prevStatus, at: orderRow.created_at || nowIso, by: "system" }];
+
+          const nextContent = {
+            ...content,
+            status: normalizedStatus,
+            ...(normalizedStatus === "ordered" ? { orderedAt: nowIso } : {}),
+            ...(normalizedStatus === "shipped" ? { shippedAt: nowIso } : {}),
+            ...(normalizedStatus === "delivered" ? { deliveredAt: nowIso } : {}),
+            statusHistory: [
+              ...prevHistory,
+              {
+                status: normalizedStatus,
+                previousStatus: prevStatus,
+                at: nowIso,
+                by: "admin",
+                actorEmail: adminCheck.session?.email || "admin",
+              },
+            ],
+          };
+
+          const updRes = await fetch(graphqlUrl, {
+            method: "POST",
+            headers: gqlHeaders,
+            body: JSON.stringify({
+              query: `mutation AdminUpdateOrderStatus($id: uuid!, $status: String!, $content: jsonb!) {
+                update_orders_in_progress_by_pk(
+                  pk_columns: { id: $id },
+                  _set: { status: $status, content: $content }
+                ) {
+                  id created_at user_id status link content
+                }
+              }`,
+              variables: { id: orderId, status: normalizedStatus, content: nextContent },
+            }),
+          });
+          const updJson = updRes.ok ? await updRes.json().catch(() => null) : null;
+          const savedOrder = updJson?.data?.update_orders_in_progress_by_pk || null;
+          if (!updRes.ok || !savedOrder) {
+            return jsonResponse({ error: "Could not update order status" }, 502);
+          }
+
+          // Best-effort customer notification email on status change
+          const statusEmailPromise = (async () => {
+            if (!mergedEnv?.RESEND_API_KEY) return;
+            let customerEmail = String(
+              content.address?.email ||
+                content.paypal?.payerEmail ||
+                content.customerEmail ||
+                "",
+            )
+              .trim()
+              .toLowerCase();
+            if (!customerEmail && orderRow.user_id) {
+              const uRes = await fetch(graphqlUrl, {
+                method: "POST",
+                headers: gqlHeaders,
+                body: JSON.stringify({
+                  query: `query LookupStatusEmail($id: uuid!) {
+                    app_user(where: { id: { _eq: $id } }, limit: 1) { email }
+                  }`,
+                  variables: { id: orderRow.user_id },
+                }),
+              }).catch(() => null);
+              const uJson = uRes && uRes.ok ? await uRes.json().catch(() => null) : null;
+              customerEmail = String(uJson?.data?.app_user?.[0]?.email || "").trim().toLowerCase();
+            }
+            if (!customerEmail) return;
+
+            const orderNum = content.orderNumber || String(orderRow.id).slice(0, 8);
+            const noteMap = {
+              ordered:
+                "Your order has been placed with our supplier and is now being prepared for shipment.",
+              shipped: "Your order has been shipped and is on its way to you.",
+              delivered: "Your order has been delivered. Thank you for shopping with Al-Warda Parfumes!",
+              cancelled: "Your order has been cancelled.",
+              pending: "Your order is awaiting processing.",
+            };
+            await sendResendEmail({
+              to: customerEmail,
+              template: "order_status_update",
+              data: {
+                orderId: orderNum,
+                status: normalizedStatus,
+                note: noteMap[normalizedStatus] || "",
+              },
+              env: mergedEnv,
+              skipLogging: true,
+            }).catch(() => {});
+          })();
+
+          if (typeof ctx?.waitUntil === "function") {
+            ctx.waitUntil(statusEmailPromise);
+          } else {
+            await statusEmailPromise.catch(() => {});
+          }
+
+          return jsonResponse({ ok: true, order: savedOrder }, 200);
+        } catch (err) {
+          return jsonResponse(
+            { error: err?.message || "Failed to update order status" },
+            500,
+          );
         }
       }
 
@@ -4202,9 +4449,9 @@ export default {
           if (String(order.user_id || "") !== String(session.uid)) {
             return jsonResponse({ error: "Forbidden" }, 403);
           }
-          const currentStatus = String(order.status || "in_progress").toLowerCase();
-          if (currentStatus !== "in_progress") {
-            return jsonResponse({ error: "Only active orders can be changed" }, 409);
+          const currentStatus = String(order.status || "pending").toLowerCase();
+          if (currentStatus !== "pending" && currentStatus !== "in_progress") {
+            return jsonResponse({ error: "Only pending orders can be changed" }, 409);
           }
 
           const content =
@@ -4569,11 +4816,15 @@ export default {
 
           const aromadealCartUrl = buildAromadealAddToCartUrl(verifiedItems);
 
+          const ppNowIso = new Date().toISOString();
           const orderRecord = {
             orderNumber,
             isTest: requestedTestMode,
             user_id: session ? session.uid : null,
-            status: "in_progress",
+            status: "pending",
+            statusHistory: [
+              { status: "pending", at: ppNowIso, by: "system" },
+            ],
             paymentMethod: "paypal",
             paymentStatus: "payment_pending",
             items: verifiedItems,
@@ -4617,7 +4868,7 @@ export default {
               variables: {
                 obj: {
                   user_id: orderRecord.user_id,
-                  status: "in_progress",
+                  status: "pending",
                   ...(aromadealCartUrl ? { link: aromadealCartUrl } : {}),
                   content: {
                     ...orderRecord,
