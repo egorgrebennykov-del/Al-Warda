@@ -94,6 +94,15 @@ function escapeHtml(value) {
     .replace(/'/g, "&#39;");
 }
 
+function renderVerificationMessage(text, code) {
+  const [beforeCode, ...afterCodeParts] = String(text).split(String(code));
+  return [
+    escapeHtml(beforeCode).replace(/\n/g, "<br>"),
+    `<div style="margin:22px 0;padding:16px;text-align:center;background:#1a140f;border:1px solid #d4af37;border-radius:8px;color:#f3d78a;font-size:30px;font-weight:700;letter-spacing:8px;-webkit-user-select:all;user-select:all;">${escapeHtml(code)}</div>`,
+    escapeHtml(afterCodeParts.join(String(code))).replace(/\n/g, "<br>"),
+  ].join("");
+}
+
 const SITE_BASE_URL = "https://al-warda.egor-grebennykov.workers.dev";
 const EMAIL_LOGO_URL = `${SITE_BASE_URL}/assets/img/al-warda-header-logo.png`;
 
@@ -270,58 +279,44 @@ export function renderEmailTemplate(template, data = {}) {
 
   switch (template) {
     case "registration_verification": {
-      const name = escapeHtml(data.firstName || "Valued Guest");
-      const code = escapeHtml(data.code || "");
-      if (!code) throw new Error("Missing verification code");
+      const code = String(data.code || "");
+      if (!/^\d{6}$/.test(code)) throw new Error("Missing or invalid verification code");
       const subject = String(
         data.subject || "Al-Warda Parfumes — Email Verification Code",
       )
         .replace(/[\r\n]/g, " ")
         .slice(0, 200);
-      const html = wrapLuxuryLayout({
-        title: subject,
-        preheader: `Your Al-Warda verification code is ${data.code}`,
-        bodyHtml: `
-          <h2 style="margin:0 0 12px;font-family:Georgia,serif;font-size:22px;color:#f3d78a;font-weight:600;">Welcome to Al-Warda, ${name}</h2>
-          <p style="margin:0 0 18px;">Please enter the verification code below to confirm your email address and activate your boutique account:</p>
-          <div style="margin:22px 0;padding:18px;text-align:center;background-color:#1a140f;border:1px solid #d4af37;border-radius:8px;">
-            <span style="font-family:'Courier New',monospace;font-size:30px;font-weight:700;letter-spacing:0.28em;color:#f7e2a4;">${code}</span>
-          </div>
-          <p style="margin:0;font-size:13px;color:#a89a87;">If you did not create an account at Al-Warda Parfumes, you may safely ignore this message.</p>
-        `,
-      });
       const text = String(
         data.text ||
-          `Welcome to Al-Warda, ${data.firstName || "Valued Guest"}.\n\nYour email verification code is: ${data.code}\n\nIf you did not request this, please ignore this email.`,
+          `Welcome, ${data.firstName || "Valued Guest"}.\n\nYour Al-Warda verification code is: ${code}\n\nEnter it on the website to complete your registration. If you do not see this message in your inbox, check your Spam or Junk folder.`,
       ).slice(0, 5000);
+      const html = wrapLuxuryLayout({
+        title: subject,
+        preheader: subject,
+        bodyHtml: renderVerificationMessage(text, code),
+        lang: data.language,
+      });
       return { subject, html, text };
     }
 
     case "password_recovery": {
-      const name = escapeHtml(data.firstName || "Valued Guest");
-      const code = escapeHtml(data.code || "");
-      if (!code) throw new Error("Missing password recovery code");
+      const code = String(data.code || "");
+      if (!/^\d{6}$/.test(code)) throw new Error("Missing or invalid password recovery code");
       const subject = String(
         data.subject || "Al-Warda Parfumes — Password Recovery Code",
       )
         .replace(/[\r\n]/g, " ")
         .slice(0, 200);
-      const html = wrapLuxuryLayout({
-        title: subject,
-        preheader: `Your Al-Warda password reset code is ${data.code}`,
-        bodyHtml: `
-          <h2 style="margin:0 0 12px;font-family:Georgia,serif;font-size:22px;color:#f3d78a;font-weight:600;">Password Recovery</h2>
-          <p style="margin:0 0 18px;">Hello ${name}, we received a request to reset your Al-Warda Parfumes password. Use the code below to complete your reset:</p>
-          <div style="margin:22px 0;padding:18px;text-align:center;background-color:#1a140f;border:1px solid #d4af37;border-radius:8px;">
-            <span style="font-family:'Courier New',monospace;font-size:30px;font-weight:700;letter-spacing:0.28em;color:#f7e2a4;">${code}</span>
-          </div>
-          <p style="margin:0;font-size:13px;color:#a89a87;">If you did not request a password reset, please ignore this email — your password will remain unchanged.</p>
-        `,
-      });
       const text = String(
         data.text ||
-          `Hello ${data.firstName || "Valued Guest"},\n\nYour Al-Warda password recovery code is: ${data.code}\n\nIf you did not request this, please ignore this email.`,
+          `Hello ${data.firstName || "Valued Guest"}.\n\nYour Al-Warda password recovery code is: ${code}\n\nIf you did not request a password reset, please ignore this email.`,
       ).slice(0, 5000);
+      const html = wrapLuxuryLayout({
+        title: subject,
+        preheader: subject,
+        bodyHtml: renderVerificationMessage(text, code),
+        lang: data.language,
+      });
       return { subject, html, text };
     }
 

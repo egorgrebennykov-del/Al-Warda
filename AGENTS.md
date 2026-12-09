@@ -151,9 +151,10 @@ When processing a product row from `stocks`:
   - Full `info` is fetched on demand per product via `getPerfumeDetailsById(id)` with in-memory TTL caching and request deduplication.
 
 ### 6.1 Transactional Email
-- All transactional email (verification, recovery, orders, support, and admin alerts) uses EmailJS. Authentication codes use the existing browser SDK configuration; Worker-generated order/support/admin messages use the server-side EmailJS REST API.
-- Keep the existing `VITE_EMAILJS_SERVICE_ID`, `VITE_EMAILJS_TEMPLATE_ID`, and `VITE_EMAILJS_PUBLIC_KEY` settings for the browser SDK. Ensure the same public IDs are available to Cloudflare Worker runtime bindings for server-generated emails. EmailJS private `accessToken` is optional and, if used, must be a runtime secret.
-- Keep EmailJS credentials out of browser application code except the EmailJS public key and service/template identifiers. `scripts/generate-worker-env.js` may include only non-secret configuration.
+- All transactional email (verification, recovery, orders, support, and admin alerts) uses the server-side EmailJS REST API via `POST /api/email/send`; never send auth codes directly from the browser SDK.
+- Registration verification emails are limited to 3 per normalized email address per UTC calendar day via `SESSION_REVOCATION_KV`. Production must fail closed if this binding is unavailable. Customer-facing send confirmations remind users to check Spam/Junk.
+- Keep `VITE_EMAILJS_SERVICE_ID`, `VITE_EMAILJS_TEMPLATE_ID`, and `VITE_EMAILJS_PUBLIC_KEY` as non-secret configuration consumed by `scripts/generate-worker-env.js` and the Worker runtime. EmailJS private `accessToken` is optional and, if used, must be a runtime secret.
+- Keep EmailJS private credentials out of browser application code. `scripts/generate-worker-env.js` may include only non-secret configuration.
 
 ---
 

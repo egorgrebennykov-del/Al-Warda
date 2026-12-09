@@ -30,6 +30,114 @@ function getClientIp(request) {
   );
 }
 
+const REGISTRATION_CODE_DAILY_LIMIT = 3;
+const dailyCodeCounters = new Map();
+const dailyCodeLocks = new Map();
+
+function isProduction(env) {
+  return (
+    env?.ENVIRONMENT === "production" ||
+    env?.NODE_ENV === "production" ||
+    env?.REQUIRE_KV === "true" ||
+    env?.REQUIRE_KV === true ||
+    globalThis.process?.env?.NODE_ENV === "production"
+  );
+}
+
+async function getEmailFingerprint(email) {
+  const digest = await globalThis.crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(email),
+  );
+  return Array.from(new Uint8Array(digest), (byte) =>
+    byte.toString(16).padStart(2, "0"),
+  ).join("");
+}
+
+async function withDailyCodeLock(key, callback) {
+  const previous = dailyCodeLocks.get(key) || Promise.resolve();
+  let release;
+  const lock = new Promise((resolve) => {
+    release = resolve;
+  });
+  const queued = previous.then(() => lock);
+  dailyCodeLocks.set(key, queued);
+  await previous;
+  try {
+    return await callback();
+  } finally {
+    release();
+    if (dailyCodeLocks.get(key) === queued) dailyCodeLocks.delete(key);
+  }
+}
+
+async function reserveRegistrationCodeSend(email, env) {
+  const now = new Date();
+  const day = now.toISOString().slice(0, 10);
+  const resetAt = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate() + 1,
+  );
+  const retryAfterSec = Math.max(1, Math.ceil((resetAt - now.getTime()) / 1000));
+  const kv = env?.SESSION_REVOCATION_KV;
+
+  if ((!kv?.get || !kv?.put) && isProduction(env)) {
+    return { error: "EMAIL_CODE_LIMIT_UNAVAILABLE" };
+  }
+
+  try {
+    const fingerprint = await getEmailFingerprint(email);
+    const key = `signup-email-code:${day}:${fingerprint}`;
+    return await withDailyCodeLock(key, async () => {
+      let currentCount = 0;
+      if (kv?.get && kv?.put) {
+        const stored = await kv.get(key);
+        if (stored) {
+          const value = JSON.parse(stored);
+          if (!Number.isInteger(value?.count) || value.count < 0) {
+            throw new Error("Invalid daily registration code counter");
+          }
+          currentCount = value.count;
+        }
+      } else {
+        for (const [storedKey, value] of dailyCodeCounters) {
+          if (value.expiresAt <= now.getTime()) dailyCodeCounters.delete(storedKey);
+        }
+        currentCount = dailyCodeCounters.get(key)?.count || 0;
+      }
+
+      if (currentCount >= REGISTRATION_CODE_DAILY_LIMIT) {
+        return { allowed: false, retryAfterSec };
+      }
+
+      const next = { count: currentCount + 1 };
+      if (kv?.get && kv?.put) {
+        await kv.put(key, JSON.stringify(next), {
+          expirationTtl: Math.ceil((resetAt - now.getTime()) / 1000) + 86_400,
+        });
+      } else {
+        dailyCodeCounters.set(key, {
+          ...next,
+          expiresAt: resetAt + 86_400_000,
+        });
+      }
+
+      return {
+        allowed: true,
+        remaining: REGISTRATION_CODE_DAILY_LIMIT - next.count,
+      };
+    });
+  } catch {
+    return { error: "EMAIL_CODE_LIMIT_UNAVAILABLE" };
+  }
+}
+
+export function resetEmailDailyLimitsForTests() {
+  dailyCodeCounters.clear();
+  dailyCodeLocks.clear();
+}
+
 /**
  * Look up an order from Nhost GraphQL server-side so browser-supplied
  * recipient addresses or order totals are never blindly trusted.
@@ -150,6 +258,22 @@ export async function handleEmailSendRoute(request, env, jsonResponse) {
       return jsonResponse(
         { error: "Valid 6-digit verification code is required" },
         400,
+      );
+    }
+  }
+
+  if (template === "registration_verification") {
+    const dailyLimit = await reserveRegistrationCodeSend(recipient, env);
+    if (dailyLimit.error) {
+      return jsonResponse({ error: dailyLimit.error }, 503);
+    }
+    if (!dailyLimit.allowed) {
+      return jsonResponse(
+        {
+          error: "EMAIL_CODE_DAILY_LIMIT",
+          retryAfterSec: dailyLimit.retryAfterSec,
+        },
+        429,
       );
     }
   }

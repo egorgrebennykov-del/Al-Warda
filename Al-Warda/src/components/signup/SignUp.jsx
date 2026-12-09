@@ -181,6 +181,12 @@ export default function SignUp({ onLogin, onClose }) {
     if (rawMessage === "This email is already registered") {
       return t("auth.emailAlreadyRegistered");
     }
+    if (rawMessage === "EMAIL_CODE_DAILY_LIMIT") {
+      return t("auth.signupCodeLimitReached");
+    }
+    if (rawMessage === "EMAIL_CODE_LIMIT_UNAVAILABLE") {
+      return t("auth.signupCodeLimitUnavailable");
+    }
     return rawMessage;
   };
 
@@ -239,7 +245,12 @@ export default function SignUp({ onLogin, onClose }) {
     } catch (err) {
       const msg = translateAuthError(err.message);
       setError(msg);
-      showValidationTooltip(document.getElementById("signup-email"), msg);
+      if (
+        err.message !== "EMAIL_CODE_DAILY_LIMIT" &&
+        err.message !== "EMAIL_CODE_LIMIT_UNAVAILABLE"
+      ) {
+        showValidationTooltip(document.getElementById("signup-email"), msg);
+      }
     } finally {
       setSubmitting(false);
     }

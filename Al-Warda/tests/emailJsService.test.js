@@ -11,6 +11,7 @@ import {
 import {
   handleEmailSendRoute,
   handleEmailTestRoute,
+  resetEmailDailyLimitsForTests,
 } from "../server/emailRoutes.js";
 import { sendVerificationCodeEmail } from "../utils/auth.js";
 
@@ -30,6 +31,7 @@ afterEach(() => {
     globalThis.location = originalLocation;
   }
   resetRateLimitsForTests();
+  resetEmailDailyLimitsForTests();
 });
 
 function makeJsonResponse(body, status = 200) {
@@ -68,6 +70,20 @@ describe("emailJsService", () => {
       assert.ok(rendered.text);
       assert.match(rendered.html, /AL-WARDA/);
     }
+
+    const verificationEmail = renderEmailTemplate(
+      "registration_verification",
+      {
+        code: "123456",
+        firstName: "<Amina>",
+        subject: "Registration code",
+        text: "Hello, <Amina>!\n\nYour code is:\n\n123456\n\nCheck Spam if needed.",
+      },
+    );
+    assert.match(verificationEmail.html, /&lt;Amina&gt;/);
+    assert.match(verificationEmail.html, /user-select:all/);
+    assert.match(verificationEmail.html, /123456/);
+    assert.match(verificationEmail.text, /Check Spam/);
   });
 
   it("requires the existing service, template, and public key configuration", async () => {
@@ -102,13 +118,20 @@ describe("emailJsService", () => {
       assert.equal(payload.template_params.to_email, "customer@example.com");
       assert.equal(payload.template_params.code, "123456");
       assert.match(payload.template_params.message, /123456/);
+      assert.match(payload.template_params.email_html, /lang="bg"/);
+      assert.match(payload.template_params.email_html, /Здравейте/);
       return new Response("OK", { status: 200 });
     };
 
     const result = await sendEmailJsEmail({
       to: "Customer@Example.com",
       template: "registration_verification",
-      data: { code: "123456", firstName: "Amina" },
+      data: {
+        code: "123456",
+        firstName: "Amina",
+        language: "bg",
+        text: "Здравейте, Amina!\n\nКодът ви е:\n\n123456",
+      },
       env: emailJsEnv,
       skipLogging: true,
     });
@@ -192,7 +215,34 @@ describe("email routes", () => {
     );
     assert.equal(badCode.status, 400);
 
+    const unavailableLimit = await handleEmailSendRoute(
+      new Request("https://al-warda.example/api/email/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          to: "production@example.com",
+          template: "registration_verification",
+          data: { code: "123456" },
+        }),
+      }),
+      { ...emailJsEnv, ENVIRONMENT: "production" },
+      makeJsonResponse,
+    );
+    assert.equal(unavailableLimit.status, 503);
+    assert.equal(
+      (await unavailableLimit.json()).error,
+      "EMAIL_CODE_LIMIT_UNAVAILABLE",
+    );
+
     let sendCount = 0;
+    const dailyKvValues = new Map();
+    const quotaEnv = {
+      ...emailJsEnv,
+      SESSION_REVOCATION_KV: {
+        get: async (key) => dailyKvValues.get(key) || null,
+        put: async (key, value) => dailyKvValues.set(key, value),
+      },
+    };
     globalThis.fetch = async (url) => {
       assert.equal(url, EMAILJS_API_URL);
       sendCount += 1;
@@ -212,7 +262,7 @@ describe("email routes", () => {
             data: { code: "123456", firstName: "Amina" },
           }),
         }),
-        emailJsEnv,
+        quotaEnv,
         makeJsonResponse,
       );
       assert.equal(response.status, 200);
@@ -231,22 +281,44 @@ describe("email routes", () => {
           data: { code: "123456", firstName: "Amina" },
         }),
       }),
-      emailJsEnv,
+      quotaEnv,
       makeJsonResponse,
     );
     assert.equal(limitedResponse.status, 429);
+    assert.equal(
+      (await limitedResponse.json()).error,
+      "EMAIL_CODE_DAILY_LIMIT",
+    );
     assert.equal(sendCount, 3);
+
+    const otherRecipientResponse = await handleEmailSendRoute(
+      new Request("https://al-warda.example/api/email/send", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "cf-connecting-ip": "1.2.3.4",
+        },
+        body: JSON.stringify({
+          to: "other@example.com",
+          template: "registration_verification",
+          data: { code: "654321", firstName: "Amina" },
+        }),
+      }),
+      quotaEnv,
+      makeJsonResponse,
+    );
+    assert.equal(otherRecipientResponse.status, 200);
+    assert.equal(sendCount, 4);
   });
 });
 
 describe("verification code email client", () => {
-  it("sends verification codes directly through the existing EmailJS configuration", async () => {
+  it("requests verification email delivery through the server", async () => {
     let requestBody;
-    globalThis.location = { pathname: "/login" };
     globalThis.fetch = async (url, options) => {
-      assert.equal(url, EMAILJS_API_URL);
+      assert.equal(url, "/api/email/send");
       requestBody = JSON.parse(options.body);
-      return new Response("OK", { status: 200 });
+      return makeJsonResponse({ result: { provider: "emailjs" } });
     };
 
     const result = await sendVerificationCodeEmail({
@@ -254,19 +326,17 @@ describe("verification code email client", () => {
       code: "123456",
       purpose: "reset",
       firstName: "<Amina>",
-      language: "bg",
+      language: "bg-BG",
     });
 
-    assert.equal(requestBody.service_id, "service_nx7dfot");
-    assert.equal(requestBody.template_id, "template_tco32u6");
-    assert.equal(requestBody.user_id, "mq7sRq7QGzp9XQUTh");
-    assert.equal(requestBody.template_params.to_email, "customer@example.com");
-    assert.equal(requestBody.template_params.code, "123456");
-    assert.match(requestBody.template_params.subject, /Код за смяна/);
-    assert.match(requestBody.template_params.email_html, /al-warda-header-logo\.png/);
-    assert.match(requestBody.template_params.email_html, /background:#120e0b/);
-    assert.match(requestBody.template_params.email_html, /&lt;Amina&gt;/);
-    assert.doesNotMatch(requestBody.template_params.email_html, /<Amina>/);
+    assert.equal(requestBody.to, "customer@example.com");
+    assert.equal(requestBody.template, "password_recovery");
+    assert.equal(requestBody.data.code, "123456");
+    assert.equal(requestBody.data.language, "bg");
+    assert.match(requestBody.data.subject, /Код за смяна/);
+    assert.match(requestBody.data.text, /<Amina>/);
+    assert.match(requestBody.data.text, /Здравейте/);
+    assert.doesNotMatch(requestBody.data.text, /Здравствуйте/);
     assert.equal(result.provider, "emailjs");
   });
 
@@ -282,6 +352,20 @@ describe("verification code email client", () => {
         language: "en",
       }),
       /Could not send verification code/,
+    );
+  });
+
+  it("surfaces the daily verification email limit from the server", async () => {
+    globalThis.fetch = async () =>
+      makeJsonResponse({ error: "EMAIL_CODE_DAILY_LIMIT" }, 429);
+
+    await assert.rejects(
+      sendVerificationCodeEmail({
+        email: "customer@example.com",
+        code: "123456",
+        language: "en",
+      }),
+      /EMAIL_CODE_DAILY_LIMIT/,
     );
   });
 });

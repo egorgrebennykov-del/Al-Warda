@@ -301,7 +301,7 @@ const EMAIL_BODY_COPY = {
     signupSubject: (code) => `Код регистрации Al-Warda: ${code}`,
     resetSubject: (code) => `Код смены пароля Al-Warda: ${code}`,
     signupText: (name, code) =>
-      `Здравствуйте, ${name}!\n\nВаш 6-значный код подтверждения email при регистрации в Al-Warda Parfumes:\n\n${code}\n\nВведите его на сайте, чтобы завершить создание аккаунта.`,
+      `Здравствуйте, ${name}!\n\nВаш 6-значный код подтверждения email при регистрации в Al-Warda Parfumes:\n\n${code}\n\nВведите его на сайте, чтобы завершить создание аккаунта. Если письма нет во входящих, проверьте папку «Спам».`,
     resetText: (name, code) =>
       `Здравствуйте, ${name}!\n\nВаш 6-значный код для смены пароля в Al-Warda Parfumes:\n\n${code}\n\nВведите его в окне смены пароля. Если вы не запрашивали смену пароля, проигнорируйте письмо.`,
   },
@@ -309,7 +309,7 @@ const EMAIL_BODY_COPY = {
     signupSubject: (code) => `Код за регистрация Al-Warda: ${code}`,
     resetSubject: (code) => `Код за смяна на парола Al-Warda: ${code}`,
     signupText: (name, code) =>
-      `Здравейте, ${name}!\n\nВашият 6-цифрен код за потвърждение на имейла в Al-Warda Parfumes:\n\n${code}\n\nВъведете го на сайта, за да завършите регистрацията.`,
+      `Здравейте, ${name}!\n\nВашият 6-цифрен код за потвърждение на имейла в Al-Warda Parfumes:\n\n${code}\n\nВъведете го на сайта, за да завършите регистрацията. Ако писмото не е във входящата поща, проверете папка „Спам“.`,
     resetText: (name, code) =>
       `Здравейте, ${name}!\n\nВашият 6-цифрен код за смяна на паролата в Al-Warda Parfumes:\n\n${code}\n\nВъведете го в прозореца за смяна на парола. Ако не сте заявявали смяна, игнорирайте писмото.`,
   },
@@ -317,7 +317,7 @@ const EMAIL_BODY_COPY = {
     signupSubject: (code) => `Cod de înregistrare Al-Warda: ${code}`,
     resetSubject: (code) => `Cod de resetare a parolei Al-Warda: ${code}`,
     signupText: (name, code) =>
-      `Bună ziua, ${name}!\n\nCodul dvs. de verificare din 6 cifre pentru Al-Warda Parfumes:\n\n${code}\n\nIntroduceți-l pe site pentru a finaliza înregistrarea.`,
+      `Bună ziua, ${name}!\n\nCodul dvs. de verificare din 6 cifre pentru Al-Warda Parfumes:\n\n${code}\n\nIntroduceți-l pe site pentru a finaliza înregistrarea. Dacă nu găsiți mesajul în Inbox, verificați folderul Spam.`,
     resetText: (name, code) =>
       `Bună ziua, ${name}!\n\nCodul dvs. din 6 cifre pentru resetarea parolei la Al-Warda Parfumes:\n\n${code}\n\nIntroduceți-l în fereastra de resetare a parolei. Dacă nu ați solicitat resetarea, ignorați acest email.`,
   },
@@ -325,7 +325,7 @@ const EMAIL_BODY_COPY = {
     signupSubject: (code) => `Al-Warda regisztrációs kód: ${code}`,
     resetSubject: (code) => `Al-Warda jelszó-visszaállítási kód: ${code}`,
     signupText: (name, code) =>
-      `Üdvözöljük, ${name}!\n\nAz Ön 6 jegyű megerősítő kódja az Al-Warda Parfumes oldalhoz:\n\n${code}\n\nÍrja be a weboldalon a regisztráció befejezéséhez.`,
+      `Üdvözöljük, ${name}!\n\nAz Ön 6 jegyű megerősítő kódja az Al-Warda Parfumes oldalhoz:\n\n${code}\n\nÍrja be a weboldalon a regisztráció befejezéséhez. Ha nem találja a levelet a Beérkezett üzenetek között, ellenőrizze a Spam mappát.`,
     resetText: (name, code) =>
       `Üdvözöljük, ${name}!\n\nAz Ön 6 jegyű kódja a jelszó visszaállításához az Al-Warda Parfumes oldalon:\n\n${code}\n\nÍrja be a jelszó-visszaállítási ablakban. Ha nem Ön kérte, hagyja figyelmen kívül.`,
   },
@@ -333,7 +333,7 @@ const EMAIL_BODY_COPY = {
     signupSubject: (code) => `Κωδικός εγγραφής Al-Warda: ${code}`,
     resetSubject: (code) => `Κωδικός επαναφοράς κωδικού Al-Warda: ${code}`,
     signupText: (name, code) =>
-      `Γεια σας, ${name}!\n\nΟ 6ψήφιος κωδικός επιβεβαίωσης για το Al-Warda Parfumes:\n\n${code}\n\nΕισαγάγετέ τον στον ιστότοπο για να ολοκληρώσετε την εγγραφή.`,
+      `Γεια σας, ${name}!\n\nΟ 6ψήφιος κωδικός επιβεβαίωσης για το Al-Warda Parfumes:\n\n${code}\n\nΕισαγάγετέ τον στον ιστότοπο για να ολοκληρώσετε την εγγραφή. Αν δεν βλέπετε το μήνυμα στα εισερχόμενα, ελέγξτε τον φάκελο Ανεπιθύμητα.`,
     resetText: (name, code) =>
       `Γεια σας, ${name}!\n\nΟ 6ψήφιος κωδικός για επαναφορά του κωδικού πρόσβασης στο Al-Warda Parfumes:\n\n${code}\n\nΕισαγάγετέ τον στο παράθυρο επαναφοράς. Αν δεν ζητήσατε επαναφορά, αγνοήστε το email.`,
   },
@@ -341,84 +341,20 @@ const EMAIL_BODY_COPY = {
     signupSubject: (code) => `Al-Warda registration code: ${code}`,
     resetSubject: (code) => `Al-Warda password reset code: ${code}`,
     signupText: (name, code) =>
-      `Hello, ${name}!\n\nYour 6-digit verification code to confirm your email at Al-Warda Parfumes:\n\n${code}\n\nEnter this code on the website to complete your registration.`,
+      `Hello, ${name}!\n\nYour 6-digit verification code to confirm your email at Al-Warda Parfumes:\n\n${code}\n\nEnter this code on the website to complete your registration. If it is not in your inbox, check Spam or Junk.`,
     resetText: (name, code) =>
       `Hello, ${name}!\n\nYour 6-digit code to reset your password at Al-Warda Parfumes:\n\n${code}\n\nEnter this code in the password reset window. If you did not request a reset, please ignore this email.`,
   },
 };
 
-const EMAILJS_SERVICE_ID =
-  (typeof import.meta !== "undefined" &&
-    import.meta.env?.VITE_EMAILJS_SERVICE_ID) ||
-  "service_nx7dfot";
-const EMAILJS_TEMPLATE_ID =
-  (typeof import.meta !== "undefined" &&
-    import.meta.env?.VITE_EMAILJS_TEMPLATE_ID) ||
-  "template_tco32u6";
-const EMAILJS_PUBLIC_KEY =
-  (typeof import.meta !== "undefined" &&
-    import.meta.env?.VITE_EMAILJS_PUBLIC_KEY) ||
-  "mq7sRq7QGzp9XQUTh";
-const EMAIL_LOGO_URL =
-  "https://al-warda.egor-grebennykov.workers.dev/assets/img/al-warda-header-logo.png";
-const EMAILJS_CANDIDATE_SERVICES = Array.from(
-  new Set([EMAILJS_SERVICE_ID, "default_service"]),
-).filter(Boolean);
-
-function escapeEmailHtml(value) {
-  return String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;");
-}
-
-function renderVerificationEmailHtml({ subject, text, code, language }) {
-  const escapedCode = escapeEmailHtml(code);
-  const [beforeCode, ...afterCodeParts] = String(text).split(String(code));
-  const messageHtml = [
-    escapeEmailHtml(beforeCode).replace(/\n/g, "<br>"),
-    `<div style="margin:22px 0;padding:16px;text-align:center;background:#1a140f;border:1px solid #d4af37;border-radius:8px;color:#f3d78a;font-size:30px;font-weight:700;letter-spacing:8px;">${escapedCode}</div>`,
-    escapeEmailHtml(afterCodeParts.join(String(code))).replace(/\n/g, "<br>"),
-  ].join("");
-
-  return `<!doctype html>
-<html lang="${escapeEmailHtml(language || "en")}">
-  <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-  <body style="margin:0;padding:24px 12px;background:#080605;color:#f5efe6;font-family:Arial,Helvetica,sans-serif;">
-    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#120e0b;border:1px solid #4a3a22;border-radius:14px;">
-      <tr><td style="height:3px;background:#d4af37;font-size:0;line-height:0;">&nbsp;</td></tr>
-      <tr><td align="center" style="padding:24px 20px 18px;border-bottom:1px solid #2e2416;">
-        <img src="${EMAIL_LOGO_URL}" width="54" height="54" alt="Al-Warda Parfumes" style="display:block;width:54px;height:54px;object-fit:contain;border:0;">
-        <div style="margin-top:10px;color:#d4af37;font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:700;letter-spacing:4px;">AL-WARDA</div>
-        <div style="margin-top:4px;color:#b5a68e;font-size:10px;letter-spacing:3px;">PARFUMES · ARABIAN LUXURY</div>
-      </td></tr>
-      <tr><td style="padding:26px 28px;color:#e9dfd2;font-size:15px;line-height:1.75;">
-        <h1 style="margin:0 0 18px;color:#f3d78a;font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:600;">${escapeEmailHtml(subject)}</h1>
-        <div>${messageHtml}</div>
-      </td></tr>
-      <tr><td align="center" style="padding:18px 20px;border-top:1px solid #2a2115;color:#8e806f;font-size:12px;">
-        Al-Warda Parfumes · Authentic Arabian &amp; Niche Fragrances
-      </td></tr>
-    </table>
-  </body>
-</html>`;
-}
-
-async function getEmailJs() {
-  const mod = await import("@emailjs/browser");
-  return mod.default || mod;
-}
-
-function logEmailUsage(provider) {
-  if (typeof window === "undefined") return;
-  fetch("/api/email/log-usage", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ provider }),
-    keepalive: true,
-  }).catch(() => {});
+function normalizeEmailLanguage(language) {
+  const baseLanguage = String(language || "en")
+    .trim()
+    .toLowerCase()
+    .split(/[-_]/, 1)[0];
+  return Object.prototype.hasOwnProperty.call(EMAIL_BODY_COPY, baseLanguage)
+    ? baseLanguage
+    : "en";
 }
 
 export async function sendVerificationCodeEmail({
@@ -426,12 +362,13 @@ export async function sendVerificationCodeEmail({
   code,
   purpose = "signup",
   firstName = "",
-  language = "ru",
+  language = "en",
 }) {
   const cleanEmail = checkEmail(email);
   const cleanCode = String(code || "").trim();
-  const copy = EMAIL_SEND_COPY[language] || EMAIL_SEND_COPY.en;
-  const bodyCopy = EMAIL_BODY_COPY[language] || EMAIL_BODY_COPY.en;
+  const emailLanguage = normalizeEmailLanguage(language);
+  const copy = EMAIL_SEND_COPY[emailLanguage] || EMAIL_SEND_COPY.en;
+  const bodyCopy = EMAIL_BODY_COPY[emailLanguage];
   const cleanName = (firstName || "").trim() || copy.reader;
   const isReset = purpose === "reset";
   const subject = isReset
@@ -445,64 +382,43 @@ export async function sendVerificationCodeEmail({
     throw new Error(copy.failed);
   }
 
-  const emailHtml = renderVerificationEmailHtml({
-    subject,
-    text,
-    code: cleanCode,
-    language,
-  });
-
-  const templateParams = {
-    to_email: cleanEmail,
-    email: cleanEmail,
-    user_email: cleanEmail,
-    recipient: cleanEmail,
-    to: cleanEmail,
-    to_name: cleanName,
-    user_name: cleanName,
-    name: "Al-Warda Parfumes",
-    from_name: "Al-Warda Parfumes",
-    admin_name: "Al-Warda Parfumes",
-    sender_name: "Al-Warda Parfumes",
-    subject,
-    title: subject,
-    message: text,
-    text,
-    reply: text,
-    content: text,
-    html: emailHtml,
-    email_html: emailHtml,
-    code: cleanCode,
-    verification_code: cleanCode,
-    otp: cleanCode,
-    time: new Date().toLocaleString(),
-    reply_to: "alwardaperf@gmail.com",
-  };
-
   try {
-    const emailjs = await getEmailJs();
-    let lastError;
-    for (const serviceId of EMAILJS_CANDIDATE_SERVICES) {
-      try {
-        await emailjs.send(serviceId, EMAILJS_TEMPLATE_ID, templateParams, {
-          publicKey: EMAILJS_PUBLIC_KEY,
-        });
-        logEmailUsage("emailjs");
-        return { success: true, provider: "emailjs" };
-      } catch (error) {
-        lastError = error;
-        console.warn(
-          `[EmailJS] Service ${serviceId} attempt failed:`,
-          error?.text || error?.message || error,
-        );
+    const response = await fetch("/api/email/send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        to: cleanEmail,
+        template: isReset ? "password_recovery" : "registration_verification",
+        data: {
+          code: cleanCode,
+          firstName: cleanName,
+          language: emailLanguage,
+          subject,
+          text,
+        },
+      }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      const errorCode = payload?.error;
+      if (
+        errorCode === "EMAIL_CODE_DAILY_LIMIT" ||
+        errorCode === "EMAIL_CODE_LIMIT_UNAVAILABLE" ||
+        errorCode === "EMAILJS_CONFIGURATION_MISSING"
+      ) {
+        throw new Error(errorCode);
       }
+      throw new Error(copy.failed);
     }
-
-    const error = new Error(copy.failed);
-    error.cause = lastError;
-    throw error;
+    return { success: true, provider: payload?.result?.provider || "emailjs" };
   } catch (error) {
-    if (error?.message === copy.failed) throw error;
+    if (
+      error?.message === copy.failed ||
+      error?.message === "EMAIL_CODE_DAILY_LIMIT" ||
+      error?.message === "EMAIL_CODE_LIMIT_UNAVAILABLE"
+    ) {
+      throw error;
+    }
     const unavailable = new Error(copy.unavailable);
     unavailable.code = "EMAIL_NOT_CONFIGURED";
     unavailable.cause = error;
