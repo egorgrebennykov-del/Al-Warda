@@ -359,9 +359,52 @@ const EMAILJS_PUBLIC_KEY =
   (typeof import.meta !== "undefined" &&
     import.meta.env?.VITE_EMAILJS_PUBLIC_KEY) ||
   "mq7sRq7QGzp9XQUTh";
+const EMAIL_LOGO_URL =
+  "https://al-warda.egor-grebennykov.workers.dev/assets/img/al-warda-header-logo.png";
 const EMAILJS_CANDIDATE_SERVICES = Array.from(
   new Set([EMAILJS_SERVICE_ID, "default_service"]),
 ).filter(Boolean);
+
+function escapeEmailHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function renderVerificationEmailHtml({ subject, text, code, language }) {
+  const escapedCode = escapeEmailHtml(code);
+  const [beforeCode, ...afterCodeParts] = String(text).split(String(code));
+  const messageHtml = [
+    escapeEmailHtml(beforeCode).replace(/\n/g, "<br>"),
+    `<div style="margin:22px 0;padding:16px;text-align:center;background:#1a140f;border:1px solid #d4af37;border-radius:8px;color:#f3d78a;font-size:30px;font-weight:700;letter-spacing:8px;">${escapedCode}</div>`,
+    escapeEmailHtml(afterCodeParts.join(String(code))).replace(/\n/g, "<br>"),
+  ].join("");
+
+  return `<!doctype html>
+<html lang="${escapeEmailHtml(language || "en")}">
+  <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+  <body style="margin:0;padding:24px 12px;background:#080605;color:#f5efe6;font-family:Arial,Helvetica,sans-serif;">
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:#120e0b;border:1px solid #4a3a22;border-radius:14px;">
+      <tr><td style="height:3px;background:#d4af37;font-size:0;line-height:0;">&nbsp;</td></tr>
+      <tr><td align="center" style="padding:24px 20px 18px;border-bottom:1px solid #2e2416;">
+        <img src="${EMAIL_LOGO_URL}" width="54" height="54" alt="Al-Warda Parfumes" style="display:block;width:54px;height:54px;object-fit:contain;border:0;">
+        <div style="margin-top:10px;color:#d4af37;font-family:Georgia,'Times New Roman',serif;font-size:20px;font-weight:700;letter-spacing:4px;">AL-WARDA</div>
+        <div style="margin-top:4px;color:#b5a68e;font-size:10px;letter-spacing:3px;">PARFUMES · ARABIAN LUXURY</div>
+      </td></tr>
+      <tr><td style="padding:26px 28px;color:#e9dfd2;font-size:15px;line-height:1.75;">
+        <h1 style="margin:0 0 18px;color:#f3d78a;font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:600;">${escapeEmailHtml(subject)}</h1>
+        <div>${messageHtml}</div>
+      </td></tr>
+      <tr><td align="center" style="padding:18px 20px;border-top:1px solid #2a2115;color:#8e806f;font-size:12px;">
+        Al-Warda Parfumes · Authentic Arabian &amp; Niche Fragrances
+      </td></tr>
+    </table>
+  </body>
+</html>`;
+}
 
 async function getEmailJs() {
   const mod = await import("@emailjs/browser");
@@ -402,6 +445,13 @@ export async function sendVerificationCodeEmail({
     throw new Error(copy.failed);
   }
 
+  const emailHtml = renderVerificationEmailHtml({
+    subject,
+    text,
+    code: cleanCode,
+    language,
+  });
+
   const templateParams = {
     to_email: cleanEmail,
     email: cleanEmail,
@@ -420,6 +470,8 @@ export async function sendVerificationCodeEmail({
     text,
     reply: text,
     content: text,
+    html: emailHtml,
+    email_html: emailHtml,
     code: cleanCode,
     verification_code: cleanCode,
     otp: cleanCode,

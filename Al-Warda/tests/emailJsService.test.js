@@ -253,7 +253,7 @@ describe("verification code email client", () => {
       email: "Customer@Example.com",
       code: "123456",
       purpose: "reset",
-      firstName: "Amina",
+      firstName: "<Amina>",
       language: "bg",
     });
 
@@ -263,6 +263,10 @@ describe("verification code email client", () => {
     assert.equal(requestBody.template_params.to_email, "customer@example.com");
     assert.equal(requestBody.template_params.code, "123456");
     assert.match(requestBody.template_params.subject, /Код за смяна/);
+    assert.match(requestBody.template_params.email_html, /al-warda-header-logo\.png/);
+    assert.match(requestBody.template_params.email_html, /background:#120e0b/);
+    assert.match(requestBody.template_params.email_html, /&lt;Amina&gt;/);
+    assert.doesNotMatch(requestBody.template_params.email_html, /<Amina>/);
     assert.equal(result.provider, "emailjs");
   });
 
