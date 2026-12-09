@@ -277,7 +277,14 @@ export async function capturePayPalOrder(env, { paypalOrderId, requestId = "", m
 
 export async function refundPayPalCapture(
   env,
-  { captureId, amountEur = null, currency = "EUR", noteToPayer = "", modeOverride = "" } = {},
+  {
+    captureId,
+    amountEur = null,
+    currency = "EUR",
+    noteToPayer = "",
+    modeOverride = "",
+    requestId = "",
+  } = {},
 ) {
   const cleanCaptureId = String(captureId || "").trim();
   if (!cleanCaptureId || !/^[A-Z0-9_-]{8,64}$/i.test(cleanCaptureId)) {
@@ -297,15 +304,19 @@ export async function refundPayPalCapture(
     payload.note_to_payer = String(noteToPayer).trim().slice(0, 255);
   }
 
+  const headers = {
+    Authorization: `Bearer ${accessToken}`,
+    "Content-Type": "application/json",
+    Prefer: "return=representation",
+  };
+  if (requestId) {
+    headers["PayPal-Request-Id"] = String(requestId).slice(0, 108);
+  }
   const res = await fetch(
     `${cfg.baseUrl}/v2/payments/captures/${encodeURIComponent(cleanCaptureId)}/refund`,
     {
       method: "POST",
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        "Content-Type": "application/json",
-        Prefer: "return=representation",
-      },
+      headers,
       body: JSON.stringify(payload),
     },
   );

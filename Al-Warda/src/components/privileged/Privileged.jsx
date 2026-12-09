@@ -4592,46 +4592,6 @@ export default function Privileged() {
                           <option value="cancelled">{getAdminOrderStatusLabel("cancelled")}</option>
                         </select>
 
-                        <button
-                          type="button"
-                          className="privileged__order-status-btn"
-                          onClick={async () => {
-                            try {
-                              const res = await fetch("/api/admin/returns/action", {
-                                method: "POST",
-                                headers: { "Content-Type": "application/json" },
-                                credentials: "same-origin",
-                                body: JSON.stringify({
-                                  orderId: order.id,
-                                  action: "mark_returned",
-                                }),
-                              });
-                              const data = await res.json().catch(() => null);
-                              if (!res.ok || !data?.order) {
-                                throw new Error(data?.error || "Failed to move to returns");
-                              }
-                              setOrders((prev) =>
-                                prev.map((o) => (o.id === order.id ? data.order : o)),
-                              );
-                              showNotice(
-                                language === "ru"
-                                  ? `Заказ #${orderNum} перенесён во вкладку «Возвраты»`
-                                  : `Order #${orderNum} moved to Returns`,
-                              );
-                            } catch (err) {
-                              showNotice(err.message, true);
-                            }
-                          }}
-                          title={
-                            language === "ru"
-                              ? "Перенести заказ во вкладку «Возвраты»"
-                              : "Move order to Returns tab"
-                          }
-                        >
-                          <i className="ri-refund-2-line" />
-                          <span>{language === "ru" ? "В возвраты" : "To Returns"}</span>
-                        </button>
-
                         {aromadealCartUrl && (
                           <a
                             href={aromadealCartUrl}

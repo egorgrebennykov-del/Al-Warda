@@ -62,6 +62,26 @@ describe("emailJsService", () => {
         summary: "Order #1042 placed.",
       },
       inquiry_reply: { userName: "Guest", text: "Thank you for contacting us." },
+      return_notification: {
+        eventTemplate: "return_received",
+        returnReference: "RET-2026-123456",
+        orderNumber: "AW-123456",
+        status: "submitted",
+        trackingUrl: "https://al-warda.egor-grebennykov.workers.dev/orders/returns",
+      },
+      return_shipping_instructions: {
+        language: "en",
+        customerName: "Amina",
+        returnReference: "RET-2026-123456",
+        orderNumber: "AW-123456",
+        items: [{ name: "Raghba", quantity: 1 }],
+        recipientName: "Al-Warda Returns",
+        returnAddress: "1 Rose Street\nSofia, Bulgaria",
+        returnPhone: "+359 2 123 4567",
+        shippingMethod: "Carrier approved service",
+        shippingCostResponsibility: "customer",
+        trackingUrl: "https://al-warda.egor-grebennykov.workers.dev/orders/returns",
+      },
     };
 
     for (const template of ALLOWED_TEMPLATES) {
@@ -84,6 +104,55 @@ describe("emailJsService", () => {
     assert.match(verificationEmail.html, /user-select:all/);
     assert.match(verificationEmail.html, /123456/);
     assert.match(verificationEmail.text, /Check Spam/);
+  });
+
+  it("renders return email copy safely and keeps tracking links on the store origin", () => {
+    const rendered = renderEmailTemplate("return_notification", {
+      eventTemplate: "return_rejected",
+      returnReference: "<script>alert(1)</script>",
+      orderNumber: "AW-123456",
+      status: "rejected",
+      message: "<img src=x onerror=alert(1)>",
+      trackingUrl: "https://evil.example/steal",
+    });
+
+    it("renders shipping instructions in every supported locale with required safety details", () => {
+      const subjects = {
+        en: "Your Al-Warda Return Shipping Instructions",
+        bg: "Инструкции за връщане на продукт от Al-Warda",
+        ru: "Инструкции по отправке возврата Al-Warda",
+        ro: "Instrucțiuni de expediere a returului Al-Warda",
+        el: "Οδηγίες αποστολής επιστροφής Al-Warda",
+        hu: "Útmutató az Al-Warda visszaküldéséhez",
+      };
+      for (const [language, subject] of Object.entries(subjects)) {
+        const rendered = renderEmailTemplate("return_shipping_instructions", {
+          language,
+          customerName: "Amina",
+          returnReference: "RET-2026-123456",
+          orderNumber: "AW-123456",
+          items: [{ name: "Raghba", quantity: 2 }],
+          recipientName: "Al-Warda Returns",
+          returnAddress: "1 Rose Street\nSofia, Bulgaria",
+          returnPhone: "+359 2 123 4567",
+          shippingMethod: "Carrier approved service",
+          shippingCostResponsibility: "store",
+          extraInstructions: "Place the parcel at the counter.",
+          trackingUrl: "https://al-warda.egor-grebennykov.workers.dev/orders/returns",
+        });
+        assert.equal(rendered.subject, subject);
+        assert.match(rendered.html, new RegExp(`<html lang="${language}">`));
+        for (const value of ["Amina", "RET-2026-123456", "AW-123456", "Raghba", "Al-Warda Returns", "1 Rose Street", "+359 2 123 4567", "Carrier approved service"]) {
+          assert.ok(rendered.text.includes(value), `${language} email should contain ${value}`);
+        }
+        assert.match(rendered.text, /misdeclare|не указывайте ложные|не декларирайте невярно|declarați incorect|δηλώσετε ανακριβώς|valótlanul/i);
+        assert.match(rendered.html, /al-warda-header-logo\.png/);
+      }
+    });
+    assert.match(rendered.subject, /RET-2026|return/i);
+    assert.ok(!rendered.html.includes("<script>"));
+    assert.ok(!rendered.html.includes("<img src=x"));
+    assert.ok(rendered.html.includes("https://al-warda.egor-grebennykov.workers.dev/orders/returns"));
   });
 
   it("requires the existing service, template, and public key configuration", async () => {

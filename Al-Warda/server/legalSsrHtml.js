@@ -116,6 +116,11 @@ function buildReturnsSsr() {
   <main class="warda-ssr-fallback" style="max-width:960px;margin:0 auto;padding:2rem;color:#f7ede2;">
     <h1>Returns and Refunds</h1>
     <p><strong>Publication status:</strong> ${esc(meta.publicationStatus)} | <strong>Version:</strong> ${esc(meta.version)} | <strong>Last updated:</strong> ${esc(meta.lastUpdated)}</p>
+    <section aria-labelledby="online-withdrawal">
+      <h2 id="online-withdrawal">Exercise your right of withdrawal online</h2>
+      <p>You may submit a withdrawal statement without giving a reason. The online process is an additional way to contact us and does not limit other valid ways to exercise your rights.</p>
+      <p><a href="/orders/returns?type=withdrawal">Exercise my right of withdrawal</a> · <a href="/returns/guest">Continue as a guest customer</a></p>
+    </section>
     <p>Consumers have a 14-day right of withdrawal under Directive 2011/83/EU and the Bulgarian Consumer Protection Act (ЗЗП). Perfumes are not categorically non-returnable; the Article 16(e) hygiene exception applies only to sealed goods unsuitable for return for health/hygiene reasons that were unsealed after delivery. Refunds are issued within 14 days via the original payment method (PayPal). Mandatory 2-year legal guarantee applies to defective or non-conforming goods.</p>
     <p>Withdrawal notices: ${esc(OPERATOR_CONFIG.legalName)}, ${esc(OPERATOR_CONFIG.postalAddress)}, ${esc(OPERATOR_CONFIG.returnsEmail)}.</p>
     ${LEGAL_FOOTER_NAV}
@@ -198,7 +203,7 @@ const LEGAL_SSR_PAGES = {
   "/returns-refunds": {
     title: "Returns and Refunds | Al-Warda Parfumes",
     description:
-      "14-day right of withdrawal, sealed cosmetics hygiene exception, 2-year legal guarantee, and Model Withdrawal Form for Al-Warda Parfumes.",
+      "Online withdrawal, statutory right of withdrawal, sealed cosmetics hygiene exception, 2-year legal guarantee, and Model Withdrawal Form for Al-Warda Parfumes.",
     buildHtml: buildReturnsSsr,
   },
   "/shipping": {

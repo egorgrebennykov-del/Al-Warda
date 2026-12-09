@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../server/worker.js";
 import { signSessionToken } from "../server/authGuard.js";
-import { _resetPayPalTokenCacheForTests } from "../server/paypalService.js";
+import {
+  _resetPayPalTokenCacheForTests,
+  refundPayPalCapture,
+} from "../server/paypalService.js";
 
 test("PayPal config endpoint never exposes PAYPAL_CLIENT_SECRET and respects PRE_LAUNCH_MODE", async () => {
   const env = {
@@ -32,6 +35,45 @@ test("PayPal config endpoint never exposes PAYPAL_CLIENT_SECRET and respects PRE
   );
   const preJson = await preRes.json();
   assert.equal(preJson.enabled, false);
+});
+
+test("PayPal capture refunds send a stable idempotency request header", async () => {
+  const previousFetch = globalThis.fetch;
+  _resetPayPalTokenCacheForTests();
+  let refundRequest = null;
+  globalThis.fetch = async (url, options = {}) => {
+    if (String(url).endsWith("/v1/oauth2/token")) {
+      return new Response(JSON.stringify({ access_token: "mock-token", expires_in: 3600 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
+    refundRequest = { url: String(url), options };
+    return new Response(JSON.stringify({
+      id: "REFUND-12345678",
+      status: "COMPLETED",
+      amount: { value: "12.34", currency_code: "EUR" },
+    }), { status: 201, headers: { "Content-Type": "application/json" } });
+  };
+  try {
+    const result = await refundPayPalCapture({
+      PAYPAL_CLIENT_ID: "sandbox-client",
+      PAYPAL_CLIENT_SECRET: "sandbox-secret",
+      PAYPAL_ENVIRONMENT: "sandbox",
+    }, {
+      captureId: "CAPTURE-12345678",
+      amountEur: 12.34,
+      currency: "EUR",
+      requestId: "return-test-idempotency-key",
+    });
+    assert.equal(result.refundId, "REFUND-12345678");
+    assert.equal(refundRequest.options.headers["PayPal-Request-Id"], "return-test-idempotency-key");
+    assert.match(refundRequest.url, /\/v2\/payments\/captures\/CAPTURE-12345678\/refund$/);
+    assert.equal(JSON.parse(refundRequest.options.body).amount.value, "12.34");
+  } finally {
+    globalThis.fetch = previousFetch;
+    _resetPayPalTokenCacheForTests();
+  }
 });
 
 test("PayPal full Orders v2 lifecycle: create-order (server total + idempotency), capture-order (verified + idempotent), cancel guard, and signed webhook", async () => {

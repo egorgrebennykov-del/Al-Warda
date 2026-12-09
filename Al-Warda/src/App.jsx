@@ -75,6 +75,7 @@ const loadSearchResults = () => import("./components/searchresults/SearchResults
 const loadBookDetails = () => import("./components/bookdetails/BookDetails");
 const loadProfile = () => import("./components/profile/Profile");
 const loadOrders = () => import("./components/orders/Orders");
+const loadReturnsCenter = () => import("./components/orders/ReturnsCenter");
 const loadPrivileged = () => import("./components/privileged/Privileged");
 const loadLogin = () => import("./components/login/Login");
 const loadSignUp = () => import("./components/signup/SignUp");
@@ -184,6 +185,7 @@ const SearchResults = lazyWithRetry(loadSearchResults);
 const BookDetails = lazyWithRetry(loadBookDetails);
 const Profile = lazyWithRetry(loadProfile);
 const Orders = lazyWithRetry(loadOrders);
+const ReturnsCenter = lazyWithRetry(loadReturnsCenter);
 const Privileged = lazyWithRetry(loadPrivileged);
 const Login = lazyWithRetry(loadLogin);
 const SignUp = lazyWithRetry(loadSignUp);
@@ -588,6 +590,15 @@ function App() {
               </PrivateRoute>
             }
           />
+          <Route
+            path="/orders/returns"
+            element={
+              <PrivateRoute>
+                <ReturnsCenter />
+              </PrivateRoute>
+            }
+          />
+          <Route path="/returns/guest" element={<ReturnsCenter guest />} />
           <Route
             path="/orders/:tab"
             element={

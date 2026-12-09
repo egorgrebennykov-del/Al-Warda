@@ -22,6 +22,10 @@
       "id": "db4be6c97eee490493c56f9dbb03ff55",
     },
   ],
+  // Configure only after an owner creates and reviews a private R2 bucket:
+  // "r2_buckets": [
+  //   { "binding": "RETURN_EVIDENCE_BUCKET", "bucket_name": "al-warda-return-evidence" }
+  // ],
   "triggers": {
     "crons": ["*/15 * * * *", "0 3 * * *"],
   },

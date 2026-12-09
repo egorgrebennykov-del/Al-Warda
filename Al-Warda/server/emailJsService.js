@@ -16,6 +16,8 @@ export const ALLOWED_TEMPLATES = Object.freeze([
   "order_status_update",
   "admin_notification",
   "inquiry_reply",
+  "return_notification",
+  "return_shipping_instructions",
 ]);
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -272,12 +274,309 @@ export function renderReturnDecisionEmail({
   return { subject, html, text };
 }
 
+const RETURN_SHIPPING_COPY = {
+  en: {
+    subject: "Your Al-Warda Return Shipping Instructions",
+    heading: "Return shipping instructions",
+    greeting: (name) => name ? `Dear ${name},` : "Hello,",
+    intro: "The return shipping arrangements for your Al-Warda request are ready.",
+    reference: "Return reference",
+    order: "Original order",
+    items: "Items to return",
+    shipTo: "Ship your return to",
+    method: "Approved carrier and service",
+    costCustomer: "Return shipping costs are your responsibility.",
+    costStore: "Al-Warda is responsible for the return shipping costs for this request.",
+    packaging: "Packaging",
+    packagingText: "Pack each perfume securely to prevent leaks or breakage. Follow the selected carrier's packaging and labeling requirements.",
+    perfumeWarning: "Perfume shipping restriction",
+    perfumeText: "Send perfume only with the carrier and specific service listed above after confirming that it explicitly accepts perfume. Follow its dangerous-goods and packaging rules. Never hide, misdeclare, or incorrectly describe the contents. If the service will not accept perfume, do not send the parcel and contact us.",
+    tracking: "After dispatch, submit your tracking number using the return tracking page below. Keep your shipping receipt until the request is complete.",
+    trackingCta: "View return and submit tracking",
+    extra: "Additional instructions",
+    contact: "Return address contact",
+    support: "Questions? Contact Al-Warda Customer Care at",
+    returnAddress: "Return address",
+  },
+  bg: {
+    subject: "Инструкции за връщане на продукт от Al-Warda",
+    heading: "Инструкции за изпращане на връщането",
+    greeting: (name) => name ? `Здравейте, ${name},` : "Здравейте,",
+    intro: "Подготвихме указанията за изпращане на връщането по вашата заявка към Al-Warda.",
+    reference: "Номер на заявката",
+    order: "Оригинална поръчка",
+    items: "Продукти за връщане",
+    shipTo: "Адрес за връщане",
+    method: "Одобрен куриер и услуга",
+    costCustomer: "Разходите за обратната доставка са за ваша сметка.",
+    costStore: "За тази заявка Al-Warda поема разходите за обратната доставка.",
+    packaging: "Опаковане",
+    packagingText: "Опаковайте всеки парфюм надеждно, за да предотвратите теч или счупване. Спазвайте изискванията на избрания куриер за опаковка и етикетиране.",
+    perfumeWarning: "Важно за изпращането на парфюм",
+    perfumeText: "Изпращайте парфюм само с посочения по-горе куриер и конкретна услуга, след като потвърдите, че услугата изрично приема парфюми. Спазвайте правилата му за опасни товари и опаковане. Никога не укривайте и не декларирайте невярно съдържанието. Ако услугата не приема парфюми, не изпращайте пратката и се свържете с нас.",
+    tracking: "След изпращане въведете номера за проследяване в страницата за връщане по-долу. Запазете разписката до приключване на заявката.",
+    trackingCta: "Отворете заявката и добавете проследяване",
+    extra: "Допълнителни указания",
+    contact: "Лице за контакт на адреса за връщане",
+    support: "Въпроси? Свържете се с екипа на Al-Warda:",
+    returnAddress: "Адрес за връщане",
+  },
+  ru: {
+    subject: "Инструкции по отправке возврата Al-Warda",
+    heading: "Инструкции по отправке возврата",
+    greeting: (name) => name ? `Здравствуйте, ${name}!` : "Здравствуйте!",
+    intro: "Мы подготовили инструкции по отправке возврата по вашему обращению в Al-Warda.",
+    reference: "Номер возврата",
+    order: "Исходный заказ",
+    items: "Товары для возврата",
+    shipTo: "Адрес для возврата",
+    method: "Согласованные перевозчик и услуга",
+    costCustomer: "Расходы на обратную отправку оплачиваете вы.",
+    costStore: "Расходы на обратную отправку по этому обращению оплачивает Al-Warda.",
+    packaging: "Упаковка",
+    packagingText: "Надёжно упакуйте каждый флакон, чтобы избежать протечки или повреждения. Соблюдайте требования выбранного перевозчика к упаковке и маркировке.",
+    perfumeWarning: "Важно при отправке парфюмерии",
+    perfumeText: "Отправляйте парфюм только указанным выше перевозчиком и выбранной услугой, предварительно убедившись, что эта услуга прямо разрешает перевозку парфюмерии. Соблюдайте правила перевозчика для опасных грузов и упаковки. Не скрывайте содержимое и не указывайте ложные сведения. Если услуга не принимает парфюм, не отправляйте посылку и свяжитесь с нами.",
+    tracking: "После отправки укажите номер отслеживания на странице возврата ниже. Сохраните квитанцию до завершения рассмотрения.",
+    trackingCta: "Открыть возврат и добавить номер",
+    extra: "Дополнительные инструкции",
+    contact: "Контактное лицо по адресу возврата",
+    support: "Есть вопросы? Напишите в службу поддержки Al-Warda:",
+    returnAddress: "Адрес для возврата",
+  },
+  ro: {
+    subject: "Instrucțiuni de expediere a returului Al-Warda",
+    heading: "Instrucțiuni pentru expedierea returului",
+    greeting: (name) => name ? `Bună ziua, ${name},` : "Bună ziua,",
+    intro: "Am pregătit instrucțiunile de expediere pentru solicitarea dvs. de retur Al-Warda.",
+    reference: "Referința returului",
+    order: "Comanda inițială",
+    items: "Produse de returnat",
+    shipTo: "Adresa de retur",
+    method: "Transportatorul și serviciul aprobate",
+    costCustomer: "Costurile de expediere a returului vă revin.",
+    costStore: "Pentru această solicitare, Al-Warda suportă costurile de expediere a returului.",
+    packaging: "Ambalare",
+    packagingText: "Ambalați fiecare parfum în siguranță pentru a preveni scurgerile sau deteriorarea. Respectați cerințele transportatorului ales privind ambalarea și etichetarea.",
+    perfumeWarning: "Important pentru expedierea parfumurilor",
+    perfumeText: "Expediați parfumul numai prin transportatorul și serviciul specificate mai sus, după ce confirmați explicit că serviciul acceptă parfumuri. Respectați regulile transportatorului privind mărfurile periculoase și ambalarea. Nu ascundeți și nu declarați incorect conținutul. Dacă serviciul nu acceptă parfumuri, nu expediați coletul și contactați-ne.",
+    tracking: "După expediere, introduceți numărul de urmărire pe pagina de retur de mai jos. Păstrați dovada expedierii până la soluționarea solicitării.",
+    trackingCta: "Vezi returul și adaugă numărul de urmărire",
+    extra: "Instrucțiuni suplimentare",
+    contact: "Persoană de contact la adresa de retur",
+    support: "Întrebări? Contactați echipa Al-Warda:",
+    returnAddress: "Adresa de retur",
+  },
+  el: {
+    subject: "Οδηγίες αποστολής επιστροφής Al-Warda",
+    heading: "Οδηγίες αποστολής της επιστροφής",
+    greeting: (name) => name ? `Αγαπητέ/ή ${name},` : "Καλησπέρα σας,",
+    intro: "Οι οδηγίες αποστολής για το αίτημα επιστροφής σας στην Al-Warda είναι έτοιμες.",
+    reference: "Κωδικός επιστροφής",
+    order: "Αρχική παραγγελία",
+    items: "Προϊόντα προς επιστροφή",
+    shipTo: "Διεύθυνση επιστροφής",
+    method: "Εγκεκριμένος μεταφορέας και υπηρεσία",
+    costCustomer: "Τα έξοδα αποστολής της επιστροφής επιβαρύνουν εσάς.",
+    costStore: "Για αυτό το αίτημα, τα έξοδα αποστολής της επιστροφής καλύπτονται από την Al-Warda.",
+    packaging: "Συσκευασία",
+    packagingText: "Συσκευάστε προσεκτικά κάθε άρωμα ώστε να αποφευχθεί διαρροή ή θραύση. Ακολουθήστε τις απαιτήσεις του επιλεγμένου μεταφορέα για συσκευασία και σήμανση.",
+    perfumeWarning: "Σημαντικό για την αποστολή αρωμάτων",
+    perfumeText: "Στείλτε άρωμα μόνο με τον παραπάνω μεταφορέα και τη συγκεκριμένη υπηρεσία, αφού επιβεβαιώσετε ρητά ότι δέχεται αρώματα. Τηρείτε τους κανόνες του για επικίνδυνα εμπορεύματα και συσκευασία. Μην αποκρύψετε και μην δηλώσετε ανακριβώς το περιεχόμενο. Αν η υπηρεσία δεν δέχεται άρωμα, μην στείλετε το δέμα και επικοινωνήστε μαζί μας.",
+    tracking: "Μετά την αποστολή, καταχωρίστε τον αριθμό παρακολούθησης στη σελίδα επιστροφής παρακάτω. Κρατήστε την απόδειξη αποστολής μέχρι να ολοκληρωθεί το αίτημα.",
+    trackingCta: "Προβολή επιστροφής και καταχώριση tracking",
+    extra: "Πρόσθετες οδηγίες",
+    contact: "Υπεύθυνος επικοινωνίας στη διεύθυνση επιστροφής",
+    support: "Για απορίες, επικοινωνήστε με την ομάδα της Al-Warda:",
+    returnAddress: "Διεύθυνση επιστροφής",
+  },
+  hu: {
+    subject: "Útmutató az Al-Warda visszaküldéséhez",
+    heading: "Visszaküldési szállítási útmutató",
+    greeting: (name) => name ? `Kedves ${name}!` : "Kedves Vásárlónk!",
+    intro: "Elkészítettük az Al-Warda visszaküldési kérelméhez tartozó szállítási útmutatót.",
+    reference: "Visszaküldési azonosító",
+    order: "Eredeti rendelés",
+    items: "Visszaküldendő termékek",
+    shipTo: "Visszaküldési cím",
+    method: "Jóváhagyott fuvarozó és szolgáltatás",
+    costCustomer: "A visszaküldés szállítási költsége Önt terheli.",
+    costStore: "Ennél a kérelemnél az Al-Warda viseli a visszaküldés szállítási költségét.",
+    packaging: "Csomagolás",
+    packagingText: "Minden parfümöt gondosan csomagoljon be, hogy elkerülje a szivárgást és a sérülést. Tartsa be a választott fuvarozó csomagolási és címkézési előírásait.",
+    perfumeWarning: "Fontos a parfüm szállításával kapcsolatban",
+    perfumeText: "Parfümöt kizárólag a fent megnevezett fuvarozóval és szolgáltatással küldjön, miután kifejezetten megerősítette, hogy az adott szolgáltatás parfümöt is elfogad. Tartsa be a veszélyes árukra és csomagolásra vonatkozó szabályait. A tartalmat ne rejtse el és ne tüntesse fel valótlanul. Ha a szolgáltatás nem fogad parfümöt, ne adja fel a csomagot, hanem lépjen kapcsolatba velünk.",
+    tracking: "Feladás után adja meg a nyomkövetési számot az alábbi visszaküldési oldalon. Őrizze meg a feladóvevényt az ügy lezárásáig.",
+    trackingCta: "Visszaküldés megtekintése és nyomkövetés megadása",
+    extra: "További tudnivalók",
+    contact: "Kapcsolattartó a visszaküldési címen",
+    support: "Kérdés esetén írjon az Al-Warda ügyfélszolgálatának:",
+    returnAddress: "Visszaküldési cím",
+  },
+};
+
+function renderReturnShippingInstructions(data = {}) {
+  const language = String(data.language || "en").toLowerCase().split(/[-_]/)[0];
+  const copy = RETURN_SHIPPING_COPY[language] || RETURN_SHIPPING_COPY.en;
+  const safe = (value) => escapeHtml(value || "");
+  const multiline = (value) => safe(value).replace(/\r?\n/g, "<br>");
+  const name = safe(data.customerName);
+  const recipient = safe(data.recipientName);
+  const address = multiline(data.returnAddress);
+  const phone = safe(data.returnPhone);
+  const method = safe(data.shippingMethod);
+  const costCopy = data.shippingCostResponsibility === "store"
+    ? copy.costStore
+    : copy.costCustomer;
+  const supportEmail = safe(data.supportEmail || DEFAULT_EMAIL_REPLY_TO);
+  const items = (Array.isArray(data.items) ? data.items : [])
+    .slice(0, 50)
+    .map((item) => `<li style="margin:0 0 7px;">${safe(item.name)} × ${Math.max(1, Number(item.quantity) || 1)}</li>`)
+    .join("");
+  let trackingUrl = `${SITE_BASE_URL}/orders/returns`;
+  try {
+    const candidate = new URL(String(data.trackingUrl || ""));
+    if (candidate.protocol === "https:" && candidate.origin === SITE_BASE_URL) trackingUrl = candidate.href;
+  } catch {
+    // Keep the trusted store tracking URL.
+  }
+  const extraInstructions = cleanEmailText(data.extraInstructions);
+  const extraHtml = extraInstructions
+    ? `<h3 style="margin:20px 0 6px;color:#f3d78a;font-size:15px;">${copy.extra}</h3><p>${multiline(extraInstructions)}</p>`
+    : "";
+  const phoneHtml = phone
+    ? `<div style="margin-top:5px;color:#e9dfd2;">${copy.contact}: ${phone}</div>`
+    : "";
+  const html = wrapLuxuryLayout({
+    title: copy.subject,
+    preheader: `${copy.subject} — ${safe(data.returnReference)}`,
+    lang: language,
+    bodyHtml: `
+      <h1 style="margin:0 0 12px;color:#f3d78a;font-family:Georgia,serif;font-size:23px;">${copy.heading}</h1>
+      <p style="margin:0 0 14px;">${copy.greeting(name)}</p>
+      <p>${copy.intro}</p>
+      <div style="margin:18px 0;padding:14px 16px;background:#1a140f;border:1px solid #3a2d1b;border-radius:8px;">
+        <p style="margin:0 0 6px;"><strong style="color:#f3d78a;">${copy.reference}:</strong> ${safe(data.returnReference)}</p>
+        <p style="margin:0;"><strong style="color:#f3d78a;">${copy.order}:</strong> #${safe(data.orderNumber)}</p>
+      </div>
+      <h2 style="margin:20px 0 8px;color:#f3d78a;font-size:17px;">${copy.items}</h2>
+      <ul style="padding-left:22px;">${items}</ul>
+      <h2 style="margin:20px 0 8px;color:#f3d78a;font-size:17px;">${copy.shipTo}</h2>
+      <div style="padding:14px 16px;background:#1a140f;border:1px solid #3a2d1b;border-radius:8px;">
+        <strong style="color:#f3d78a;">${recipient}</strong><br />${address}${phoneHtml}
+      </div>
+      <p style="margin:16px 0 6px;"><strong style="color:#f3d78a;">${copy.method}:</strong> ${method}</p>
+      <p>${costCopy}</p>
+      <h2 style="margin:20px 0 8px;color:#f3d78a;font-size:17px;">${copy.packaging}</h2>
+      <p>${copy.packagingText}</p>
+      ${extraHtml}
+      <div style="margin:18px 0;padding:14px 16px;background:#24170d;border:1px solid #9a6d27;border-radius:8px;">
+        <strong style="color:#f3d78a;">${copy.perfumeWarning}</strong>
+        <p style="margin:8px 0 0;">${copy.perfumeText}</p>
+      </div>
+      <p>${copy.tracking}</p>
+      <div style="margin:22px 0;text-align:center;">
+        <a href="${safe(trackingUrl)}" style="display:inline-block;padding:13px 22px;background:#d4af37;color:#120e0b;text-decoration:none;font-weight:bold;border-radius:5px;">${copy.trackingCta}</a>
+      </div>
+      <p>${copy.support} <a href="mailto:${supportEmail}" style="color:#f3d78a;">${supportEmail}</a></p>`,
+  });
+  const textItems = (Array.isArray(data.items) ? data.items : [])
+    .slice(0, 50)
+    .map((item) => `- ${item.name} × ${Math.max(1, Number(item.quantity) || 1)}`)
+    .join("\n");
+  const text = [
+    copy.heading,
+    copy.greeting(data.customerName || ""),
+    copy.intro,
+    `${copy.reference}: ${data.returnReference || ""}`,
+    `${copy.order}: #${data.orderNumber || ""}`,
+    copy.items,
+    textItems,
+    `${copy.shipTo}:\n${data.recipientName || ""}\n${data.returnAddress || ""}${data.returnPhone ? `\n${copy.contact}: ${data.returnPhone}` : ""}`,
+    `${copy.method}: ${data.shippingMethod || ""}`,
+    costCopy,
+    `${copy.packaging}: ${copy.packagingText}`,
+    extraInstructions ? `${copy.extra}: ${extraInstructions}` : "",
+    `${copy.perfumeWarning}: ${copy.perfumeText}`,
+    copy.tracking,
+    `${copy.trackingCta}: ${trackingUrl}`,
+    `${copy.support} ${data.supportEmail || DEFAULT_EMAIL_REPLY_TO}`,
+  ].filter(Boolean).join("\n\n");
+  return { subject: copy.subject, html, text };
+}
+
+function cleanEmailText(value) {
+  return String(value || "").trim().slice(0, 2000);
+}
+
 export function renderEmailTemplate(template, data = {}) {
   if (!ALLOWED_TEMPLATES.includes(template)) {
     throw new Error(`Unsupported email template: ${template}`);
   }
 
   switch (template) {
+    case "return_shipping_instructions":
+      return renderReturnShippingInstructions(data);
+
+    case "return_notification": {
+      const event = String(data.eventTemplate || "return_status");
+      const copy = {
+        return_received: ["We received your return request", "Your request has been recorded. Our team will review it and update you here."],
+        return_under_review: ["Your return request is under review", "Our team is reviewing the details of your request."],
+        return_approved: ["Your return request is approved", "Please follow the return instructions shown in your request details."],
+        return_rejected: ["An update about your return request", "Please review the explanation and contact our support team if you have questions."],
+        return_instructions: ["Return instructions for your request", "Please use the return address shown in your request details and keep your shipping receipt."],
+        return_received_item: ["We received your returned item", "Your return has been received. We will update you when the refund has been processed."],
+        refund_processing: ["Your refund is being processed", "We will notify you when the payment provider confirms the refund."],
+        refund_completed: ["Your refund is complete", "The refund has been confirmed by the payment provider. Your bank or PayPal may need additional time to display it."],
+        refund_manual: ["Your refund requires manual processing", "Your original payment method cannot be refunded automatically. Our team will contact you with the next steps; no PayPal refund was attempted."],
+        refund_manual_completed: ["Your manual refund has been recorded", "Our team recorded completion of the manual payout for your return. Please contact Customer Care if it is not visible as expected."],
+        return_status: ["Your return request has been updated", "Sign in to view the latest status and any next steps."],
+      }[event] || ["Your return request has been updated", "Sign in to view the latest status and any next steps."];
+      const reference = escapeHtml(data.returnReference || "N/A");
+      const orderNumber = escapeHtml(data.orderNumber || "N/A");
+      const status = escapeHtml(data.status || "updated");
+      const amount = Number(data.refundAmount);
+      const amountLine = Number.isFinite(amount) && amount > 0
+        ? `<p><strong>Refund amount:</strong> ${escapeHtml(data.currency || "EUR")} ${amount.toFixed(2)}</p>`
+        : "";
+      const tracking = data.trackingNumber
+        ? `<p><strong>Tracking number:</strong> ${escapeHtml(data.trackingNumber)}</p>`
+        : "";
+      const message = data.message
+        ? `<p>${escapeHtml(data.message).replace(/\n/g, "<br>")}</p>`
+        : "";
+      let href = `${SITE_BASE_URL}/orders/returns`;
+      try {
+        const candidate = new URL(String(data.trackingUrl || ""));
+        if (candidate.protocol === "https:" && candidate.origin === SITE_BASE_URL) href = candidate.href;
+      } catch {
+        // Keep the trusted account tracking URL.
+      }
+      const html = wrapLuxuryLayout({
+        title: copy[0],
+        preheader: `${copy[0]} — ${reference}`,
+        lang: "en",
+        bodyHtml: `
+          <h1 style="color:#f3d78a;font-size:23px;margin:0 0 16px;">${escapeHtml(copy[0])}</h1>
+          <p>Hello,</p>
+          <p>${escapeHtml(copy[1])}</p>
+          <p><strong>Return reference:</strong> ${reference}<br />
+             <strong>Order:</strong> #${orderNumber}<br />
+             <strong>Status:</strong> ${status}</p>
+          ${amountLine}${tracking}${message}
+          <p style="margin:24px 0;">
+            <a href="${escapeHtml(href)}" style="display:inline-block;padding:12px 20px;background:#d4af37;color:#120e0b;text-decoration:none;font-weight:bold;border-radius:4px;">View return status</a>
+          </p>
+          <p>Al-Warda Customer Care</p>`,
+      });
+      return {
+        subject: `Al-Warda — ${copy[0]} (${String(data.returnReference || "return").replace(/[\r\n<>]/g, "").slice(0, 40)})`,
+        html,
+        text: `${copy[0]}\n\n${copy[1]}\n\nReturn reference: ${data.returnReference || "N/A"}\nOrder: ${data.orderNumber || "N/A"}\nStatus: ${data.status || "updated"}\n${data.message || ""}\n\nTrack your request: ${href}`,
+      };
+    }
+
     case "registration_verification": {
       const code = String(data.code || "");
       if (!/^\d{6}$/.test(code)) throw new Error("Missing or invalid verification code");

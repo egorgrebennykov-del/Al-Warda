@@ -1,10 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { LanguageContext } from "./languageContext";
 import { DEFAULT_LANGUAGE, getBundledTranslation, loadTranslation } from "./translations";
+import { useAuth } from "./AuthContext";
 
 const STORAGE_KEY = "warda_language";
 const MANUAL_FLAG_KEY = "warda_language_manual";
 const LANGUAGE_CODES = ["ru", "en", "hu", "bg", "el", "ro"];
+let languagePreferenceSync = Promise.resolve();
+
+function syncSavedLanguage(userId, language) {
+  languagePreferenceSync = languagePreferenceSync.catch(() => {}).then(async () => {
+    const result = await fetch("/api/auth/language-preference", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId, language }),
+    });
+    if (!result.ok) {
+      const payload = await result.json().catch(() => ({}));
+      throw new Error(payload.error || "Could not save your email language preference");
+    }
+  });
+  return languagePreferenceSync;
+}
 
 export const COUNTRY_TO_LANGUAGE = {
   HU: "hu",
@@ -76,6 +94,7 @@ function fetchVisitorCountry() {
 }
 
 export default function LanguageProvider({ children, initialLanguage, initialDict }) {
+  const { user } = useAuth();
   const hasExplicitPrefRef = useRef(Boolean(initialLanguage || getManualLanguagePreference()));
   const [language, setLanguageState] = useState(() => initialLanguage || getInitialLanguage());
   const [detectedCountry, setDetectedCountry] = useState(() => getInjectedGeoCountry());
@@ -112,6 +131,18 @@ export default function LanguageProvider({ children, initialLanguage, initialDic
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!user?.id || !getManualLanguagePreference()) return undefined;
+    let cancelled = false;
+    syncSavedLanguage(user.id, language)
+      .catch((error) => {
+        if (!cancelled) console.error("Could not save customer email language preference:", error);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [language, user?.id]);
 
   useEffect(() => {
     if (dictionaries[language]) return undefined;

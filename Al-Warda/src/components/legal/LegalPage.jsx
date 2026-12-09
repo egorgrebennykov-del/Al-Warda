@@ -914,6 +914,19 @@ function ReturnsRefundsContent({ meta }) {
         {T.p5a3}
       </p>
 
+      <div className="warda-legal-card">
+        <h2>Exercise your right of withdrawal online</h2>
+        <p>You may submit a withdrawal statement without giving a reason. The online form is an additional way to contact us and does not limit other valid ways to exercise your rights.</p>
+        <p>
+          <Link className="warda-legal-action-btn" to="/orders/returns?type=withdrawal">
+            Exercise my right of withdrawal
+          </Link>{" "}
+          <Link className="warda-legal-action-btn warda-legal-action-btn--secondary" to="/returns/guest">
+            Continue as a guest customer
+          </Link>
+        </p>
+      </div>
+
       <ModelWithdrawalFormBlock />
     </>
   );

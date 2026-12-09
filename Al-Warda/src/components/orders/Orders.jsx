@@ -466,6 +466,23 @@ export default function Orders({ defaultTab = "current" }) {
                     .
                   </p>
                 )}
+
+                <div className="orders__card-actions">
+                  <Link
+                    className="orders__action-btn"
+                    to={`/orders/returns?orderId=${encodeURIComponent(order.id)}`}
+                  >
+                    <i className="ri-arrow-go-back-line" />
+                    Request a return
+                  </Link>
+                  <Link
+                    className="orders__action-btn"
+                    to={`/orders/returns?orderId=${encodeURIComponent(order.id)}&type=withdrawal`}
+                  >
+                    <i className="ri-shield-check-line" />
+                    Exercise my right of withdrawal
+                  </Link>
+                </div>
               </div>
             );
           })}
