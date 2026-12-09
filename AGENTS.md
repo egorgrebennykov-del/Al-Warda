@@ -109,6 +109,9 @@ Al-Warda/
 - **Golden Horizon Glow Stage (`bottom_glow_stage.webp`)**:
   - `.warda-details-bottom-glow` is positioned at `bottom: 0` (`586 × 600 px` on desktop) with `mix-blend-mode: screen`.
   - Its bright golden horizon line sits at `y = 465 px` (`135 px` from the bottom), which coincides with the exact seam between `.warda-details-photo` (`height: 420 px`) and `.warda-stage-reflection-container` (`height: 135 px`).
+- **Shared Ambient Backlight (`.warda-stage-assembly::before`)**:
+  - A bright, broad warm-gold radial spotlight sits behind every product cutout without product-specific overrides.
+  - Keep the golden horizon asset, floor reflection, bottle sizing, and responsive offsets unchanged; adjust only this shared pseudo-element when retuning the ambient halo.
 - **Zero-Floating Grounding (`--flacon-pad-pct`)**:
   - Because `1024 × 1024` generated cutouts have a transparent margin around the bottle (~`7.4%` at the bottom), `handleFlaconImgLoad` scans a `256 × 256` offscreen canvas to compute the exact bottom transparent percentage `flaconBottomPadPct` (defaulting to `7.4%` before `onLoad`).
   - `.warda-details-img` applies `transform: translateY(var(--flacon-pad-pct, 7.4%))` (`transform-origin: bottom center`), shifting the bottle down so its lowest visible pixel rests directly on the golden horizon line.
