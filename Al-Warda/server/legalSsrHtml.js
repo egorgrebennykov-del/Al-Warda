@@ -81,7 +81,7 @@ function buildPrivacySsr() {
     </ul>
     <p><strong>Data Protection Officer:</strong> ${esc(OPERATOR_CONFIG.dpoDetails)}</p>
     <h2>2. Technical Providers &amp; Retention</h2>
-    <p>Data is processed using Cloudflare (hosting, edge routing, KV), Nhost (PostgreSQL/Hasura in eu-central-1), PayPal (${esc(OPERATOR_CONFIG.paymentProviderName)}), EmailJS (transactional email), and optional PII-redacted Google Gemini API. Optional Google Analytics 4 and Meta Pixel load strictly after explicit opt-in consent. Accounting and tax/OSS records are retained for 10 years from 1 January of the following year (Art. 12 Bulgarian Accountancy Act); pre-launch notifications are deleted after 30 days.</p>
+    <p>Data is processed using Cloudflare (hosting, edge routing, KV), Nhost (PostgreSQL/Hasura in eu-central-1), PayPal (${esc(OPERATOR_CONFIG.paymentProviderName)}), EmailJS (transactional email), and optional PII-redacted Google Gemini API. Google Tag Manager and Google Analytics 4 load only after explicit analytics consent; Meta Pixel loads only after explicit marketing consent. Accounting and tax/OSS records are retained for 10 years from 1 January of the following year (Art. 12 Bulgarian Accountancy Act); pre-launch notifications are deleted after 30 days.</p>
     <h2>3. Your GDPR Rights</h2>
     <p>You have rights under GDPR Article 15 (Access), Article 16 (Rectification), Article 17 (Erasure), Article 18 (Restriction), Article 20 (Portability), and Article 21 (Object), plus the right to complain to the Bulgarian Commission for Personal Data Protection (CPDP / КЗЛД): <a href="https://cpdp.bg/">https://cpdp.bg/</a>.</p>
     ${LEGAL_FOOTER_NAV}
@@ -102,7 +102,7 @@ function buildCookieSsr() {
       <li><code>alwarda_theme</code> &amp; <code>warda_currency</code> — Strictly necessary UI preferences (365 days).</li>
       <li><code>warda_language</code> &amp; <code>alwarda_cart</code> — Strictly necessary localStorage for language and shopping bag.</li>
       <li>PayPal checkout cookies — Strictly necessary payment security cookies loaded only on Checkout.</li>
-      <li>Google Analytics 4 &amp; Meta Pixel — Optional; strictly blocked until explicit opt-in consent.</li>
+      <li>Google Tag Manager / Google Analytics 4 — Optional analytics; blocked until explicit analytics consent. Meta Pixel — Optional marketing; blocked until explicit marketing consent.</li>
     </ul>
     <p>Manage or withdraw consent at any time via <strong>Cookie Settings</strong> in the footer. Contact: ${esc(OPERATOR_CONFIG.privacyEmail)}.</p>
     ${LEGAL_FOOTER_NAV}

@@ -918,7 +918,7 @@ import {
   trackViewContent,
 } from "../src/utils/tracking.js";
 
-test("Phase 3 & 4: Consent-gated Meta Pixel & GA4 never load before consent, respect custom/withdraw, dedupe, and strip PII", () => {
+test("Phase 3 & 4: Consent-gated GTM & Meta Pixel never load before consent, respect custom/withdraw, dedupe, and strip PII", () => {
   const prevLS = globalThis.localStorage;
   const prevWindow = globalThis.window;
   const prevDoc = globalThis.document;
@@ -955,14 +955,29 @@ test("Phase 3 & 4: Consent-gated Meta Pixel & GA4 never load before consent, res
     assert.equal(trackPageView("/featured", cfg), false);
     assert.equal(injectedScripts.length, 0);
 
-    // 3. Custom preferences (analytics only): GA4 loads, Meta Pixel stays blocked
+    // 3. Custom preferences (analytics only): GTM loads, Meta Pixel stays blocked
     saveCookieConsent({ analytics: true, marketing: false, decision: "custom" });
     assert.deepEqual(syncTrackingWithConsent(cfg), {
       marketingActive: false,
       analyticsActive: true,
     });
-    assert.equal(injectedScripts.some((s) => s.id === "warda-ga4-script"), true);
+    assert.equal(injectedScripts.some((s) => s.id === "warda-gtm-script"), true);
+    assert.equal(
+      injectedScripts.some((s) => s.src === "https://www.googletagmanager.com/gtm.js?id=GTM-ML72ZPTN"),
+      true,
+    );
+    assert.equal(injectedScripts.some((s) => s.id === "warda-ga4-script"), false);
     assert.equal(injectedScripts.some((s) => s.id === "warda-meta-pixel-script"), false);
+    assert.ok(
+      globalThis.window.dataLayer.some(
+        (args) => Array.isArray(args) &&
+          args[0] === "consent" &&
+          args[1] === "default" &&
+          args[2]?.analytics_storage === "denied" &&
+          args[2]?.ad_storage === "denied",
+      ),
+      "Google consent must default to denied before GTM loads",
+    );
 
     // 4. Accept all: Meta Pixel also loads; events fire & deduplicate
     acceptAllCookies();
@@ -992,13 +1007,22 @@ test("Phase 3 & 4: Consent-gated Meta Pixel & GA4 never load before consent, res
     assert.equal(clean.content_name, "Lattafa Khamrah");
     assert.equal(clean.value, 50);
 
-    // 6. Withdraw consent: revokes Meta consent & disables GA4
+    // 6. Withdraw consent: revokes Meta and Google consent
     rejectOptionalCookies();
     assert.deepEqual(syncTrackingWithConsent(cfg), {
       marketingActive: false,
       analyticsActive: false,
     });
-    assert.equal(globalThis.window["ga-disable-G-TEST12345"], true);
+    assert.ok(
+      globalThis.window.dataLayer.some(
+        (args) => Array.isArray(args) &&
+          args[0] === "consent" &&
+          args[1] === "update" &&
+          args[2]?.analytics_storage === "denied" &&
+          args[2]?.ad_storage === "denied",
+      ),
+      "Google tags must receive denied consent when consent is withdrawn",
+    );
     assert.ok(
       globalThis.window.fbq.queue.some(
         (args) => args[0] === "consent" && args[1] === "revoke",

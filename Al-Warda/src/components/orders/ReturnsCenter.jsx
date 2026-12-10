@@ -260,7 +260,7 @@ export default function ReturnsCenter({ guest = false }) {
     setError("");
     try {
       const selectedItems = Object.entries(quantities)
-        .map(([itemIndex, quantity]) => ({ itemIndex: Number(itemIndex), quantity: Number(quantity) }))
+        .map(([orderItemId, quantity]) => ({ orderItemId: String(orderItemId), quantity: Number(quantity) }))
         .filter((item) => item.quantity > 0);
       const created = await api("/api/returns", {
         method: "POST",
@@ -362,15 +362,15 @@ export default function ReturnsCenter({ guest = false }) {
                 <fieldset className="returns-center__items">
                   <legend>Select products and quantities</legend>
                   {selectedOrder.items.map((item) => (
-                    <label className="returns-center__item" key={item.itemIndex}>
+                    <label className="returns-center__item" key={item.orderItemId}>
                       <span>{item.name}<small>Purchased: {item.quantity} · {money(item.unitPrice)}</small></span>
                       <input
                         aria-label={`Quantity of ${item.name}`}
                         type="number"
                         min="0"
                         max={item.quantity}
-                        value={quantities[item.itemIndex] || ""}
-                        onChange={(event) => setQuantities({ ...quantities, [item.itemIndex]: event.target.value })}
+                        value={quantities[item.orderItemId] || ""}
+                        onChange={(event) => setQuantities({ ...quantities, [item.orderItemId]: event.target.value })}
                       />
                     </label>
                   ))}

@@ -315,7 +315,7 @@ export default function ReturnsTab({ showNotice, orders = [] }) {
       {error && <p className="returns-admin__error" role="alert">{error}</p>}
       <div className="returns-admin__columns">
         <div className="returns-admin__table-wrap">
-          {loading ? <p>Loading requests…</p> : visibleRequests.length === 0 ? <p>No return requests match these filters.</p> : (
+          {loading ? <p>Loading requests…</p> : visibleRequests.length === 0 ? (!error && <p>No return requests match these filters.</p>) : (
             <table className="returns-admin__table">
               <thead><tr><th>Reference / order</th><th>Customer</th><th>Items</th><th>Type</th><th>Requested</th><th>Status</th></tr></thead>
               <tbody>

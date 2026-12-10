@@ -1,9 +1,9 @@
 /**
- * Consent-Gated Analytics & Marketing Tracker (Meta Pixel + GA4)
+ * Consent-Gated Analytics & Marketing Tracker (Google Tag Manager + Meta Pixel)
  *
  * Strictly enforces ePrivacy Directive Art. 5(3) and GDPR Art. 6(1)(a):
  * - NEVER loads Meta Pixel unless `marketing` consent is explicitly granted AND VITE_META_PIXEL_ID is configured.
- * - NEVER loads Google Analytics 4 unless `analytics` consent is explicitly granted AND VITE_GA4_MEASUREMENT_ID is configured.
+ * - NEVER loads Google Tag Manager unless analytics or marketing consent is explicitly granted.
  * - NEVER invents a Pixel ID or Measurement ID.
  * - NEVER transmits PII (emails, names, phone numbers, addresses) in analytics/marketing events.
  * - Deduplicates rapid identical events and halts tracking immediately upon consent withdrawal.
@@ -11,6 +11,7 @@
 
 import { COOKIE_CONSENT_UPDATED_EVENT, hasConsentFor } from "./cookieConsent.js";
 
+const GTM_CONTAINER_ID = "GTM-ML72ZPTN";
 const PII_KEY_RE =
   /email|mail|phone|tel|mobile|first_?name|last_?name|full_?name|customer_?name|^name$|address|street|city|postal|zip|password|token|session|user_?id|ip/i;
 const EMAIL_VALUE_RE = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i;
@@ -19,8 +20,8 @@ const PHONE_VALUE_RE = /(?:\+?\d[\d\s\-()]{6,}\d)/;
 const state = {
   metaLoaded: false,
   metaInitializedId: null,
-  ga4Loaded: false,
-  ga4InitializedId: null,
+  gtmLoaded: false,
+  gtmInitialized: false,
   listenerBound: false,
   recentEvents: new Map(),
 };
@@ -114,11 +115,20 @@ function ensureMetaPixelLoaded(pixelId) {
   return true;
 }
 
-function ensureGa4Loaded(measurementId) {
-  if (!measurementId || typeof window === "undefined") return false;
+function syncGoogleConsent() {
+  if (typeof window === "undefined" || typeof window.gtag !== "function") return;
+  window.gtag("consent", "update", {
+    analytics_storage: hasConsentFor("analytics") ? "granted" : "denied",
+    ad_storage: hasConsentFor("marketing") ? "granted" : "denied",
+    ad_user_data: hasConsentFor("marketing") ? "granted" : "denied",
+    ad_personalization: hasConsentFor("marketing") ? "granted" : "denied",
+  });
+}
+
+function ensureGoogleTagManagerLoaded(containerId) {
+  if (!containerId || typeof window === "undefined") return false;
   if (!hasConsentFor("analytics")) return false;
 
-  window[`ga-disable-${measurementId}`] = false;
   window.dataLayer = window.dataLayer || [];
   if (!window.gtag) {
     window.gtag = function (...args) {
@@ -126,31 +136,39 @@ function ensureGa4Loaded(measurementId) {
     };
   }
 
-  if (!state.ga4Loaded) {
-    injectExternalScript(
-      `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(measurementId)}`,
-      "warda-ga4-script",
-    );
-    state.ga4Loaded = true;
-  }
-
-  if (state.ga4InitializedId !== measurementId) {
-    window.gtag("js", new Date());
-    window.gtag("config", measurementId, {
-      anonymize_ip: true,
-      send_page_view: false,
+  if (!state.gtmInitialized) {
+    window.gtag("consent", "default", {
+      analytics_storage: "denied",
+      ad_storage: "denied",
+      ad_user_data: "denied",
+      ad_personalization: "denied",
     });
-    state.ga4InitializedId = measurementId;
+    window.gtag("js", new Date());
+    state.gtmInitialized = true;
+  }
+  syncGoogleConsent();
+
+  if (!state.gtmLoaded) {
+    window.dataLayer.push({ "gtm.start": Date.now(), event: "gtm.js" });
+    injectExternalScript(
+      `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(containerId)}`,
+      "warda-gtm-script",
+    );
+    state.gtmLoaded = true;
   }
   return true;
 }
 
 export function syncTrackingWithConsent(config) {
   const pixelId = getEnvValue("VITE_META_PIXEL_ID", config);
-  const ga4Id = getEnvValue("VITE_GA4_MEASUREMENT_ID", config);
 
   const marketingAllowed = hasConsentFor("marketing");
   const analyticsAllowed = hasConsentFor("analytics");
+  if (analyticsAllowed) {
+    ensureGoogleTagManagerLoaded(GTM_CONTAINER_ID);
+  } else {
+    syncGoogleConsent();
+  }
 
   if (pixelId) {
     if (marketingAllowed) {
@@ -160,17 +178,9 @@ export function syncTrackingWithConsent(config) {
     }
   }
 
-  if (ga4Id) {
-    if (analyticsAllowed) {
-      ensureGa4Loaded(ga4Id);
-    } else if (typeof window !== "undefined") {
-      window[`ga-disable-${ga4Id}`] = true;
-    }
-  }
-
   return {
     marketingActive: Boolean(pixelId && marketingAllowed),
-    analyticsActive: Boolean(ga4Id && analyticsAllowed),
+    analyticsActive: Boolean(GTM_CONTAINER_ID && analyticsAllowed),
   };
 }
 
@@ -270,8 +280,8 @@ export function trackLead(meta = {}, config) {
 export function _resetTrackingStateForTests() {
   state.metaLoaded = false;
   state.metaInitializedId = null;
-  state.ga4Loaded = false;
-  state.ga4InitializedId = null;
+  state.gtmLoaded = false;
+  state.gtmInitialized = false;
   state.listenerBound = false;
   state.recentEvents.clear();
 }

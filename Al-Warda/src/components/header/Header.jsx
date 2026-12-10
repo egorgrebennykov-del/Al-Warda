@@ -613,9 +613,11 @@ export default function Header({ theme, isLight, onSearch }) {
                             {user.firstName}
                           </span>
                         </div>
-                        <span className="nav__profile-role">
-                          {formatRoleName(userRoles[0], language)}
-                        </span>
+                        {userRoles[0] !== "user" && (
+                          <span className="nav__profile-role">
+                            {formatRoleName(userRoles[0], language)}
+                          </span>
+                        )}
                       </div>
                     )}
                     <ul className="nav__profile-list" role="none">

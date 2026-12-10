@@ -7,6 +7,14 @@ import {
 } from "./emailJsService.js";
 import { refundPayPalCapture } from "./paypalService.js";
 import { normalizeReturnEmailLanguage } from "./returnEmailLanguage.js";
+import {
+  fetchOrderById,
+  fetchOrderByNumber,
+  fetchOrdersForUser,
+  gqlIdLiteral,
+  isOrderId,
+  sameId,
+} from "./returnOrders.js";
 
 const TABLE_FIELDS = `id return_reference order_id customer_id customer_email customer_name
   request_type status description order_number currency requested_refund_amount
@@ -181,31 +189,14 @@ async function nhost(env, query, variables = {}) {
 }
 
 async function getOrder(env, id) {
-  const data = await nhost(
-    env,
-    `query ReturnOrder($id: uuid!) {
-      orders_in_progress_by_pk(id: $id) { id created_at user_id status content }
-    }`,
-    { id },
-  );
-  return data.orders_in_progress_by_pk || null;
+  return fetchOrderById(env, id);
 }
 
 async function findGuestOrderForClaim(env, rawOrderReference) {
   const reference = clean(rawOrderReference, 80);
-  if (uuid(reference)) return getOrder(env, reference);
+  if (isOrderId(reference)) return getOrder(env, reference);
   if (!/^AW-[A-Z0-9-]{4,40}$/i.test(reference)) return null;
-  const data = await nhost(
-    env,
-    `query GuestOrderByNumber($match: jsonb!) {
-      orders_in_progress(where: { content: { _contains: $match } }, limit: 2) {
-        id created_at user_id status content
-      }
-    }`,
-    { match: { orderNumber: reference } },
-  );
-  const rows = data.orders_in_progress || [];
-  return rows.length === 1 ? rows[0] : null;
+  return fetchOrderByNumber(env, reference);
 }
 
 function actorDetails(session, guest) {
@@ -565,12 +556,6 @@ async function previewShippingEmail(request, env, requestId) {
   });
 }
 
-function uuid(value) {
-  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
-    String(value || ""),
-  );
-}
-
 function cryptoHex(bytes) {
   const data = new Uint8Array(bytes);
   crypto.getRandomValues(data);
@@ -604,7 +589,7 @@ async function verifyGuestToken(token, env) {
   try {
     const decoded = atob(body.replace(/-/g, "+").replace(/_/g, "/"));
     const payload = JSON.parse(decoded);
-    if (!uuid(payload.orderId) || !payload.email || Number(payload.exp) <= Date.now()) return null;
+    if (!isOrderId(payload.orderId) || !payload.email || Number(payload.exp) <= Date.now()) return null;
     const expected = await signGuestToken(payload, env);
     if (expected !== `${body}.${signature}`) return null;
     return payload;
@@ -647,7 +632,7 @@ async function authorizedRequest(request, env, requestId, session, guest, admin 
     `query ReturnRequestById($id: uuid!) {
       return_requests_by_pk(id: $id) {
         ${TABLE_FIELDS}
-        return_request_items { id order_item_index product_id product_name quantity unit_price approved_quantity requested_refund_amount }
+        return_request_items { id order_item_id product_id product_name quantity unit_price approved_quantity requested_refund_amount }
         return_request_events(order_by: { created_at: asc }) { id actor_type event_type previous_status new_status message metadata created_at }
         return_attachments(order_by: { created_at: asc }) { id file_name file_type file_size created_at }
         return_refund_attempts(order_by: { created_at: desc }) { id paypal_refund_id amount currency status error_message created_at completed_at }
@@ -659,14 +644,14 @@ async function authorizedRequest(request, env, requestId, session, guest, admin 
   if (!result) return null;
   if (admin) return result;
   if (session?.uid && result.customer_id === session.uid) return result;
-  if (guest?.email === result.customer_email && guest?.orderId === result.order_id) return result;
+  if (guest?.email === result.customer_email && sameId(guest?.orderId, result.order_id)) return result;
   return false;
 }
 
 async function submitRequest(request, env, session, guest) {
   const body = await request.json().catch(() => null);
-  if (!body || !uuid(body.orderId)) return response({ error: "A valid order is required" }, 400);
-  if (!session?.uid && (!guest || guest.orderId !== body.orderId)) {
+  if (!body || !isOrderId(body.orderId)) return response({ error: "A valid order is required" }, 400);
+  if (!session?.uid && (!guest || !sameId(guest.orderId, body.orderId))) {
     return response({ error: "Sign in or verify the guest order by email first" }, 401);
   }
   const requestType = clean(body.requestType, 32).toLowerCase();
@@ -709,7 +694,7 @@ async function submitRequest(request, env, session, guest) {
   if (existing.return_requests?.[0]) {
     const existingRow = existing.return_requests[0];
     if (
-      existingRow.order_id !== order.id ||
+      !sameId(existingRow.order_id, order.id) ||
       (session?.uid && existingRow.customer_id !== session.uid) ||
       (guest && existingRow.customer_email !== guest.email)
     ) return response({ error: "Idempotency key has already been used" }, 409);
@@ -722,20 +707,20 @@ async function submitRequest(request, env, session, guest) {
   const selectedIndexes = new Set();
   const cleanItems = [];
   for (const selection of requested) {
-    const index = Number(selection?.itemIndex);
+    const orderItemId = String(selection?.orderItemId ?? "").trim().toLowerCase();
     const quantity = Number(selection?.quantity);
-    if (!Number.isInteger(index) || index < 0 || !Number.isInteger(quantity) || quantity < 1) {
+    if (!isOrderId(orderItemId) || !Number.isInteger(quantity) || quantity < 1) {
       return response({ error: "Invalid product or quantity" }, 400);
     }
-    if (selectedIndexes.has(index)) return response({ error: "Duplicate products are not allowed" }, 400);
-    selectedIndexes.add(index);
-    const item = orderItems[index];
+    if (selectedIndexes.has(orderItemId)) return response({ error: "Duplicate products are not allowed" }, 400);
+    selectedIndexes.add(orderItemId);
+    const item = orderItems.find((candidate) => sameId(candidate.orderItemId, orderItemId));
     if (!item || quantity > Number(item.quantity || 0)) {
       return response({ error: "Selected quantity exceeds the purchased quantity" }, 400);
     }
     const price = refundableUnitPrice(item, order.content || {});
     cleanItems.push({
-      order_item_index: index,
+      order_item_id: item.orderItemId,
       product_id: itemId(item),
       product_name: itemName(item),
       quantity,
@@ -755,12 +740,11 @@ async function submitRequest(request, env, session, guest) {
   }
   const openRequests = await nhost(
     env,
-    `query ExistingReturnItems($orderId: uuid!) {
-      return_requests(where: { order_id: { _eq: $orderId } }) {
-        id status refund_status return_request_items { order_item_index quantity }
+    `query ExistingReturnItems {
+      return_requests(where: { order_id: { _eq: ${gqlIdLiteral(order.id)} } }) {
+        id status refund_status return_request_items { order_item_id quantity }
       }
     }`,
-    { orderId: order.id },
   );
   const reserved = new Map();
   for (const prior of openRequests.return_requests || []) {
@@ -769,13 +753,13 @@ async function submitRequest(request, env, session, guest) {
       (prior.status === "closed" && !["completed", "pending", "reconciliation_required"].includes(prior.refund_status))
     ) continue;
     for (const priorItem of prior.return_request_items || []) {
-      const idx = Number(priorItem.order_item_index);
+      const idx = String(priorItem.order_item_id).toLowerCase();
       reserved.set(idx, (reserved.get(idx) || 0) + Number(priorItem.quantity || 0));
     }
   }
   for (const selection of cleanItems) {
-    const idx = selection.order_item_index;
-    const totalQty = Number(orderItems[idx]?.quantity || 0);
+    const idx = String(selection.order_item_id).toLowerCase();
+    const totalQty = Number(orderItems.find((candidate) => sameId(candidate.orderItemId, idx))?.quantity || 0);
     if ((reserved.get(idx) || 0) + selection.quantity > totalQty) {
       return response({ error: "A return request already exists for some of this product quantity" }, 409);
     }
@@ -857,16 +841,16 @@ async function listCustomerRequests(env, session, guest) {
   if (!session?.uid && !guest) return response({ error: "Authentication required" }, 401);
   const where = session?.uid
     ? `{ customer_id: { _eq: $uid } }`
-    : `{ order_id: { _eq: $orderId }, customer_email: { _eq: $email } }`;
+    : `{ order_id: { _eq: ${gqlIdLiteral(guest.orderId)} }, customer_email: { _eq: $email } }`;
   const variables = session?.uid
     ? { uid: session.uid }
-    : { orderId: guest.orderId, email: guest.email };
+    : { email: guest.email };
   const data = await nhost(
     env,
-    `query ListCustomerReturns(${session?.uid ? "$uid: uuid!" : "$orderId: uuid!, $email: String!"}) {
+    `query ListCustomerReturns(${session?.uid ? "$uid: uuid!" : "$email: String!"}) {
       return_requests(where: ${where}, order_by: { submitted_at: desc }) {
       ${TABLE_FIELDS}
-      return_request_items { id order_item_index product_id product_name quantity unit_price approved_quantity requested_refund_amount }
+      return_request_items { id order_item_id product_id product_name quantity unit_price approved_quantity requested_refund_amount }
       return_request_events(order_by: { created_at: asc }) { id actor_type event_type previous_status new_status message metadata created_at }
       return_attachments(order_by: { created_at: asc }) { id file_name file_type file_size created_at }
       return_refund_attempts(order_by: { created_at: desc }) { id paypal_refund_id amount currency status error_message created_at completed_at }
@@ -876,33 +860,27 @@ async function listCustomerRequests(env, session, guest) {
   return response({ requests: data.return_requests || [] });
 }
 
+function publicOrder(order) {
+  return {
+    id: order.id,
+    orderNumber: order.content?.orderNumber || String(order.id).slice(0, 8),
+    createdAt: order.created_at,
+    status: order.status,
+    deliveredAt: getDeliveryDate(order)?.toISOString() || null,
+    items: (order.items || []).map((item) => ({
+      orderItemId: item.orderItemId,
+      productId: itemId(item),
+      name: itemName(item),
+      quantity: Number(item.quantity || 0),
+      unitPrice: itemPrice(item),
+    })),
+  };
+}
+
 async function getCustomerOrders(env, session) {
   if (!session?.uid) return response({ error: "Sign in to choose an order" }, 401);
-  const data = await nhost(
-    env,
-    `query ReturnEligibleOrders($uid: uuid!) {
-      orders_in_progress(where: { user_id: { _eq: $uid } }, order_by: { created_at: desc }, limit: 100) {
-        id created_at status content
-      }
-    }`,
-    { uid: session.uid },
-  );
-  return response({
-    orders: (data.orders_in_progress || []).map((order) => ({
-      id: order.id,
-      orderNumber: order.content?.orderNumber || String(order.id).slice(0, 8),
-      createdAt: order.created_at,
-      status: order.status,
-      deliveredAt: getDeliveryDate(order)?.toISOString() || null,
-      items: (Array.isArray(order.content?.items) ? order.content.items : []).map((item, index) => ({
-        itemIndex: index,
-        productId: itemId(item),
-        name: itemName(item),
-        quantity: Number(item.quantity || 0),
-        unitPrice: itemPrice(item),
-      })),
-    })),
-  });
+  const orders = await fetchOrdersForUser(env, session.uid);
+  return response({ orders: orders.map(publicOrder) });
 }
 
 async function getGuestOrderInfo(env, guest) {
@@ -911,23 +889,7 @@ async function getGuestOrderInfo(env, guest) {
   if (!order || order.user_id || emailOf(order) !== guest.email) {
     return response({ error: "Order not found" }, 404);
   }
-  const content = order.content || {};
-  return response({
-    order: {
-      id: order.id,
-      orderNumber: content.orderNumber || String(order.id).slice(0, 8),
-      createdAt: order.created_at,
-      status: order.status,
-      deliveredAt: getDeliveryDate(order)?.toISOString() || null,
-      items: (Array.isArray(content.items) ? content.items : []).map((item, index) => ({
-        itemIndex: index,
-        productId: itemId(item),
-        name: itemName(item),
-        quantity: Number(item.quantity || 0),
-        unitPrice: itemPrice(item),
-      })),
-    },
-  });
+  return response({ order: publicOrder(order) });
 }
 
 function validTransition(from, to) {
@@ -957,7 +919,7 @@ async function adminList(env, url) {
     `query AdminReturns {
       return_requests(order_by: { submitted_at: desc }, limit: 500) {
         ${TABLE_FIELDS}
-        return_request_items { id order_item_index product_id product_name quantity unit_price approved_quantity requested_refund_amount }
+        return_request_items { id order_item_id product_id product_name quantity unit_price approved_quantity requested_refund_amount }
       }
     }`,
   );
@@ -985,6 +947,12 @@ async function adminList(env, url) {
     rejected: (data.return_requests || []).filter((r) => r.status === "rejected").length,
   };
   return response({ requests, counts });
+}
+
+function missingReturnsSchema(error) {
+  return /field ['"]return_requests['"] not found in type: ['"]query_root['"]/i.test(
+    String(error?.message || ""),
+  );
 }
 
 async function adminAction(request, env, requestId, adminSession) {
@@ -1309,7 +1277,7 @@ async function adminAction(request, env, requestId, adminSession) {
         purchased.length > 0 &&
         selected.length === purchased.length &&
         selected.every((item) =>
-          Number(item.approved_quantity ?? item.quantity) >= Number(purchased[item.order_item_index]?.quantity || 0),
+          Number(item.approved_quantity ?? item.quantity) >= Number(purchased.find((line) => sameId(line.orderItemId, item.order_item_id))?.quantity || 0),
         );
       if (fullGoodsReturn) {
         const shipping = Number(order.content?.priceSnapshot?.shippingCost || 0);
@@ -1499,7 +1467,7 @@ async function guestLink(request, env) {
   const body = await request.json().catch(() => ({}));
   const orderReference = clean(body.orderId || body.orderNumber, 80);
   const email = clean(body.email, 254).toLowerCase();
-  if ((!uuid(orderReference) && !/^AW-[A-Z0-9-]{4,40}$/i.test(orderReference)) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if ((!isOrderId(orderReference) && !/^AW-[A-Z0-9-]{4,40}$/i.test(orderReference)) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return response({ error: "Enter a valid order and email address" }, 400);
   }
   const order = await findGuestOrderForClaim(env, orderReference);
@@ -1585,7 +1553,18 @@ export async function handleReturnsRoute(request, env, pathname, method) {
     });
   }
   if (pathname.startsWith("/api/admin/returns/")) {
-    if (method === "GET" && pathname === "/api/admin/returns/list") return adminList(mergedEnv, url);
+    if (method === "GET" && pathname === "/api/admin/returns/list") {
+      try {
+        return await adminList(mergedEnv, url);
+      } catch (error) {
+        if (missingReturnsSchema(error)) {
+          return response({
+            error: "Return management is not configured in the database. An administrator must apply migrations/003_return_refund_management.sql after staging verification and track the return_requests table in Hasura.",
+          }, 503);
+        }
+        throw error;
+      }
+    }
     const previewMatch = pathname.match(/^\/api\/admin\/returns\/([0-9a-f-]+)\/shipping-preview$/i);
     if (method === "POST" && previewMatch) {
       return previewShippingEmail(request, mergedEnv, previewMatch[1]);

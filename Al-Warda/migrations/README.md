@@ -2,7 +2,7 @@
 
 ## Return/refund management
 
-`003_return_refund_management.sql` is a reviewed migration artifact only. It has
+`003_return_refund_management.sql` targets the real `public.orders` / `public.order_items` tables (it never creates `orders_in_progress` and never modifies orders or payments). It is re-runnable: empty return_* tables left by an older orders_in_progress/order_item_index version are recreated, non-empty ones abort the run. It is a reviewed migration artifact only. It has
 not been applied. Do not run it against production without owner approval; apply
 to a staging database first and verify rollback conditions before proceeding.
 
@@ -15,7 +15,7 @@ After applying it to staging:
    The Worker currently uses its server-only Hasura admin secret for these
    operations; never expose that secret or create public GraphQL access.
 3. Configure relationships before enabling the Worker routes:
-   - `return_requests.order` → `orders_in_progress` via `order_id`
+   - `return_requests.order` → `orders` via `order_id`; `return_request_items.order_item` → `order_items` via `order_item_id`; also track `orders` and `order_items` themselves (root fields read by the Worker)
    - `return_request_items`, `return_request_events`, `return_refund_attempts`,
      `return_attachments`, and `return_email_outbox` as array relationships
      from `return_requests` using `return_request_id`

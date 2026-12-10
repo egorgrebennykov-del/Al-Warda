@@ -11,6 +11,61 @@ import { _resetPayPalTokenCacheForTests } from "../server/paypalService.js";
 const BASE = "https://al-warda.egor-grebennykov.workers.dev";
 const ORDER_ID = "11111111-2222-4333-8444-555555555555";
 const USER_ID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const ORDER_ITEM_ID = "77777777-1111-4222-8333-444444444444";
+
+// Database mock for public.orders / public.order_items (GraphQL introspection + reads).
+const ORDER_COLUMNS = [
+  "id", "user_id", "status", "created_at", "order_number", "customer_email", "customer_name",
+  "currency", "subtotal", "total_amount", "shipping_cost", "payment_method", "payment_status",
+  "paypal_capture_id", "delivered_at",
+];
+const ORDER_ITEM_COLUMNS = ["id", "order_id", "product_id", "product_name", "quantity", "unit_price"];
+function orderDatabaseData(query, order) {
+  if (query.includes('__type(name: "orders")')) {
+    return { __type: { fields: ORDER_COLUMNS.map((name) => ({ name })) } };
+  }
+  if (query.includes('__type(name: "order_items")')) {
+    return { __type: { fields: ORDER_ITEM_COLUMNS.map((name) => ({ name })) } };
+  }
+  if (query.includes("ReturnOrderItems")) {
+    const items = order?.content?.items || [];
+    return {
+      order_items: items.map((item, index) => ({
+        id: index === 0 ? ORDER_ITEM_ID : `77777777-1111-4222-8333-44444444444${index}`,
+        order_id: order.id,
+        product_id: item.id,
+        product_name: item.name,
+        quantity: item.quantity,
+        unit_price: item.price,
+      })),
+    };
+  }
+  if (query.includes("ReturnOrders")) {
+    if (!order) return { orders: [] };
+    const c = order.content || {};
+    const delivered = (c.statusHistory || []).find((event) => event.status === "delivered");
+    return {
+      orders: [{
+        id: order.id,
+        user_id: order.user_id,
+        status: order.status,
+        created_at: order.created_at,
+        order_number: c.orderNumber,
+        customer_email: c.address?.email,
+        customer_name: c.address?.recipientName,
+        currency: c.priceSnapshot?.currency,
+        subtotal: c.priceSnapshot?.itemsSubtotal,
+        total_amount: c.priceSnapshot?.finalTotal,
+        shipping_cost: c.priceSnapshot?.shippingCost,
+        payment_method: c.paymentMethod,
+        payment_status: c.paymentStatus,
+        paypal_capture_id: c.paypal?.captureId,
+        delivered_at: delivered?.at,
+      }],
+    };
+  }
+  return null;
+}
 
 function makeEnv() {
   const values = new Map();
@@ -52,7 +107,7 @@ function shippingRequestRow({ requestType = "defective", status = "submitted" } 
     requested_refund_amount: 20,
     return_request_items: [{
       id: "dddddddd-1111-4222-8333-444444444444",
-      order_item_index: 0,
+      order_item_id: ORDER_ITEM_ID,
       product_id: "product-1",
       product_name: "Raghba",
       quantity: 1,
@@ -174,8 +229,9 @@ function graphqlMock({ order = orderRow(), getOrder = null, requests = [], updat
     calls.push(body);
     const query = body.query || "";
     let data = {};
-    if (query.includes("ReturnOrder")) {
-      data = { orders_in_progress_by_pk: getOrder ? getOrder() : order };
+    const orderData = orderDatabaseData(query, getOrder ? getOrder() : order);
+    if (orderData) {
+      data = orderData;
     } else if (query.includes("ExistingReturnIdempotency")) {
       data = { return_requests: requests.filter((item) => item.idempotency_key === body.variables.key) };
     } else if (query.includes("ExistingReturnItems")) {
@@ -244,7 +300,7 @@ function refundFixture({
     refund_status: "not_started",
     return_request_items: [{
       id: "dddddddd-1111-4222-8333-444444444444",
-      order_item_index: 0,
+      order_item_id: ORDER_ITEM_ID,
       product_id: "product-1",
       product_name: "Test perfume",
       quantity: itemQuantity,
@@ -277,8 +333,8 @@ function refundFixture({
       let data = {};
       if (query.includes("ReturnRequestById")) {
         data = { return_requests_by_pk: { ...requestRow, return_request_events: [...events] } };
-      } else if (query.includes("ReturnOrder")) {
-        data = { orders_in_progress_by_pk: order };
+      } else if (orderDatabaseData(query, order)) {
+        data = orderDatabaseData(query, order);
       } else if (query.includes("CaptureRefunds")) {
         data = { return_refund_attempts: attempts.filter((item) => item.capture_id === body.variables.captureId && ["pending", "completed", "reconciliation_required"].includes(item.status)) };
       } else if (query.includes("BeginReturnRefund")) {
@@ -367,7 +423,7 @@ test("customer can submit a reason-free withdrawal; duplicate key returns the ex
       orderId: ORDER_ID,
       requestType: "withdrawal",
       description: "",
-      items: [{ itemIndex: 0, quantity: 1 }],
+      items: [{ orderItemId: ORDER_ITEM_ID, quantity: 1 }],
       idempotencyKey: "11111111-1111-4111-8111-111111111111",
     };
     const invoke = () =>
@@ -383,6 +439,11 @@ test("customer can submit a reason-free withdrawal; duplicate key returns the ex
     assert.equal(result.request.request_type, "withdrawal");
     assert.equal(result.request.requested_refund_amount, 20);
     assert.equal(calls.some((call) => call.query.includes("CreateReturnItems")), true);
+    const itemCall = calls.find((call) => call.query.includes("CreateReturnItems"));
+    assert.equal(itemCall.variables.objects[0].order_item_id, ORDER_ITEM_ID);
+    assert.equal("order_item_index" in itemCall.variables.objects[0], false);
+    assert.equal(calls.some((call) => /orders_in_progress/.test(call.query)), false, "returns must not read orders_in_progress");
+    assert.equal(calls.some((call) => /\border_items\(/.test(call.query)), true, "purchased lines come from order_items");
 
     const duplicate = await invoke();
     assert.equal(duplicate.status, 200);
@@ -407,7 +468,7 @@ test("return API rejects foreign orders, unknown line items, excessive quantitie
         body: JSON.stringify({
           orderId: ORDER_ID,
           requestType: "withdrawal",
-          items: [{ itemIndex: 0, quantity: 1 }],
+          items: [{ orderItemId: ORDER_ITEM_ID, quantity: 1 }],
           idempotencyKey: crypto.randomUUID(),
           ...payload,
         }),
@@ -418,8 +479,8 @@ test("return API rejects foreign orders, unknown line items, excessive quantitie
     currentOrder = orderRow({ user_id: "99999999-2222-4333-8444-555555555555" });
     assert.equal((await invoke({})).status, 404);
     currentOrder = orderRow();
-    assert.equal((await invoke({ items: [{ itemIndex: 9, quantity: 1 }] })).status, 400);
-    assert.equal((await invoke({ items: [{ itemIndex: 0, quantity: 3 }] })).status, 400);
+    assert.equal((await invoke({ items: [{ orderItemId: "77777777-1111-4222-8333-999999999999", quantity: 1 }] })).status, 400);
+    assert.equal((await invoke({ items: [{ orderItemId: ORDER_ITEM_ID, quantity: 3 }] })).status, 400);
     currentOrder = orderRow({
       content: {
         ...orderRow().content,
@@ -706,6 +767,35 @@ test("guest return access and legacy order-only admin mutation fail closed", asy
     );
     assert.equal(legacy.status, 410);
     assert.equal(externalCalls, 0);
+  } finally {
+    globalThis.fetch = previousFetch;
+  }
+});
+
+test("admin returns reports the Hasura setup prerequisite when return tables are not tracked", async () => {
+  const env = makeEnv();
+  const adminToken = await signSessionToken(
+    { id: USER_ID, email: "admin@example.test", status: "privileged", roles: ["admin"] },
+    env,
+  );
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    assert.equal(String(url), env.NHOST_GRAPHQL_URL);
+    return new Response(JSON.stringify({
+      errors: [{ message: "field 'return_requests' not found in type: 'query_root'" }],
+    }), { status: 200 });
+  };
+  try {
+    const result = await worker.fetch(new Request(`${BASE}/api/admin/returns/list`, {
+      headers: {
+        cookie: `alwarda_session=${encodeURIComponent(adminToken)}`,
+        Origin: BASE,
+      },
+    }), env, {});
+    assert.equal(result.status, 503);
+    const payload = await result.json();
+    assert.match(payload.error, /003_return_refund_management\.sql/);
+    assert.match(payload.error, /track the return_requests table in Hasura/);
   } finally {
     globalThis.fetch = previousFetch;
   }
