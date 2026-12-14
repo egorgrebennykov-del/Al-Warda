@@ -2,10 +2,10 @@
   "base": "EUR",
   "rates": {
     "EUR": 1,
-    "RON": 5.3496,
+    "RON": 5.3487,
     "HUF": 368.15
   },
-  "lastUpdated": "2026-12-14T18:12:26.510Z",
+  "lastUpdated": "2026-12-14T18:57:47.944Z",
   "currencies": {
     "EUR": {
       "code": "EUR",
@@ -25,14 +25,14 @@
       "nameRu": "Румынский лей",
       "nameEn": "Romanian Leu",
       "nameHu": "Román lej",
-      "rate": 5.3496,
-      "lastSyncRate": 5.3496,
-      "lastChecked": "2026-12-13T17:20:49.481Z",
+      "rate": 5.3487,
+      "lastSyncRate": 5.3487,
+      "lastChecked": "2026-12-14T18:57:47.944Z",
       "decimals": 2,
       "symbolPosition": "after",
-      "latestObservedRate": 5.3491,
-      "observationDate": "2026-12-11",
-      "lastSyncDate": "2026-12-07T13:02:20.698Z"
+      "latestObservedRate": 5.3487,
+      "observationDate": "2026-12-14",
+      "lastSyncDate": "2026-12-14T18:57:47.944Z"
     },
     "HUF": {
       "code": "HUF",
