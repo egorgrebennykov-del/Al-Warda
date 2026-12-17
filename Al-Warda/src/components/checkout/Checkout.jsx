@@ -16,10 +16,12 @@ import {
 } from "../../../utils/auth";
 import { createOrderInProgress } from "../../../utils/orders";
 import {
+  applyCouponsToCart,
   getCouponByCode,
-  redeemCoupon,
+  MAX_COUPONS_PER_ORDER,
   validateCouponForCart,
 } from "../../../utils/coupons";
+import { useUserCoupons } from "../../context/UserCouponsContext";
 import BookImage from "../common/BookImage";
 import decodeHtmlEntities from "../../../utils/decodeHtmlEntities";
 import { useLanguage } from "../../context/languageContext";
@@ -152,11 +154,28 @@ export default function Checkout() {
   const [usePrimaryPhone, setUsePrimaryPhone] = useState(false);
   const [savedPhones, setSavedPhones] = useState([]);
 
-  // Coupon state
+  // Coupon state (supports multiple coupons + auto-applied personal coupons)
+  const { activeCoupons: personalCoupons, refreshCoupons } = useUserCoupons();
   const [couponCodeInput, setCouponCodeInput] = useState("");
-  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [appliedCoupons, setAppliedCoupons] = useState([]);
+  const [dismissedAutoCodes, setDismissedAutoCodes] = useState([]);
   const [couponError, setCouponError] = useState("");
   const [couponValidating, setCouponValidating] = useState(false);
+
+  // Automatically include active personal coupons (unless user explicitly removed them)
+  useEffect(() => {
+    if (!Array.isArray(personalCoupons) || personalCoupons.length === 0) return;
+    setAppliedCoupons((prev) => {
+      const existingCodes = new Set(prev.map((c) => String(c.code || "").toUpperCase()));
+      const dismissed = new Set(dismissedAutoCodes.map((c) => String(c).toUpperCase()));
+      const additions = personalCoupons.filter((c) => {
+        const code = String(c?.code || "").toUpperCase();
+        return code && !existingCodes.has(code) && !dismissed.has(code);
+      });
+      if (additions.length === 0) return prev;
+      return [...prev, ...additions].slice(0, MAX_COUPONS_PER_ORDER);
+    });
+  }, [personalCoupons, dismissedAutoCodes]);
   // Delivery provider, receive mode & verified pickup point (persisted across reload)
   const [savedDeliveryInit] = useState(() => loadSavedDeliveryState());
   const [deliveryCountryOverride, setDeliveryCountryOverride] = useState(
@@ -656,17 +675,18 @@ export default function Checkout() {
     }
   };
 
-  // Validate coupon against current cart & address state
-  const couponValidation = useMemo(() => {
-    if (!appliedCoupon) return null;
-    return validateCouponForCart({
-      coupon: appliedCoupon,
+  // Validate all applied coupons against current cart & address state
+  const couponResult = useMemo(() => {
+    return applyCouponsToCart({
+      coupons: appliedCoupons,
       itemsSubtotal,
       shippingCost: baseShippingCost,
       user,
       language,
     });
-  }, [appliedCoupon, itemsSubtotal, baseShippingCost, user, language]);
+  }, [appliedCoupons, itemsSubtotal, baseShippingCost, user, language]);
+
+  const appliedCoupon = couponResult.applied[0]?.coupon || null;
 
   if (!loggedIn) {
     return (
@@ -688,32 +708,35 @@ export default function Checkout() {
     );
   }
 
-  const isTestOneCent = Boolean(
-    couponValidation?.valid && couponValidation?.isTestOneCent,
-  );
-  const isFreeShipping = Boolean(
-    couponValidation?.valid && couponValidation?.isFreeShipping,
-  );
-  const effectiveShipping = isFreeShipping || isTestOneCent ? 0 : baseShippingCost;
-  const couponDeduction = couponValidation?.valid
-    ? couponValidation.deduction || 0
-    : 0;
+  const isTestOneCent = Boolean(couponResult.isTestOneCent);
+  const isFreeShipping = Boolean(couponResult.isFreeShipping);
+  const effectiveShipping = couponResult.effectiveShipping;
+  const couponDeduction = couponResult.discount || 0;
 
   // The actual final total:
   // If privileged TEST coupon, final total is €0.01.
   // If free shipping, base shipping is waived (effectiveShipping = 0).
-  // If percent/fixed, couponDeduction is subtracted from items total.
-  const finalTotal = isTestOneCent
-    ? 0.01
-    : Math.max(
-        0,
-        itemsSubtotal + effectiveShipping - (isFreeShipping ? 0 : couponDeduction),
-      );
+  // Otherwise, all active coupons are subtracted sequentially.
+  const finalTotal = isTestOneCent ? 0.01 : couponResult.finalTotal;
 
   const handleApplyCoupon = async (e) => {
     if (e) e.preventDefault();
     const code = couponCodeInput.trim().toUpperCase();
     if (!code) return;
+
+    if (appliedCoupons.some((c) => String(c.code || "").toUpperCase() === code)) {
+      setCouponCodeInput("");
+      setCouponError("");
+      return;
+    }
+    if (appliedCoupons.length >= MAX_COUPONS_PER_ORDER) {
+      setCouponError(
+        language === "ru"
+          ? `Максимум ${MAX_COUPONS_PER_ORDER} купонов в одном заказе`
+          : `Maximum ${MAX_COUPONS_PER_ORDER} coupons per order`,
+      );
+      return;
+    }
 
     setCouponError("");
     setCouponValidating(true);
@@ -721,34 +744,40 @@ export default function Checkout() {
       const coupon = await getCouponByCode(code);
       if (!coupon) {
         setCouponError(t("checkout.couponErrorNotFound"));
-        setAppliedCoupon(null);
         return;
       }
-      const val = validateCouponForCart({
-        coupon,
+      const nextList = [...appliedCoupons, coupon];
+      const nextResult = applyCouponsToCart({
+        coupons: nextList,
         itemsSubtotal,
         shippingCost: baseShippingCost,
         user,
         language,
       });
-      if (!val.valid) {
-        setCouponError(val.error || t("checkout.couponErrorNotFound"));
-        setAppliedCoupon(null);
+      const errForThis = nextResult.errors.find((er) => er.code === coupon.code);
+      if (errForThis) {
+        setCouponError(errForThis.error || t("checkout.couponErrorNotFound"));
         return;
       }
-      setAppliedCoupon(coupon);
+      setAppliedCoupons(nextList);
+      setDismissedAutoCodes((prev) => prev.filter((c) => c !== code));
+      setCouponCodeInput("");
       setCouponError("");
     } catch (err) {
       setCouponError(err.message || t("checkout.couponErrorNotFound"));
-      setAppliedCoupon(null);
     } finally {
       setCouponValidating(false);
     }
   };
 
-  const handleRemoveCoupon = () => {
-    setAppliedCoupon(null);
-    setCouponCodeInput("");
+  const handleRemoveCoupon = (codeToRemove) => {
+    const clean = String(codeToRemove || "").trim().toUpperCase();
+    setAppliedCoupons((prev) =>
+      prev.filter((c) => String(c.code || "").trim().toUpperCase() !== clean),
+    );
+    if (clean) {
+      setDismissedAutoCodes((prev) => (prev.includes(clean) ? prev : [...prev, clean]));
+    }
     setCouponError("");
   };
 
@@ -958,11 +987,13 @@ export default function Checkout() {
           consents: recordedConsents,
           idempotencyKey: attemptKey,
           coupon: appliedCoupon ? { code: appliedCoupon.code } : null,
+          coupons: couponResult.applied.map((a) => ({ code: a.code })),
         });
       }
 
       // Clear cart & persisted delivery selection only after server confirms order creation
       await clearCart(user?.id);
+      refreshCoupons();
       try {
         window.sessionStorage.removeItem(DELIVERY_STORAGE_KEY);
       } catch {}
@@ -1239,7 +1270,16 @@ export default function Checkout() {
                     {t("checkout.subtotal")}
                   </span>
                   <strong className="checkout__subtotal-value">
-                    {formatPrice(itemsSubtotal, "EUR", language)}
+                    {couponDeduction > 0 ? (
+                      <>
+                        <span style={{ textDecoration: "line-through", opacity: 0.6, marginRight: "0.45rem", fontSize: "0.88em" }}>
+                          {formatPrice(itemsSubtotal, "EUR", language)}
+                        </span>
+                        {formatPrice(Math.max(0, itemsSubtotal - couponDeduction), "EUR", language)}
+                      </>
+                    ) : (
+                      formatPrice(itemsSubtotal, "EUR", language)
+                    )}
                   </strong>
                 </div>
                 <button
@@ -1784,10 +1824,10 @@ export default function Checkout() {
                     </span>
                   </div>
 
-                  {couponValidation?.valid && !isFreeShipping && couponDeduction > 0 && (
+                  {couponDeduction > 0 && (
                     <div className="checkout__summary-row checkout__summary-row--discount">
                       <span className="checkout__discount-label">
-                        <i className="ri-coupon-3-line" /> {t("checkout.couponDiscount")} ({appliedCoupon.code})
+                        <i className="ri-coupon-3-line" /> {t("checkout.couponDiscount")} ({couponResult.applied.map((a) => a.code).join(", ")})
                       </span>
                       <span className="checkout__discount-val">
                         -{formatPrice(couponDeduction, "EUR", language)}
@@ -1809,60 +1849,65 @@ export default function Checkout() {
                       {t("checkout.couponTitle")}
                     </label>
 
-                    {!appliedCoupon ? (
-                      <div className="checkout__coupon-form">
-                        <input
-                          id="checkoutCouponInput"
-                          type="text"
-                          className="checkout__coupon-input"
-                          placeholder={t("checkout.couponPlaceholder")}
-                          value={couponCodeInput}
-                          onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter") {
-                              e.preventDefault();
-                              handleApplyCoupon(e);
-                            }
-                          }}
-                          disabled={couponValidating}
-                          autoComplete="off"
-                          spellCheck="false"
-                        />
-                        <button
-                          type="button"
-                          className="button checkout__coupon-apply-btn"
-                          onClick={handleApplyCoupon}
-                          disabled={!couponCodeInput.trim() || couponValidating}
-                        >
-                          {couponValidating ? "..." : t("checkout.couponApply")}
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="checkout__coupon-active-badge">
-                        <div className="checkout__coupon-active-left">
-                          <span className="checkout__coupon-code-pill">
-                            <i className="ri-coupon-3-fill" /> {appliedCoupon.code}
-                          </span>
-                          {appliedCoupon.name && (
-                            <span className="checkout__coupon-name-text">
-                              {appliedCoupon.name}
-                            </span>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          className="checkout__coupon-remove-btn"
-                          onClick={handleRemoveCoupon}
-                          title={t("checkout.couponRemove")}
-                        >
-                          <i className="ri-close-line" />
-                          <span>{t("checkout.couponRemove")}</span>
-                        </button>
+                    <div className="checkout__coupon-form">
+                      <input
+                        id="checkoutCouponInput"
+                        type="text"
+                        className="checkout__coupon-input"
+                        placeholder={t("checkout.couponPlaceholder")}
+                        value={couponCodeInput}
+                        onChange={(e) => setCouponCodeInput(e.target.value.toUpperCase())}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleApplyCoupon(e);
+                          }
+                        }}
+                        disabled={couponValidating}
+                        autoComplete="off"
+                        spellCheck="false"
+                      />
+                      <button
+                        type="button"
+                        className="button checkout__coupon-apply-btn"
+                        onClick={handleApplyCoupon}
+                        disabled={!couponCodeInput.trim() || couponValidating}
+                      >
+                        {couponValidating ? "..." : t("checkout.couponApply")}
+                      </button>
+                    </div>
+
+                    {couponResult.applied.length > 0 && (
+                      <div className="checkout__coupon-list">
+                        {couponResult.applied.map((item) => (
+                          <div key={item.code} className="checkout__coupon-active-badge">
+                            <div className="checkout__coupon-active-left">
+                              <span className="checkout__coupon-code-pill">
+                                <i className="ri-coupon-3-fill" /> {item.code}
+                              </span>
+                              <span className="checkout__coupon-name-text">
+                                {item.isFreeShipping
+                                  ? `-${formatPrice(hasValidAddress ? baseShippingCost : 5.0, "EUR", language)} (${t("checkout.couponFreeShipping")})`
+                                  : `${item.coupon?.name ? `${item.coupon.name} · ` : ""}-${formatPrice(item.deduction, "EUR", language)}`}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              className="checkout__coupon-remove-btn"
+                              onClick={() => handleRemoveCoupon(item.code)}
+                              title={t("checkout.couponRemove")}
+                              aria-label={`${t("checkout.couponRemove")} ${item.code}`}
+                            >
+                              <i className="ri-close-line" />
+                              <span>{t("checkout.couponRemove")}</span>
+                            </button>
+                          </div>
+                        ))}
                       </div>
                     )}
 
-                    {/* Deduction notice: Underneath the input / active coupon */}
-                    {appliedCoupon && couponValidation?.valid && (
+                    {/* Total coupon deduction summary */}
+                    {couponResult.applied.length > 0 && (
                       <div className="checkout__coupon-deduction-msg">
                         <i className="ri-discount-percent-fill" />
                         <div className="checkout__coupon-deduction-content">
@@ -1870,9 +1915,9 @@ export default function Checkout() {
                             {t("checkout.couponDeduction")}
                           </span>
                           <strong className="checkout__coupon-deduction-amount">
-                            {isFreeShipping
+                            {isFreeShipping && couponDeduction === 0
                               ? `-${formatPrice(hasValidAddress ? baseShippingCost : 5.0, "EUR", language)} (${t("checkout.couponFreeShipping")})`
-                              : `-${formatPrice(couponDeduction, "EUR", language)}${couponValidation.applyWithShipping ? ` (${t("checkout.withShipping")})` : ""}`}
+                              : `-${formatPrice(couponDeduction, "EUR", language)}`}
                           </strong>
                         </div>
                       </div>
@@ -1894,10 +1939,7 @@ export default function Checkout() {
                           ? 0.01
                           : hasValidAddress
                             ? finalTotal
-                            : Math.max(
-                                0,
-                                itemsSubtotal - (isFreeShipping ? 0 : couponDeduction),
-                              ),
+                            : Math.max(0, itemsSubtotal - couponDeduction),
                         "EUR",
                         language,
                       )}
@@ -2052,7 +2094,8 @@ export default function Checkout() {
                           address: resolvedOrderAddr,
                           deliveryMethodId: activeQuote?.methodId || deliveryMethodId || "",
                           deliverySelection,
-                          couponCode: appliedCoupon?.code || null,
+                          couponCode: couponResult.applied[0]?.code || null,
+                          couponCodes: couponResult.applied.map((a) => a.code),
                           idempotencyKey: attemptKey,
                           testMode: isAdminTestMode,
                           locale: language,
@@ -2064,6 +2107,7 @@ export default function Checkout() {
                       }}
                       onPaymentCaptured={async (capturedOrder) => {
                         await clearCart(user?.id);
+                        refreshCoupons();
                         try {
                           window.sessionStorage.removeItem(DELIVERY_STORAGE_KEY);
                         } catch {}

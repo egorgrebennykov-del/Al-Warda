@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter } from "react-router";
 import App from "./App.jsx";
 import { AuthProvider } from "./context/AuthContext";
+import { UserCouponsProvider } from "./context/UserCouponsContext";
 import { FavoritesProvider } from "./context/FavoritesContext";
 import SearchCacheProvider from "./context/SearchCacheProvider";
 import LanguageProvider, { getInitialLanguage } from "./context/LanguageProvider";
@@ -22,17 +23,19 @@ async function bootstrap() {
   createRoot(document.getElementById("root")).render(
     <BrowserRouter>
       <AuthProvider>
-        <LanguageProvider initialLanguage={initialLanguage} initialDict={initialDict}>
-          <FavoritesProvider>
-            <CurrencyProvider>
-              <SearchCacheProvider>
-                <ConfirmProvider>
-                  <App />
-                </ConfirmProvider>
-              </SearchCacheProvider>
-            </CurrencyProvider>
-          </FavoritesProvider>
-        </LanguageProvider>
+        <UserCouponsProvider>
+          <LanguageProvider initialLanguage={initialLanguage} initialDict={initialDict}>
+            <FavoritesProvider>
+              <CurrencyProvider>
+                <SearchCacheProvider>
+                  <ConfirmProvider>
+                    <App />
+                  </ConfirmProvider>
+                </SearchCacheProvider>
+              </CurrencyProvider>
+            </FavoritesProvider>
+          </LanguageProvider>
+        </UserCouponsProvider>
       </AuthProvider>
     </BrowserRouter>,
   );

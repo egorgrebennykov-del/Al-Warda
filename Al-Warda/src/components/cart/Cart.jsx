@@ -14,6 +14,7 @@ import {
 import { useLanguage } from "../../context/languageContext";
 import { useCurrency } from "../../context/currencyContext";
 import { useAuth } from "../../context/AuthContext";
+import CouponPrice from "../common/CouponPrice";
 import "./Cart.css";
 
 function formatPerfumeCount(count, language = "ru") {
@@ -255,11 +256,11 @@ export default function Cart() {
 
                   <div className="cart__price-block">
                     <strong className="cart__price">
-                      {unavailable ? outOfStockLabel : formatPrice(unitPrice * quantity)}
+                      {unavailable ? outOfStockLabel : <CouponPrice price={unitPrice * quantity} />}
                     </strong>
                     {!unavailable && quantity > 1 && (
                       <small className="cart__unit-price">
-                        {formatPrice(unitPrice)} {t("cart.eachItem")}
+                        <CouponPrice price={unitPrice} showBadge={false} /> {t("cart.eachItem")}
                       </small>
                     )}
                   </div>
@@ -273,7 +274,7 @@ export default function Cart() {
                   {t("cart.totalAmount")}
                 </span>
                 <strong className="cart__summary-amount">
-                  {formatPrice(totalPrice)}
+                  <CouponPrice price={totalPrice} />
                 </strong>
               </div>
               {availableItems.length > 0 ? (

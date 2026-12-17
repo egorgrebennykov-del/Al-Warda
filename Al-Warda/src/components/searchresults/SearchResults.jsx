@@ -1,5 +1,6 @@
 import { useEffect, useState, useRef, useCallback, useMemo } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
+import CouponPrice from "../common/CouponPrice";
 import {
   getPerfumes,
   getPerfumeUrl,
@@ -459,7 +460,7 @@ export default function SearchResults() {
                       )}
                     </p>
                     <div className="warda-perfume-card__price">
-                      <span>{formatPrice(displayPrice)}</span>
+                      <CouponPrice price={displayPrice} />
                       <QogitaPriceBadge perfume={perfume} variant="card" />
                     </div>
                   </div>

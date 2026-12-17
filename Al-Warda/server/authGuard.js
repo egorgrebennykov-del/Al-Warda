@@ -77,7 +77,7 @@ export function getSessionSecret(env) {
   return configured || null;
 }
 
-function toBase64Url(bytes) {
+export function toBase64Url(bytes) {
   let binary = "";
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
   for (let i = 0; i < arr.length; i++) {
@@ -86,7 +86,7 @@ function toBase64Url(bytes) {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-function fromBase64Url(str) {
+export function fromBase64Url(str) {
   const padded = str.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((str.length + 3) % 4);
   const binary = atob(padded);
   const out = new Uint8Array(binary.length);
@@ -96,7 +96,7 @@ function fromBase64Url(str) {
   return out;
 }
 
-async function hmacSha256(secret, data) {
+export async function hmacSha256(secret, data) {
   const enc = new TextEncoder();
   const key = await crypto.subtle.importKey(
     "raw",
@@ -109,7 +109,7 @@ async function hmacSha256(secret, data) {
   return toBase64Url(new Uint8Array(sig));
 }
 
-function timingSafeEqual(a, b) {
+export function timingSafeEqual(a, b) {
   if (typeof a !== "string" || typeof b !== "string" || a.length !== b.length) {
     return false;
   }

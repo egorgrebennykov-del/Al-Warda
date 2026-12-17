@@ -38,6 +38,11 @@
   - **Returns launch gates**: `Al-Warda/migrations/003_return_refund_management.sql` is manual-only; do not apply without owner approval and staging verification. Hasura tracking/relationships and private R2 bucket/binding are manual prerequisites. Bulgarian/EU counsel must review online withdrawal, the 24 September 2026 Bulgarian effective-date interpretation, return costs, statutory refund deadlines, shipping reimbursement, and defect remedies before production. Existing legal text is not proof of legal clearance.
 - **Keep `AGENTS.md` Up to Date**:
   - Whenever you make important changes to architecture, pipelines, visual stage rules, catalog filtering, admin workflows, API endpoints, or safety/business rules, you **MUST** update `AGENTS.md` in the same task so future agents always have accurate instructions.
+- **Fortune Wheel & Personal Coupons (`FortuneWheel.jsx`, `UserCouponsContext.jsx`, `MyCoupons.jsx`, `server/promoCouponsService.js`, `utils/fortuneWheel.js`, `utils/coupons.js`)**:
+  - Unregistered visitors see the **Al-Warda Golden Fortune** wheel modal (`11` segments: `5x -10%`, `3x -15%`, `2x -20%`, `1x -25%`). Spinning calls `POST /api/promo/wheel/spin`, which signs an HMAC spin token (`alwarda_wheel_spin` HttpOnly cookie + `localStorage`).
+  - On registration (`POST /api/auth/register`, `GET /api/auth/google/callback`, or fallback `POST /api/promo/wheel/claim`), the user receives a single-use personal coupon valid for **72 hours** (`WHEEL_COUPON_TTL_HOURS = 72`, `target.userIds = [userId]`).
+  - Authenticated users view their personal coupons with a live countdown timer on `/coupons` (`MyCoupons.jsx`, linked from the profile dropdown in `Header.jsx`, backed by `GET /api/my/coupons`).
+  - Active personal percent coupons automatically adjust displayed store prices via `<CouponPrice />` (showing the crossed-out original price, discounted price, and `"Купоны применены"` badge) and are automatically pre-applied in `Checkout.jsx` (with individual remove buttons that recalculate totals immediately) and validated/redeemed server-side via `applyCouponsToCart` / `resolveAndValidateOrderCoupons` / `redeemAppliedCoupons`.
 
 ---
 

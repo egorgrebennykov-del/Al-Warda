@@ -495,6 +495,15 @@ export async function register({
   const normGender = String(gender || "").trim().toLowerCase();
   const safeGender = normGender === "male" || normGender === "female" ? normGender : null;
 
+  let wheelSpinToken = null;
+  try {
+    const rawSpin = window?.localStorage?.getItem("alwarda_wheel_spin_result");
+    if (rawSpin) {
+      const parsed = JSON.parse(rawSpin);
+      if (parsed?.spinToken) wheelSpinToken = String(parsed.spinToken);
+    }
+  } catch {}
+
   const response = await fetch("/api/auth/register", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -506,6 +515,7 @@ export async function register({
       password,
       phone: phone && phone.trim() ? phone.trim() : "",
       gender: safeGender,
+      ...(wheelSpinToken ? { wheelSpinToken } : {}),
     }),
   });
   const payload = await response.json().catch(() => null);
@@ -515,6 +525,11 @@ export async function register({
   if (!response.ok || !payload?.user) {
     throw new Error(payload?.error || "Could not create the account");
   }
+  try {
+    if (wheelSpinToken) {
+      window?.localStorage?.removeItem("alwarda_wheel_spin_result");
+    }
+  } catch {}
   setUserCookie(payload.user);
   return payload.user;
 }

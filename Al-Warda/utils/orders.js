@@ -64,10 +64,16 @@ export async function createOrderInProgress({
   deliveryMethodId = "",
   deliverySelection = null,
   coupon = null,
+  coupons = null,
   paymentMethod = ORDER_PAYMENT_METHODS.CASH_ON_DELIVERY,
   consents = null,
   idempotencyKey = null,
 }) {
+  const couponCodes = Array.isArray(coupons)
+    ? coupons.map((c) => (typeof c === "string" ? c : c?.code)).filter(Boolean)
+    : coupon?.code
+      ? [coupon.code]
+      : [];
   // Exclusive server-side order creation path: frontend never determines prices, totals, or payment status.
   const response = await fetch("/api/orders", {
     method: "POST",
@@ -88,7 +94,8 @@ export async function createOrderInProgress({
       address,
       deliveryMethodId,
       deliverySelection: deliverySelection || null,
-      couponCode: coupon?.code || null,
+      couponCode: couponCodes[0] || null,
+      couponCodes,
       paymentMethod,
       consents: consents || null,
       idempotencyKey: idempotencyKey || null,

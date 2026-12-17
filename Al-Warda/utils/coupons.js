@@ -299,6 +299,173 @@ export function validateCouponForCart({
   };
 }
 
+export const MAX_COUPONS_PER_ORDER = 5;
+
+function roundMoney(value) {
+  return Math.round((Number(value) || 0) * 100) / 100;
+}
+
+export function normalizeCouponCodes(codes = [], singleCode = null) {
+  const list = [];
+  const push = (raw) => {
+    const clean = String(raw || "").trim().toUpperCase();
+    if (clean && clean.length <= 64 && !list.includes(clean)) list.push(clean);
+  };
+  if (Array.isArray(codes)) codes.forEach(push);
+  if (singleCode) push(singleCode);
+  return list.slice(0, MAX_COUPONS_PER_ORDER);
+}
+
+/**
+ * Applies several coupons to one order (used identically by Checkout.jsx and the Worker).
+ * Order of application: regular promo codes -> personal coupons -> free shipping.
+ * Percent coupons are applied sequentially on the remaining amount.
+ * The privileged TEST coupon is exclusive (total becomes €0.01).
+ *
+ * Returns {
+ *   applied: [{ coupon, code, deduction, isFreeShipping, isTestOneCent, discountDescription, applyWithShipping }],
+ *   errors: [{ code, error }],
+ *   discount,          // money discount (excluding waived shipping)
+ *   shippingWaived,    // shipping amount removed by free-shipping / TEST coupons
+ *   effectiveShipping, // shipping charged after coupons
+ *   itemsAfterDiscount,
+ *   finalTotal,
+ *   isFreeShipping, isTestOneCent
+ * }
+ */
+export function applyCouponsToCart({
+  coupons = [],
+  itemsSubtotal = 0,
+  shippingCost = 0,
+  user = null,
+  language = "ru",
+}) {
+  const subtotal = roundMoney(itemsSubtotal);
+  const shipping = roundMoney(shippingCost);
+  const errors = [];
+  const applied = [];
+  const seen = new Set();
+  const unique = [];
+  for (const c of Array.isArray(coupons) ? coupons : []) {
+    const code = String(c?.code || "").trim().toUpperCase();
+    if (!c || !code || seen.has(code)) continue;
+    seen.add(code);
+    unique.push(c);
+  }
+
+  const base = {
+    applied,
+    errors,
+    discount: 0,
+    shippingWaived: 0,
+    effectiveShipping: shipping,
+    itemsAfterDiscount: subtotal,
+    finalTotal: roundMoney(subtotal + shipping),
+    isFreeShipping: false,
+    isTestOneCent: false,
+  };
+  if (unique.length === 0) return base;
+
+  // Exclusive privileged TEST coupon
+  for (const coupon of unique) {
+    const v = validateCouponForCart({ coupon, itemsSubtotal: subtotal, shippingCost: shipping, user, language });
+    if (v.valid && v.isTestOneCent) {
+      const discount = roundMoney(Math.max(0, subtotal - 0.01));
+      applied.push({
+        coupon,
+        code: coupon.code,
+        deduction: discount,
+        isFreeShipping: false,
+        isTestOneCent: true,
+        applyWithShipping: true,
+        discountDescription: v.discountDescription,
+      });
+      return {
+        ...base,
+        discount,
+        shippingWaived: shipping,
+        effectiveShipping: 0,
+        itemsAfterDiscount: 0.01,
+        finalTotal: 0.01,
+        isTestOneCent: true,
+      };
+    }
+  }
+
+  const rank = (c) => {
+    const type = c?.action?.type;
+    if (type === "free_shipping") return 2;
+    return c?.action?.personal === true ? 1 : 0;
+  };
+  const ordered = unique
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => rank(a.c) - rank(b.c) || a.i - b.i)
+    .map((x) => x.c);
+
+  let remainingItems = subtotal;
+  let remainingShipping = shipping;
+  let discount = 0;
+  let shippingWaived = 0;
+  let isFreeShipping = false;
+
+  for (const coupon of ordered) {
+    const v = validateCouponForCart({
+      coupon,
+      itemsSubtotal: remainingItems,
+      shippingCost: remainingShipping,
+      user,
+      language,
+    });
+    if (!v.valid) {
+      errors.push({ code: coupon.code, error: v.error || "Invalid coupon" });
+      continue;
+    }
+    if (v.isTestOneCent) continue;
+    if (v.isFreeShipping) {
+      const waived = roundMoney(remainingShipping);
+      shippingWaived = roundMoney(shippingWaived + waived);
+      remainingShipping = 0;
+      isFreeShipping = true;
+      applied.push({
+        coupon,
+        code: coupon.code,
+        deduction: waived,
+        isFreeShipping: true,
+        isTestOneCent: false,
+        applyWithShipping: false,
+        discountDescription: v.discountDescription,
+      });
+      continue;
+    }
+    const d = roundMoney(Math.min(Number(v.deduction) || 0, remainingItems + remainingShipping));
+    const fromItems = Math.min(d, remainingItems);
+    const fromShipping = Math.min(roundMoney(d - fromItems), remainingShipping);
+    remainingItems = roundMoney(remainingItems - fromItems);
+    remainingShipping = roundMoney(remainingShipping - fromShipping);
+    discount = roundMoney(discount + fromItems + fromShipping);
+    applied.push({
+      coupon,
+      code: coupon.code,
+      deduction: roundMoney(fromItems + fromShipping),
+      isFreeShipping: false,
+      isTestOneCent: false,
+      applyWithShipping: Boolean(v.applyWithShipping),
+      discountDescription: v.discountDescription,
+    });
+  }
+
+  const effectiveShipping = roundMoney(shipping - shippingWaived);
+  return {
+    ...base,
+    discount,
+    shippingWaived,
+    effectiveShipping,
+    itemsAfterDiscount: remainingItems,
+    finalTotal: roundMoney(Math.max(0, subtotal + effectiveShipping - discount)),
+    isFreeShipping,
+  };
+}
+
 /**
  * Increment coupon usage count and record user ID in Supabase.
  */

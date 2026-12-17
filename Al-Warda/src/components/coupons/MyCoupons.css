@@ -1,0 +1,183 @@
+.my-coupons {
+  padding-top: 6.5rem;
+  padding-bottom: 4rem;
+  min-height: 70vh;
+}
+
+.my-coupons__header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 2rem;
+  padding-bottom: 1.25rem;
+  border-bottom: 1px solid rgba(212, 175, 55, 0.22);
+}
+
+.my-coupons__title {
+  margin: 0 0 0.35rem;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: clamp(1.5rem, 3.2vw, 2.1rem);
+  color: #f4d88a;
+}
+
+.my-coupons__subtitle {
+  margin: 0;
+  color: rgba(235, 224, 200, 0.78);
+  font-size: 0.94rem;
+}
+
+.my-coupons__empty {
+  padding: 2.5rem 1.5rem;
+  border-radius: 16px;
+  border: 1px dashed rgba(212, 175, 55, 0.32);
+  background: rgba(18, 14, 10, 0.65);
+  text-align: center;
+  color: rgba(235, 224, 200, 0.8);
+}
+
+.my-coupons__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: 1.25rem;
+}
+
+.my-coupons__card {
+  position: relative;
+  padding: 1.3rem 1.25rem;
+  border-radius: 16px;
+  background: linear-gradient(155deg, rgba(36, 26, 15, 0.92), rgba(14, 11, 8, 0.96));
+  border: 1px solid rgba(212, 175, 55, 0.42);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.my-coupons__card--inactive {
+  opacity: 0.62;
+  border-color: rgba(212, 175, 55, 0.18);
+}
+
+.my-coupons__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.my-coupons__discount {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 1.55rem;
+  font-weight: 800;
+  color: #ffd700;
+}
+
+.my-coupons__status {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+}
+
+.my-coupons__status--active {
+  background: rgba(46, 160, 67, 0.18);
+  border: 1px solid rgba(72, 209, 102, 0.45);
+  color: #7ee787;
+}
+
+.my-coupons__status--used {
+  background: rgba(160, 140, 110, 0.16);
+  border: 1px solid rgba(180, 165, 140, 0.35);
+  color: #cfc4b0;
+}
+
+.my-coupons__status--expired {
+  background: rgba(210, 65, 65, 0.16);
+  border: 1px solid rgba(255, 110, 110, 0.4);
+  color: #ff9c9c;
+}
+
+.my-coupons__name {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #f6ecd6;
+}
+
+.my-coupons__code-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 10px;
+  background: rgba(8, 6, 4, 0.8);
+  border: 1px dashed rgba(212, 175, 55, 0.45);
+}
+
+.my-coupons__code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.96rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #ffe28a;
+}
+
+.my-coupons__copy-btn {
+  padding: 0.3rem 0.65rem;
+  border-radius: 6px;
+  border: 1px solid rgba(212, 175, 55, 0.4);
+  background: rgba(212, 175, 55, 0.14);
+  color: #f5df9c;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.my-coupons__copy-btn:hover {
+  background: rgba(212, 175, 55, 0.28);
+}
+
+.my-coupons__timer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.5rem 0.75rem;
+  border-radius: 10px;
+  background: rgba(212, 175, 55, 0.1);
+  border: 1px solid rgba(212, 175, 55, 0.25);
+  font-size: 0.84rem;
+  color: #eedbb2;
+}
+
+.my-coupons__timer-val {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 700;
+  color: #ffd700;
+}
+
+.my-coupons__note {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: rgba(235, 224, 200, 0.72);
+}
+
+.my-coupons__cta {
+  margin-top: 0.25rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.6rem 1rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ecc55d, #c69628);
+  color: #161006;
+  font-weight: 700;
+  font-size: 0.86rem;
+  text-decoration: none;
+}

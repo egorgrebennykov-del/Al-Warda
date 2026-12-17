@@ -527,6 +527,12 @@
 }
 
 /* Coupon Box (Directly above "Итого к оплате") */
+.checkout__coupon-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
 .checkout__coupon-box {
   margin: 0.75rem 0 0.5rem 0;
   padding: 0.9rem;

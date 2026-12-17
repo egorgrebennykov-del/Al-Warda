@@ -14,6 +14,7 @@ import { useLanguage } from "../../context/languageContext";
 import { useCurrency } from "../../context/currencyContext";
 import { getLocalizedCategory, formatVolume } from "../../utils/localization";
 import { OrnateCard, SectionDivider } from "../common/OrnateCard";
+import CouponPrice from "../common/CouponPrice";
 import LargeAnnouncementRoulette from "../announcements/LargeAnnouncementRoulette";
 import { fetchActiveAnnouncements } from "../../../utils/announcements";
 import PerfumeCardMedia from "../common/PerfumeCardMedia";
@@ -367,7 +368,7 @@ export default function Home() {
             )}
           </p>
           <div className="warda-perfume-card__price">
-            <span>{formatPrice(displayPrice)}</span>
+            <CouponPrice price={displayPrice} />
             <QogitaPriceBadge perfume={perfume} variant="card" />
           </div>
         </div>

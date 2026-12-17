@@ -13,6 +13,7 @@ import Home from "./components/home/Home";
 import SmallAnnouncements from "./components/announcements/SmallAnnouncements";
 import CookieConsent from "./components/legal/CookieConsent";
 import GenderPromptModal from "./components/common/GenderPromptModal";
+import FortuneWheel from "./components/wheel/FortuneWheel";
 import { initConsentAwareTracking, trackPageView } from "./utils/tracking";
 import { captureUtmFromSearch } from "./utils/utmAttribution";
 import CriticalIcon from "./components/common/CriticalIcon";
@@ -74,6 +75,7 @@ const loadCheckout = () => import("./components/checkout/Checkout");
 const loadSearchResults = () => import("./components/searchresults/SearchResults");
 const loadBookDetails = () => import("./components/bookdetails/BookDetails");
 const loadProfile = () => import("./components/profile/Profile");
+const loadMyCoupons = () => import("./components/coupons/MyCoupons");
 const loadOrders = () => import("./components/orders/Orders");
 const loadReturnsCenter = () => import("./components/orders/ReturnsCenter");
 const loadPrivileged = () => import("./components/privileged/Privileged");
@@ -184,6 +186,7 @@ const Checkout = lazyWithRetry(loadCheckout);
 const SearchResults = lazyWithRetry(loadSearchResults);
 const BookDetails = lazyWithRetry(loadBookDetails);
 const Profile = lazyWithRetry(loadProfile);
+const MyCoupons = lazyWithRetry(loadMyCoupons);
 const Orders = lazyWithRetry(loadOrders);
 const ReturnsCenter = lazyWithRetry(loadReturnsCenter);
 const Privileged = lazyWithRetry(loadPrivileged);
@@ -583,6 +586,14 @@ function App() {
             }
           />
           <Route
+            path="/coupons"
+            element={
+              <PrivateRoute>
+                <MyCoupons />
+              </PrivateRoute>
+            }
+          />
+          <Route
             path="/orders"
             element={
               <PrivateRoute>
@@ -720,6 +731,7 @@ function App() {
 
       <main className="main"></main>
       <DeferredWardaAssistant />
+      <FortuneWheel />
       <GenderPromptModal />
       <CookieConsent />
       <Footer />

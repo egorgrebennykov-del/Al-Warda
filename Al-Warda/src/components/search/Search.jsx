@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
+import CouponPrice from "../common/CouponPrice";
 import { useLanguage } from "../../context/languageContext";
 import { useCurrency } from "../../context/currencyContext";
 import {
@@ -247,7 +248,7 @@ export default function Search({ show, onClose }) {
                       <span className="search__card-brand">{p.brand || "Al-Warda"}</span>
                       <h4 className="search__card-title">{p.name}</h4>
                       <p className="search__card-notes">{p.notesSummary}</p>
-                      <div className="search__card-price">{formatPrice(p.price)}</div>
+                      <div className="search__card-price"><CouponPrice price={p.price} /></div>
                     </div>
 
                     {/* Action Button */}

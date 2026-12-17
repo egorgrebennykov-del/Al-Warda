@@ -1,0 +1,314 @@
+.warda-wheel-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(6, 4, 3, 0.72);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
+  animation: wardaWheelFadeIn 0.35s ease-out;
+}
+
+@keyframes wardaWheelFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.warda-wheel-modal {
+  position: relative;
+  width: 100%;
+  max-width: 470px;
+  max-height: 94vh;
+  overflow-y: auto;
+  padding: 1.85rem 1.4rem 1.55rem;
+  border-radius: 22px;
+  background: radial-gradient(circle at 50% 0%, rgba(56, 38, 16, 0.96), rgba(14, 10, 7, 0.97) 70%);
+  border: 1px solid rgba(212, 175, 55, 0.45);
+  box-shadow:
+    0 24px 70px rgba(0, 0, 0, 0.85),
+    0 0 45px rgba(212, 175, 55, 0.18),
+    inset 0 1px 0 rgba(255, 232, 166, 0.22);
+  color: #f7eedb;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.warda-wheel-close {
+  position: absolute;
+  top: 0.85rem;
+  right: 0.85rem;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(212, 175, 55, 0.35);
+  background: rgba(20, 15, 10, 0.75);
+  color: #f5deb3;
+  font-size: 1.35rem;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: transform 0.2s ease, background 0.2s ease, border-color 0.2s ease;
+  z-index: 5;
+}
+
+.warda-wheel-close:hover {
+  background: rgba(212, 175, 55, 0.2);
+  border-color: #ffd700;
+  transform: rotate(90deg);
+}
+
+.warda-wheel-banner {
+  padding: 0 1.8rem;
+}
+
+.warda-wheel-badge {
+  display: inline-block;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(212, 175, 55, 0.2), rgba(255, 215, 0, 0.32), rgba(212, 175, 55, 0.2));
+  border: 1px solid rgba(255, 215, 0, 0.5);
+  color: #ffe28a;
+  margin-bottom: 0.45rem;
+}
+
+.warda-wheel-title {
+  margin: 0;
+  font-family: "Cinzel", Georgia, serif;
+  font-size: clamp(1.28rem, 3.8vw, 1.65rem);
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  line-height: 1.18;
+  background: linear-gradient(120deg, #fff2bf 0%, #ffd700 35%, #ffb700 65%, #fff5cc 100%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 10px rgba(255, 200, 50, 0.35));
+  animation: wardaWheelShimmer 3.5s linear infinite;
+}
+
+@keyframes wardaWheelShimmer {
+  to {
+    background-position: 200% center;
+  }
+}
+
+.warda-wheel-subtitle {
+  margin: 0.3rem 0 0;
+  font-size: 0.85rem;
+  color: rgba(244, 232, 206, 0.82);
+}
+
+.warda-wheel-stage {
+  position: relative;
+  width: min(320px, 76vw);
+  height: min(320px, 76vw);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0.3rem 0;
+}
+
+.warda-wheel-pointer {
+  position: absolute;
+  top: -12px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  width: 0;
+  height: 0;
+  border-left: 14px solid transparent;
+  border-right: 14px solid transparent;
+  border-top: 26px solid #ffd700;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.85)) drop-shadow(0 0 8px rgba(255, 215, 0, 0.7));
+}
+
+.warda-wheel-pointer::after {
+  content: "";
+  position: absolute;
+  top: -28px;
+  left: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff5c0;
+  border: 2px solid #b68314;
+}
+
+.warda-wheel-rotor {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 5px rgba(212, 175, 55, 0.32),
+    0 12px 35px rgba(0, 0, 0, 0.85),
+    0 0 30px rgba(212, 175, 55, 0.25);
+  transition: transform 4.8s cubic-bezier(0.12, 0.85, 0.18, 1);
+  will-change: transform;
+}
+
+.warda-wheel-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.warda-wheel-spin-btn {
+  width: 100%;
+  max-width: 280px;
+  padding: 0.9rem 1.4rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 226, 138, 0.75);
+  background: linear-gradient(135deg, #f3ce68 0%, #d4af37 52%, #b5841b 100%);
+  color: #160f06;
+  font-family: "Cinzel", Georgia, serif;
+  font-weight: 800;
+  font-size: 1rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 8px 24px rgba(212, 175, 55, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.warda-wheel-spin-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 30px rgba(255, 215, 0, 0.48);
+  filter: brightness(1.06);
+}
+
+.warda-wheel-spin-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+/* Win State & Celebration */
+.warda-wheel-win-area {
+  position: relative;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  animation: wardaWinPop 0.55s cubic-bezier(0.22, 1.35, 0.36, 1);
+}
+
+@keyframes wardaWinPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.84) translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.warda-wheel-claim-btn {
+  width: 100%;
+  max-width: 320px;
+  padding: 0.95rem 1.35rem;
+  border-radius: 999px;
+  border: 1px solid #ffe799;
+  background: linear-gradient(135deg, #ffe07d 0%, #d4af37 55%, #b88214 100%);
+  color: #170f05;
+  font-family: "Cinzel", Georgia, serif;
+  font-weight: 800;
+  font-size: 0.95rem;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+  box-shadow: 0 0 28px rgba(255, 215, 0, 0.5);
+  animation: wardaClaimPulse 1.8s ease-in-out infinite;
+}
+
+@keyframes wardaClaimPulse {
+  0%,
+  100% {
+    box-shadow: 0 0 18px rgba(255, 215, 0, 0.42);
+  }
+  50% {
+    box-shadow: 0 0 34px rgba(255, 215, 0, 0.8);
+  }
+}
+
+.warda-wheel-win-card {
+  width: 100%;
+  padding: 0.95rem 1.1rem;
+  border-radius: 14px;
+  background: linear-gradient(145deg, rgba(212, 175, 55, 0.16), rgba(30, 21, 12, 0.92));
+  border: 1px solid rgba(255, 215, 0, 0.5);
+  box-shadow: 0 0 24px rgba(212, 175, 55, 0.22);
+}
+
+.warda-wheel-win-value {
+  font-family: "Cinzel", Georgia, serif;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #ffd700;
+  margin-bottom: 0.25rem;
+}
+
+.warda-wheel-win-note {
+  margin: 0;
+  font-size: 0.84rem;
+  line-height: 1.4;
+  color: #f3e6cc;
+}
+
+.warda-wheel-confetti {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.warda-wheel-confetti span {
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  width: 8px;
+  height: 12px;
+  border-radius: 2px;
+  background: var(--c, #ffd700);
+  animation: wardaConfettiBurst 1.6s cubic-bezier(0.15, 0.8, 0.3, 1) forwards;
+}
+
+@keyframes wardaConfettiBurst {
+  0% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(var(--tx, 0px), var(--ty, -120px)) rotate(var(--rot, 360deg)) scale(0.6);
+  }
+}
+
+.warda-wheel-error {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #ff9c9c;
+}
+
+@media (max-width: 480px) {
+  .warda-wheel-modal {
+    padding: 1.5rem 1rem 1.25rem;
+  }
+}

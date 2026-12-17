@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router";
 import WardaCharacter from "./WardaCharacter";
 import BookImage from "../common/BookImage";
+import CouponPrice from "../common/CouponPrice";
 import { useLanguage } from "../../context/languageContext";
 import { useCurrency } from "../../context/currencyContext";
 import { useConfirm, useAlert } from "../../context/ConfirmContext";
@@ -1092,7 +1093,7 @@ export default function WardaAssistant() {
                                     )}
                                     <div className="warda-book-card__price-row">
                                       <span className="warda-book-card__price">
-                                        {formatPrice(getDefaultPerfumeVolumeOption(book).price)}
+                                        <CouponPrice price={getDefaultPerfumeVolumeOption(book).price} />
                                       </span>
                                     </div>
 

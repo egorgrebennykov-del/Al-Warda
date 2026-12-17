@@ -698,7 +698,19 @@ import {
   revokeSessionFromRequest,
   signSessionToken,
 } from "./authGuard.js";
-import { validateCouponForCart, isTestOneCentCode } from "../utils/coupons.js";
+import {
+  normalizeCouponCodes,
+} from "../utils/coupons.js";
+import {
+  buildWheelSpinCookieHeader,
+  claimWheelCouponForUser,
+  clearWheelSpinCookieHeader,
+  createWheelSpinResult,
+  extractWheelSpinCookie,
+  fetchPersonalCouponsForUser,
+  redeemAppliedCoupons,
+  resolveAndValidateOrderCoupons,
+} from "./promoCouponsService.js";
 import {
   calculateDefaultRetailPriceEur,
   getMarketCountryForLanguage,
@@ -2537,6 +2549,16 @@ export default {
           }
 
           // 7. Issue standard signed HttpOnly alwarda_session cookie (preserves existing roles & status)
+          const wheelSpinToken = isNewGoogleUser ? extractWheelSpinCookie(request) : null;
+          if (wheelSpinToken) {
+            await claimWheelCouponForUser({
+              userId: userRow.id,
+              spinToken: wheelSpinToken,
+              env,
+              graphqlUrl,
+              adminSecret,
+            }).catch(() => {});
+          }
           const safeUser = {
             id: userRow.id,
             firstName: userRow.firstname || googleProfile.firstName || "",
@@ -2556,6 +2578,9 @@ export default {
             "Cache-Control": "no-store",
           });
           headers.append("Set-Cookie", clearOAuthCookie);
+          if (wheelSpinToken) {
+            headers.append("Set-Cookie", clearWheelSpinCookieHeader(isHttps));
+          }
           headers.append(
             "Set-Cookie",
             `alwarda_session=${encodeURIComponent(signedToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 60 * 60}${isHttps ? "; Secure" : ""}`,
@@ -2689,6 +2714,22 @@ export default {
             return jsonResponse({ error: "Could not create the account" }, 502);
           }
 
+          const wheelSpinToken =
+            String(body?.wheelSpinToken || "").trim() || extractWheelSpinCookie(request);
+          let claimedCoupon = null;
+          if (wheelSpinToken) {
+            const claimRes = await claimWheelCouponForUser({
+              userId: row.id,
+              spinToken: wheelSpinToken,
+              env,
+              graphqlUrl,
+              adminSecret,
+            }).catch(() => null);
+            if (claimRes?.claimed && claimRes.coupon) {
+              claimedCoupon = claimRes.coupon;
+            }
+          }
+
           const safeUser = {
             id: row.id,
             firstName: row.firstname || firstName,
@@ -2700,12 +2741,15 @@ export default {
           };
           const isHttps = new URL(request.url).protocol === "https:";
           const signedToken = await signSessionToken(safeUser, env);
-          const res = jsonResponse({ user: safeUser }, 201);
+          const res = jsonResponse({ user: safeUser, claimedCoupon }, 201);
           const headers = new Headers(res.headers);
           headers.append(
             "Set-Cookie",
             `alwarda_session=${encodeURIComponent(signedToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 60 * 60}${isHttps ? "; Secure" : ""}`,
           );
+          if (wheelSpinToken) {
+            headers.append("Set-Cookie", clearWheelSpinCookieHeader(isHttps));
+          }
           return new Response(res.body, { status: 201, headers });
         } catch {
           return jsonResponse({ error: "Could not create the account" }, 500);
@@ -3056,6 +3100,73 @@ export default {
           `user=; Path=/; SameSite=Lax; Max-Age=0${isHttps ? "; Secure" : ""}`,
         );
         return new Response(res.body, { status: 200, headers });
+      }
+
+      if (method === "POST" && pathname === "/api/promo/wheel/spin") {
+        try {
+          const result = await createWheelSpinResult({ env });
+          const isHttps = new URL(request.url).protocol === "https:";
+          const res = jsonResponse(result, 200);
+          const headers = new Headers(res.headers);
+          headers.append("Set-Cookie", buildWheelSpinCookieHeader(result.spinToken, isHttps));
+          return new Response(res.body, { status: 200, headers });
+        } catch {
+          return jsonResponse({ error: "Could not spin wheel" }, 500);
+        }
+      }
+
+      if (method === "POST" && pathname === "/api/promo/wheel/claim") {
+        const session = await getVerifiedSession(request, env);
+        if (!session?.uid) {
+          return jsonResponse({ error: "Unauthorized" }, 401);
+        }
+        const body = await request.json().catch(() => ({}));
+        const spinToken =
+          String(body?.wheelSpinToken || body?.spinToken || "").trim() ||
+          extractWheelSpinCookie(request);
+        if (!spinToken) {
+          return jsonResponse({ ok: true, claimed: false, reason: "no_token", coupon: null }, 200);
+        }
+        const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+        if (!graphqlUrl || !adminSecret) {
+          return jsonResponse({ error: "Service unavailable" }, 503);
+        }
+        const result = await claimWheelCouponForUser({
+          userId: session.uid,
+          spinToken,
+          env,
+          graphqlUrl,
+          adminSecret,
+        });
+        const isHttps = new URL(request.url).protocol === "https:";
+        const res = jsonResponse({ ok: true, ...result }, 200);
+        if (result.claimed || result.reason === "already_claimed" || result.reason === "invalid_or_expired_token") {
+          const headers = new Headers(res.headers);
+          headers.append("Set-Cookie", clearWheelSpinCookieHeader(isHttps));
+          return new Response(res.body, { status: 200, headers });
+        }
+        return res;
+      }
+
+      if (method === "GET" && pathname === "/api/my/coupons") {
+        const session = await getVerifiedSession(request, env);
+        if (!session?.uid) {
+          return jsonResponse({ error: "Unauthorized" }, 401);
+        }
+        const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
+        if (!graphqlUrl || !adminSecret) {
+          return jsonResponse({ error: "Service unavailable" }, 503);
+        }
+        const coupons = await fetchPersonalCouponsForUser({
+          graphqlUrl,
+          adminSecret,
+          userId: session.uid,
+        });
+        return jsonResponse({
+          ok: true,
+          serverNow: new Date().toISOString(),
+          coupons,
+        });
       }
 
       if (method === "POST" && pathname === "/api/prelaunch/notify") {
@@ -3440,7 +3551,7 @@ export default {
           const scopedIdemKey = idempotencyKey ? `${ownerScope}:${idempotencyKey}` : "";
           const payloadFingerprint = JSON.stringify({
             items: rawItems.map((i) => ({ id: String(i.id), q: Number(i.quantity) })),
-            couponCode: body.couponCode ? String(body.couponCode).trim().toUpperCase() : null,
+            couponCodes: normalizeCouponCodes(body.couponCodes, body.couponCode),
             paymentMethod,
           });
 
@@ -3599,67 +3710,32 @@ export default {
           });
           let shippingCost = Number((shippingQuote?.shippingCostEur ?? 0).toFixed(2));
 
-          // Server-side coupon validation (never trust frontend discount amount)
-          let couponDeduction = 0;
-          let appliedCouponSnapshot = null;
-          if (body.couponCode) {
-            const cleanCode = String(body.couponCode).trim().toUpperCase();
-            const couponRes = await fetch(graphqlUrl, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "x-hasura-admin-secret": adminSecret,
-              },
-              body: JSON.stringify({
-                query: `query LookupCoupon($code: String!) {
-                  coupons(where: { code: { _eq: $code } }, limit: 1) {
-                    id code name starts_at ends_at action
-                  }
-                }`,
-                variables: { code: cleanCode },
-              }),
-            });
-            const couponJson = couponRes.ok ? await couponRes.json().catch(() => null) : null;
-            const dbCoupon =
-              couponJson?.data?.coupons?.[0] ||
-              (isTestOneCentCode(cleanCode)
-                ? {
-                    id: "builtin-test-001",
-                    code: cleanCode,
-                    name: "Test €0.01",
-                    action: { type: "test_one_cent", applyToShipping: true, usageType: "unlimited" },
-                  }
-                : null);
-            const validation = validateCouponForCart({
-              coupon: dbCoupon,
-              itemsSubtotal,
-              shippingCost,
-              user: session
-                ? { id: session.uid, status: session.status, roles: session.roles }
-                : null,
-              language: "en",
-            });
-            if (!validation.valid) {
-              return jsonResponse({ error: validation.error || "Invalid coupon" }, 400);
-            }
-            if (validation.isTestOneCent) {
-              shippingCost = 0;
-              couponDeduction = Number(Math.max(0, itemsSubtotal - 0.01).toFixed(2));
-            } else if (validation.isFreeShipping) {
-              couponDeduction = shippingCost;
-              shippingCost = 0;
-            } else {
-              couponDeduction = Number((validation.deduction || 0).toFixed(2));
-            }
-            appliedCouponSnapshot = {
-              id: dbCoupon.id,
-              code: dbCoupon.code,
-              deductionEur: couponDeduction,
-              isFreeShipping: Boolean(validation.isFreeShipping),
-            };
+          // Server-side multi-coupon validation (never trust frontend discount amounts)
+          const couponResolution = await resolveAndValidateOrderCoupons({
+            graphqlUrl,
+            adminSecret,
+            couponCodes: body.couponCodes,
+            couponCode: body.couponCode,
+            itemsSubtotal,
+            shippingCost,
+            user: session
+              ? { id: session.uid, status: session.status, roles: session.roles }
+              : null,
+            language: body.locale || "en",
+          });
+          if (!couponResolution.ok) {
+            if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
+            return jsonResponse(
+              { error: couponResolution.error || "Invalid coupon" },
+              couponResolution.status || 400,
+            );
           }
+          shippingCost = couponResolution.effectiveShipping;
+          const couponDeduction = couponResolution.discount;
+          const appliedCouponSnapshot = couponResolution.snapshots[0] || null;
+          const appliedCouponsSnapshot = couponResolution.snapshots;
 
-          const finalTotal = Number(Math.max(0, itemsSubtotal + shippingCost - (appliedCouponSnapshot?.isFreeShipping ? 0 : couponDeduction)).toFixed(2));
+          const finalTotal = couponResolution.finalTotal;
           const orderNumber = `AW-${Math.floor(100000 + Math.random() * 900000)}`;
           const priceSnapshot = {
             currency: "EUR",
@@ -3699,6 +3775,7 @@ export default {
             delivery_service_name: verifiedDelivery.delivery_service_name,
             delivery_validation_status: verifiedDelivery.delivery_validation_status,
             coupon: appliedCouponSnapshot,
+            coupons: appliedCouponsSnapshot,
             priceSnapshot,
             consents: body.consents,
             idempotencyKey: idempotencyKey || null,
@@ -3731,6 +3808,15 @@ export default {
           if (!insertRes.ok) {
             if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
             return jsonResponse({ error: "Could not persist order" }, 502);
+          }
+
+          if (couponResolution.couponDocs.length > 0) {
+            await redeemAppliedCoupons({
+              graphqlUrl,
+              adminSecret,
+              coupons: couponResolution.couponDocs,
+              userId: session?.uid || null,
+            }).catch(() => {});
           }
 
           if (scopedIdemKey) {
@@ -4303,7 +4389,7 @@ export default {
           const scopedIdemKey = idempotencyKey ? `paypal:${ownerScope}:${idempotencyKey}` : "";
           const payloadFingerprint = JSON.stringify({
             items: rawItems.map((i) => ({ id: String(i.id), q: Number(i.quantity) })),
-            couponCode: body.couponCode ? String(body.couponCode).trim().toUpperCase() : null,
+            couponCodes: normalizeCouponCodes(body.couponCodes, body.couponCode),
             paymentMethod: "paypal",
           });
 
@@ -4427,68 +4513,31 @@ export default {
           });
           let shippingCost = Number((shippingQuote?.shippingCostEur ?? 0).toFixed(2));
 
-          let couponDeduction = 0;
-          let appliedCouponSnapshot = null;
-          if (body.couponCode) {
-            const cleanCode = String(body.couponCode).trim().toUpperCase();
-            const couponRes = await fetch(graphqlUrl, {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "x-hasura-admin-secret": adminSecret,
-              },
-              body: JSON.stringify({
-                query: `query LookupCoupon($code: String!) {
-                  coupons(where: { code: { _eq: $code } }, limit: 1) {
-                    id code name starts_at ends_at action
-                  }
-                }`,
-                variables: { code: cleanCode },
-              }),
-            });
-            const couponJson = couponRes.ok ? await couponRes.json().catch(() => null) : null;
-            const dbCoupon =
-              couponJson?.data?.coupons?.[0] ||
-              (isTestOneCentCode(cleanCode)
-                ? {
-                    id: "builtin-test-001",
-                    code: cleanCode,
-                    name: "Test €0.01",
-                    action: { type: "test_one_cent", applyToShipping: true, usageType: "unlimited" },
-                  }
-                : null);
-            const validation = validateCouponForCart({
-              coupon: dbCoupon,
-              itemsSubtotal,
-              shippingCost,
-              user: session
-                ? { id: session.uid, status: session.status, roles: session.roles }
-                : null,
-              language: "en",
-            });
-            if (!validation.valid) {
-              if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
-              return jsonResponse({ error: validation.error || "Invalid coupon" }, 400);
-            }
-            if (validation.isTestOneCent) {
-              shippingCost = 0;
-              couponDeduction = Number(Math.max(0, itemsSubtotal - 0.01).toFixed(2));
-            } else if (validation.isFreeShipping) {
-              couponDeduction = shippingCost;
-              shippingCost = 0;
-            } else {
-              couponDeduction = Number((validation.deduction || 0).toFixed(2));
-            }
-            appliedCouponSnapshot = {
-              id: dbCoupon.id,
-              code: dbCoupon.code,
-              deductionEur: couponDeduction,
-              isFreeShipping: Boolean(validation.isFreeShipping),
-            };
+          const couponResolution = await resolveAndValidateOrderCoupons({
+            graphqlUrl,
+            adminSecret,
+            couponCodes: body.couponCodes,
+            couponCode: body.couponCode,
+            itemsSubtotal,
+            shippingCost,
+            user: session
+              ? { id: session.uid, status: session.status, roles: session.roles }
+              : null,
+            language: body.locale || "en",
+          });
+          if (!couponResolution.ok) {
+            if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
+            return jsonResponse(
+              { error: couponResolution.error || "Invalid coupon" },
+              couponResolution.status || 400,
+            );
           }
-
-          const effectiveDiscount = appliedCouponSnapshot?.isFreeShipping ? 0 : couponDeduction;
-          const finalTotal = Number(Math.max(0, itemsSubtotal + shippingCost - effectiveDiscount).toFixed(2));
+          shippingCost = couponResolution.effectiveShipping;
+          const couponDeduction = couponResolution.discount;
+          const appliedCouponSnapshot = couponResolution.snapshots[0] || null;
+          const appliedCouponsSnapshot = couponResolution.snapshots;
+          const effectiveDiscount = couponDeduction;
+          const finalTotal = couponResolution.finalTotal;
           if (finalTotal <= 0) {
             if (scopedIdemKey) PROCESSED_ORDER_KEYS.delete(scopedIdemKey);
             return jsonResponse({ error: "PayPal order total must be greater than €0.00" }, 400);
@@ -4547,6 +4596,7 @@ export default {
             delivery_service_name: verifiedDelivery.delivery_service_name,
             delivery_validation_status: verifiedDelivery.delivery_validation_status,
             coupon: appliedCouponSnapshot,
+            coupons: appliedCouponsSnapshot,
             priceSnapshot,
             consents: body.consents,
             idempotencyKey: idempotencyKey || null,
@@ -4790,6 +4840,23 @@ export default {
           }
 
           PAYPAL_ORDER_CACHE.set(paypalOrderId, { ...cached, order: paidOrder });
+
+          if (paidOrder.paymentStatus === "payment_received") {
+            const usedCoupons =
+              Array.isArray(paidOrder.coupons) && paidOrder.coupons.length > 0
+                ? paidOrder.coupons
+                : paidOrder.coupon
+                  ? [paidOrder.coupon]
+                  : [];
+            if (usedCoupons.length > 0) {
+              await redeemAppliedCoupons({
+                graphqlUrl,
+                adminSecret,
+                coupons: usedCoupons,
+                userId: paidOrder.user_id || session?.uid || null,
+              }).catch(() => {});
+            }
+          }
 
           // Best-effort customer order confirmation email (never blocks or fails capture)
           const recipientEmail = session?.email || capture.payerEmail || "";

@@ -14,6 +14,7 @@ import { useCartState } from "../../hooks/useCartState";
 import { normalizeFavoritePerfumeId } from "../../../utils/favorites";
 import PerfumeCardMedia from "../common/PerfumeCardMedia";
 import FavoriteButton from "../common/FavoriteButton";
+import CouponPrice from "../common/CouponPrice";
 import "../common/ProductCardImages.css";
 import "./Favorites.css";
 
@@ -283,7 +284,7 @@ export default function Favorites() {
                       <strong className="favorites__price">
                         {unavailable
                           ? txt.outOfStock
-                          : formatPrice(Number(perfume.price || 0))}
+                          : <CouponPrice price={Number(perfume.price || 0)} />}
                       </strong>
                       {unavailable ? (
                         <button

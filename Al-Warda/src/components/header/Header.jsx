@@ -4,6 +4,7 @@ import { formatRoleName } from "../../../utils/auth";
 import { useLanguage } from "../../context/languageContext";
 import { useCurrency } from "../../context/currencyContext";
 import { useAuth } from "../../context/AuthContext";
+import { useUserCoupons } from "../../context/UserCouponsContext";
 import { useFavorites } from "../../context/FavoritesContext";
 import { useConfirm } from "../../context/ConfirmContext";
 import {
@@ -77,6 +78,7 @@ export default function Header({ theme, isLight, onSearch }) {
     roles: userRoles,
     logout: authLogout,
   } = useAuth();
+  const { activeCoupons } = useUserCoupons();
   const [isMessengerOpen, setIsMessengerOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const [adminUnreadCount, setAdminUnreadCount] = useState(0);
@@ -663,6 +665,44 @@ export default function Header({ theme, isLight, onSearch }) {
                         >
                           <CriticalIcon name="time-line" />
                           <span>{t("nav.currentOrders")}</span>
+                        </Link>
+                      </li>
+                      <li className="nav__profile-item" role="none">
+                        <Link
+                          to="/coupons"
+                          role="menuitem"
+                          onClick={() => setIsDropdownOpen(false)}
+                        >
+                          <CriticalIcon name="coupon-line" />
+                          <span>
+                            {language === "ru"
+                              ? "Мои купоны"
+                              : language === "bg"
+                                ? "Моите купони"
+                                : language === "ro"
+                                  ? "Cupoanele mele"
+                                  : language === "el"
+                                    ? "Τα κουπόνια μου"
+                                    : language === "hu"
+                                      ? "Kuponjaim"
+                                      : "My Coupons"}
+                          </span>
+                          {activeCoupons.length > 0 && (
+                            <span
+                              style={{
+                                marginLeft: "auto",
+                                padding: "0.1rem 0.45rem",
+                                borderRadius: "999px",
+                                fontSize: "0.72rem",
+                                fontWeight: 700,
+                                background: "rgba(212, 175, 55, 0.25)",
+                                border: "1px solid rgba(255, 215, 0, 0.5)",
+                                color: "#ffd700",
+                              }}
+                            >
+                              {activeCoupons.length}
+                            </span>
+                          )}
                         </Link>
                       </li>
                       <li className="nav__profile-divider" role="separator" />

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams, useSearchParams, useNavigate } from "react-router";
+import CouponPrice from "../common/CouponPrice";
 import {
   getPerfumeById,
   getPerfumeDetailsById,
@@ -1175,7 +1176,7 @@ export default function BookDetails() {
                         {formatVolume(opt.ml, language)}
                       </span>
                       <span className="warda-volume-pill__price">
-                        {formatPrice(opt.price)}
+                        <CouponPrice price={opt.price} showBadge={false} />
                       </span>
                     </button>
                   ))}
@@ -1185,7 +1186,7 @@ export default function BookDetails() {
 
             <div className="warda-details-price-row">
               <span className="warda-details-price">
-                {formatPrice(displayPrice)}
+                <CouponPrice price={displayPrice} />
               </span>
               <QogitaPriceBadge perfume={perfume} variant="details" />
               {perfume.inStock === false && (
