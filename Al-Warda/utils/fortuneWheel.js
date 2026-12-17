@@ -5,7 +5,7 @@
 
 export const WHEEL_CAMPAIGN_ID = "golden_wheel_welcome";
 export const WHEEL_COUPON_CODE_PREFIX = "SPIN-";
-export const WHEEL_COUPON_TTL_HOURS = 72;
+export const WHEEL_COUPON_TTL_HOURS = 24;
 export const WHEEL_COUPON_TTL_MS = WHEEL_COUPON_TTL_HOURS * 60 * 60 * 1000;
 // A spin result (signed token) can be claimed by registering within 7 days.
 export const WHEEL_SPIN_TOKEN_TTL_MS = 7 * 24 * 60 * 60 * 1000;

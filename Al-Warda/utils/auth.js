@@ -442,6 +442,9 @@ export async function resetPasswordByEmail(email, newPassword) {
     throw new Error(payload?.error || "Could not update password");
   }
   setUserCookie(payload.user);
+  try {
+    window?.localStorage?.removeItem("alwarda_wheel_spin_result");
+  } catch {}
   return payload.user;
 }
 
@@ -531,6 +534,9 @@ export async function register({
     }
   } catch {}
   setUserCookie(payload.user);
+  try {
+    window?.localStorage?.removeItem("alwarda_wheel_spin_result");
+  } catch {}
   return payload.user;
 }
 
@@ -550,6 +556,9 @@ export async function login(email, password) {
     throw new Error(payload?.error || "Invalid email or password");
   }
   setUserCookie(payload.user);
+  try {
+    window?.localStorage?.removeItem("alwarda_wheel_spin_result");
+  } catch {}
   return payload.user;
 }
 

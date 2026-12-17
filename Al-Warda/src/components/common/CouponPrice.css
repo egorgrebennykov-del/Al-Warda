@@ -1,8 +1,21 @@
 .warda-coupon-price {
   display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.28rem;
+}
+
+.warda-details-price .warda-coupon-price,
+.cart__price .warda-coupon-price,
+.cart__summary-amount .warda-coupon-price {
+  align-items: flex-start;
+}
+
+.warda-coupon-price__row {
+  display: inline-flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.42rem;
 }
 
 .warda-coupon-price__old {
@@ -20,15 +33,17 @@
 .warda-coupon-price__badge {
   display: inline-flex;
   align-items: center;
-  padding: 0.12rem 0.45rem;
+  justify-content: center;
+  padding: 0.18rem 0.6rem;
   border-radius: 999px;
   font-family: system-ui, -apple-system, sans-serif;
-  font-size: 0.66rem;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  background: rgba(212, 175, 55, 0.18);
-  border: 1px solid rgba(255, 215, 0, 0.48);
-  color: #ffe38e;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: linear-gradient(135deg, #ffe588 0%, #f7be38 55%, #dc9818 100%);
+  border: 1px solid #fff2b2;
+  color: #170f04;
   line-height: 1.25;
   text-shadow: none;
+  box-shadow: 0 2px 10px rgba(255, 200, 50, 0.45);
 }

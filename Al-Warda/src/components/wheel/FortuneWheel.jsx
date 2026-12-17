@@ -22,7 +22,7 @@ const WHEEL_COPY = {
     spinning: "Крутится...",
     registerToClaim: "Зарегистрироваться, чтобы забрать",
     winHeadline: (pct) => `Поздравляем! Ваш выигрыш: −${pct}%`,
-    winTtl: "Купон действует 72 часа с момента регистрации и применится автоматически.",
+    winTtl: "Купон действует 24 часа с момента регистрации и применится автоматически.",
     closeLabel: "Закрыть",
     error: "Не удалось запустить колесо. Попробуйте ещё раз.",
   },
@@ -34,7 +34,7 @@ const WHEEL_COPY = {
     spinning: "Spinning...",
     registerToClaim: "Register to Claim",
     winHeadline: (pct) => `Congratulations! You won −${pct}%`,
-    winTtl: "Your coupon is valid for 72 hours after registration and applies automatically.",
+    winTtl: "Your coupon is valid for 24 hours after registration and applies automatically.",
     closeLabel: "Close",
     error: "Could not spin the wheel right now. Please try again.",
   },
@@ -46,7 +46,7 @@ const WHEEL_COPY = {
     spinning: "Върти се...",
     registerToClaim: "Регистрирайте се, за да получите",
     winHeadline: (pct) => `Поздравления! Спечелихте −${pct}%`,
-    winTtl: "Купонът важи 72 часа след регистрацията и се прилага автоматично.",
+    winTtl: "Купонът важи 24 часа след регистрацията и се прилага автоматично.",
     closeLabel: "Затвори",
     error: "Възникна грешка при завъртането. Опитайте отново.",
   },
@@ -58,7 +58,7 @@ const WHEEL_COPY = {
     spinning: "Se învârte...",
     registerToClaim: "Înregistrează-te pentru a revendica",
     winHeadline: (pct) => `Felicitări! Ai câștigat −${pct}%`,
-    winTtl: "Cuponul este valabil 72 de ore după înregistrare și se aplică automat.",
+    winTtl: "Cuponul este valabil 24 de ore după înregistrare și se aplică automat.",
     closeLabel: "Închide",
     error: "Nu s-a putut învârti roata. Încearcă din nou.",
   },
@@ -70,7 +70,7 @@ const WHEEL_COPY = {
     spinning: "Περιστρέφεται...",
     registerToClaim: "Εγγραφείτε για να το λάβετε",
     winHeadline: (pct) => `Συγχαρητήρια! Κερδίσατε −${pct}%`,
-    winTtl: "Το κουπόνι ισχύει για 72 ώρες μετά την εγγραφή και εφαρμόζεται αυτόματα.",
+    winTtl: "Το κουπόνι ισχύει για 24 ώρες μετά την εγγραφή και εφαρμόζεται αυτόματα.",
     closeLabel: "Κλείσιμο",
     error: "Δεν ήταν δυνατή η περιστροφή. Δοκιμάστε ξανά.",
   },
@@ -82,7 +82,7 @@ const WHEEL_COPY = {
     spinning: "Pörög...",
     registerToClaim: "Regisztráljon az átvételhez",
     winHeadline: (pct) => `Gratulálunk! Nyereménye: −${pct}%`,
-    winTtl: "A kupon a regisztrációtól számított 72 óráig érvényes, és automatikusan aktiválódik.",
+    winTtl: "A kupon a regisztrációtól számított 24 óráig érvényes, és automatikusan aktiválódik.",
     closeLabel: "Bezárás",
     error: "Nem sikerült megpörgetni a kereket. Próbálja újra.",
   },
@@ -155,6 +155,15 @@ export default function FortuneWheel() {
   const spinTimerRef = useRef(null);
 
   const isAuthPage = /^\/(login|sign-up|join)(?:\/|$)/i.test(location.pathname || "");
+  const isWheelVisible = isOpen && !isLoggedIn && !isAuthPage;
+
+  useEffect(() => {
+    if (typeof document === "undefined") return undefined;
+    document.body.classList.toggle("warda-wheel-open", isWheelVisible);
+    return () => {
+      document.body.classList.remove("warda-wheel-open");
+    };
+  }, [isWheelVisible]);
 
   useEffect(() => {
     if (authLoading || isLoggedIn || isAuthPage) {
@@ -245,7 +254,7 @@ export default function FortuneWheel() {
     navigate("/sign-up");
   };
 
-  if (!isOpen || isLoggedIn || isAuthPage) return null;
+  if (!isWheelVisible) return null;
 
   return (
     <div

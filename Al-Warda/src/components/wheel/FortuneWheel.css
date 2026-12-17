@@ -1,3 +1,7 @@
+body.warda-wheel-open .warda-assistant-root {
+  display: none !important;
+}
+
 .warda-wheel-overlay {
   position: fixed;
   inset: 0;
@@ -5,7 +9,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 1rem;
+  padding: clamp(0.5rem, 1.5vh, 1rem);
   background: rgba(6, 4, 3, 0.72);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
@@ -24,10 +28,10 @@
 .warda-wheel-modal {
   position: relative;
   width: 100%;
-  max-width: 470px;
-  max-height: 94vh;
+  max-width: 450px;
+  max-height: 96vh;
   overflow-y: auto;
-  padding: 1.85rem 1.4rem 1.55rem;
+  padding: clamp(0.95rem, 2.2vh, 1.45rem) clamp(0.95rem, 2.5vw, 1.35rem) clamp(0.9rem, 2vh, 1.3rem);
   border-radius: 22px;
   background: radial-gradient(circle at 50% 0%, rgba(56, 38, 16, 0.96), rgba(14, 10, 7, 0.97) 70%);
   border: 1px solid rgba(212, 175, 55, 0.45);
@@ -40,7 +44,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.85rem;
+  gap: clamp(0.42rem, 1.1vh, 0.72rem);
 }
 
 .warda-wheel-close {
@@ -75,25 +79,25 @@
 
 .warda-wheel-badge {
   display: inline-block;
-  font-size: 0.7rem;
+  font-size: 0.66rem;
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.15em;
   text-transform: uppercase;
-  padding: 0.25rem 0.75rem;
+  padding: 0.2rem 0.65rem;
   border-radius: 999px;
   background: linear-gradient(90deg, rgba(212, 175, 55, 0.2), rgba(255, 215, 0, 0.32), rgba(212, 175, 55, 0.2));
   border: 1px solid rgba(255, 215, 0, 0.5);
   color: #ffe28a;
-  margin-bottom: 0.45rem;
+  margin-bottom: 0.28rem;
 }
 
 .warda-wheel-title {
   margin: 0;
   font-family: "Cinzel", Georgia, serif;
-  font-size: clamp(1.28rem, 3.8vw, 1.65rem);
+  font-size: clamp(1.08rem, 2.7vh, 1.5rem);
   font-weight: 800;
   letter-spacing: 0.05em;
-  line-height: 1.18;
+  line-height: 1.15;
   background: linear-gradient(120deg, #fff2bf 0%, #ffd700 35%, #ffb700 65%, #fff5cc 100%);
   background-size: 200% auto;
   -webkit-background-clip: text;
@@ -110,19 +114,21 @@
 }
 
 .warda-wheel-subtitle {
-  margin: 0.3rem 0 0;
-  font-size: 0.85rem;
+  margin: 0.2rem 0 0;
+  font-size: clamp(0.75rem, 1.55vh, 0.84rem);
+  line-height: 1.3;
   color: rgba(244, 232, 206, 0.82);
 }
 
 .warda-wheel-stage {
   position: relative;
-  width: min(320px, 76vw);
-  height: min(320px, 76vw);
+  width: clamp(195px, min(41vh, 68vw), 285px);
+  height: clamp(195px, min(41vh, 68vw), 285px);
   display: flex;
   align-items: center;
   justify-content: center;
-  margin: 0.3rem 0;
+  margin: 0.15rem 0;
+  flex-shrink: 0;
 }
 
 .warda-wheel-pointer {
@@ -171,15 +177,15 @@
 
 .warda-wheel-spin-btn {
   width: 100%;
-  max-width: 280px;
-  padding: 0.9rem 1.4rem;
+  max-width: 270px;
+  padding: clamp(0.68rem, 1.6vh, 0.85rem) 1.3rem;
   border-radius: 999px;
   border: 1px solid rgba(255, 226, 138, 0.75);
   background: linear-gradient(135deg, #f3ce68 0%, #d4af37 52%, #b5841b 100%);
   color: #160f06;
   font-family: "Cinzel", Georgia, serif;
   font-weight: 800;
-  font-size: 1rem;
+  font-size: clamp(0.88rem, 1.8vh, 0.98rem);
   letter-spacing: 0.08em;
   text-transform: uppercase;
   cursor: pointer;
@@ -205,7 +211,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 0.7rem;
+  gap: 0.48rem;
   animation: wardaWinPop 0.55s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
 
@@ -222,15 +228,15 @@
 
 .warda-wheel-claim-btn {
   width: 100%;
-  max-width: 320px;
-  padding: 0.95rem 1.35rem;
+  max-width: 310px;
+  padding: clamp(0.68rem, 1.6vh, 0.86rem) 1.2rem;
   border-radius: 999px;
   border: 1px solid #ffe799;
   background: linear-gradient(135deg, #ffe07d 0%, #d4af37 55%, #b88214 100%);
   color: #170f05;
   font-family: "Cinzel", Georgia, serif;
   font-weight: 800;
-  font-size: 0.95rem;
+  font-size: clamp(0.82rem, 1.7vh, 0.92rem);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   cursor: pointer;
@@ -250,7 +256,7 @@
 
 .warda-wheel-win-card {
   width: 100%;
-  padding: 0.95rem 1.1rem;
+  padding: clamp(0.55rem, 1.3vh, 0.78rem) 0.95rem;
   border-radius: 14px;
   background: linear-gradient(145deg, rgba(212, 175, 55, 0.16), rgba(30, 21, 12, 0.92));
   border: 1px solid rgba(255, 215, 0, 0.5);
@@ -259,16 +265,16 @@
 
 .warda-wheel-win-value {
   font-family: "Cinzel", Georgia, serif;
-  font-size: 1.45rem;
+  font-size: clamp(1.08rem, 2.3vh, 1.32rem);
   font-weight: 800;
   color: #ffd700;
-  margin-bottom: 0.25rem;
+  margin-bottom: 0.18rem;
 }
 
 .warda-wheel-win-note {
   margin: 0;
-  font-size: 0.84rem;
-  line-height: 1.4;
+  font-size: clamp(0.74rem, 1.5vh, 0.82rem);
+  line-height: 1.32;
   color: #f3e6cc;
 }
 

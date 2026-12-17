@@ -11,7 +11,11 @@ import {
   WHEEL_SEGMENTS,
 } from "../utils/fortuneWheel.js";
 import { applyCouponsToCart, normalizeCouponCodes } from "../utils/coupons.js";
-import { signWheelSpinToken, verifyWheelSpinToken } from "../server/promoCouponsService.js";
+import {
+  isNewlyRegisteredUser,
+  signWheelSpinToken,
+  verifyWheelSpinToken,
+} from "../server/promoCouponsService.js";
 
 test("WHEEL_SEGMENTS has 5x -10%, 3x -15%, 2x -20%, 1x -25%", () => {
   const counts = WHEEL_SEGMENTS.reduce((acc, pct) => {
@@ -23,8 +27,8 @@ test("WHEEL_SEGMENTS has 5x -10%, 3x -15%, 2x -20%, 1x -25%", () => {
   assert.equal(counts[15], 3);
   assert.equal(counts[20], 2);
   assert.equal(counts[25], 1);
-  assert.equal(WHEEL_COUPON_TTL_HOURS, 72);
-  assert.equal(WHEEL_COUPON_TTL_MS, 72 * 60 * 60 * 1000);
+  assert.equal(WHEEL_COUPON_TTL_HOURS, 24);
+  assert.equal(WHEEL_COUPON_TTL_MS, 24 * 60 * 60 * 1000);
 });
 
 test("computeWheelRotation lands pointer accurately on target segment", () => {
@@ -134,4 +138,41 @@ test("personal coupon status expires after 72h and hides from price display", ()
   assert.equal(isPriceAffectingCoupon(expiredCoupon, "u1", now), false);
 
   assert.deepEqual(normalizeCouponCodes([" a ", "b", "A"], "c"), ["A", "B", "C"]);
+});
+
+test("isNewlyRegisteredUser allows only freshly created accounts and rejects existing ones", async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    // Existing account created 2 hours ago -> rejected
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          data: {
+            app_user: [{ id: "u-old", created_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString() }],
+          },
+        }),
+        { status: 200 },
+      );
+    assert.equal(
+      await isNewlyRegisteredUser({ graphqlUrl: "https://example.test/v1", adminSecret: "sec", userId: "u-old" }),
+      false,
+    );
+
+    // Fresh account created 15 seconds ago -> allowed
+    globalThis.fetch = async () =>
+      new Response(
+        JSON.stringify({
+          data: {
+            app_user: [{ id: "u-new", created_at: new Date(Date.now() - 15_000).toISOString() }],
+          },
+        }),
+        { status: 200 },
+      );
+    assert.equal(
+      await isNewlyRegisteredUser({ graphqlUrl: "https://example.test/v1", adminSecret: "sec", userId: "u-new" }),
+      true,
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });

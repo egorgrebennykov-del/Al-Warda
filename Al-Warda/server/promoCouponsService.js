@@ -168,6 +168,38 @@ export async function fetchPersonalCouponsForUser({
     }));
 }
 
+export async function isNewlyRegisteredUser({
+  graphqlUrl,
+  adminSecret,
+  userId,
+  maxAgeMs = 10 * 60 * 1000,
+}) {
+  if (!graphqlUrl || !adminSecret || !userId) return false;
+  try {
+    const res = await fetch(graphqlUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-hasura-admin-secret": adminSecret,
+      },
+      body: JSON.stringify({
+        query: `query CheckUserCreatedAt($id: uuid!) {
+          app_user(where: { id: { _eq: $id } }, limit: 1) { id created_at }
+        }`,
+        variables: { id: userId },
+      }),
+    });
+    if (!res.ok) return false;
+    const json = await res.json().catch(() => null);
+    const createdAt = json?.data?.app_user?.[0]?.created_at;
+    if (!createdAt) return false;
+    const ageMs = Date.now() - new Date(createdAt).getTime();
+    return Number.isFinite(ageMs) && ageMs >= -60_000 && ageMs <= maxAgeMs;
+  } catch {
+    return false;
+  }
+}
+
 export async function claimWheelCouponForUser({
   userId,
   spinToken,

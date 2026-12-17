@@ -708,6 +708,7 @@ import {
   createWheelSpinResult,
   extractWheelSpinCookie,
   fetchPersonalCouponsForUser,
+  isNewlyRegisteredUser,
   redeemAppliedCoupons,
   resolveAndValidateOrderCoupons,
 } from "./promoCouponsService.js";
@@ -2549,6 +2550,7 @@ export default {
           }
 
           // 7. Issue standard signed HttpOnly alwarda_session cookie (preserves existing roles & status)
+          const hasWheelCookie = Boolean(extractWheelSpinCookie(request));
           const wheelSpinToken = isNewGoogleUser ? extractWheelSpinCookie(request) : null;
           if (wheelSpinToken) {
             await claimWheelCouponForUser({
@@ -2578,7 +2580,7 @@ export default {
             "Cache-Control": "no-store",
           });
           headers.append("Set-Cookie", clearOAuthCookie);
-          if (wheelSpinToken) {
+          if (hasWheelCookie) {
             headers.append("Set-Cookie", clearWheelSpinCookieHeader(isHttps));
           }
           headers.append(
@@ -2830,6 +2832,9 @@ export default {
             "Set-Cookie",
             `alwarda_session=${encodeURIComponent(signedToken)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${7 * 24 * 60 * 60}${isHttps ? "; Secure" : ""}`,
           );
+          if (extractWheelSpinCookie(request)) {
+            headers.append("Set-Cookie", clearWheelSpinCookieHeader(isHttps));
+          }
           return new Response(res.body, { status: 200, headers });
         } catch {
           return jsonResponse({ error: "Could not update password" }, 500);
@@ -3130,6 +3135,21 @@ export default {
         const { graphqlUrl, adminSecret } = resolveNhostConfig(env);
         if (!graphqlUrl || !adminSecret) {
           return jsonResponse({ error: "Service unavailable" }, 503);
+        }
+        const isFreshRegistration = await isNewlyRegisteredUser({
+          graphqlUrl,
+          adminSecret,
+          userId: session.uid,
+        });
+        if (!isFreshRegistration) {
+          const isHttps = new URL(request.url).protocol === "https:";
+          const res = jsonResponse(
+            { ok: true, claimed: false, reason: "registration_required", coupon: null },
+            200,
+          );
+          const headers = new Headers(res.headers);
+          headers.append("Set-Cookie", clearWheelSpinCookieHeader(isHttps));
+          return new Response(res.body, { status: 200, headers });
         }
         const result = await claimWheelCouponForUser({
           userId: session.uid,

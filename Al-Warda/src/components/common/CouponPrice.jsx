@@ -26,8 +26,10 @@ export default function CouponPrice({ price, showBadge = true, className = "" })
 
   return (
     <span className={`warda-coupon-price ${className}`.trim()}>
-      <span className="warda-coupon-price__old">{formatPrice(originalPrice)}</span>
-      <span className="warda-coupon-price__new">{formatPrice(finalPrice)}</span>
+      <span className="warda-coupon-price__row">
+        <span className="warda-coupon-price__old">{formatPrice(originalPrice)}</span>
+        <span className="warda-coupon-price__new">{formatPrice(finalPrice)}</span>
+      </span>
       {showBadge && <span className="warda-coupon-price__badge">{badgeText}</span>}
     </span>
   );

@@ -43,21 +43,8 @@ export function UserCouponsProvider({ children }) {
     }
     setLoading(true);
     try {
-      // If a guest spin token is still in localStorage (e.g. after Google OAuth signup), claim it now.
       try {
-        const raw = window.localStorage.getItem(WHEEL_SPIN_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (parsed?.spinToken) {
-            await fetch("/api/promo/wheel/claim", {
-              method: "POST",
-              credentials: "same-origin",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ wheelSpinToken: parsed.spinToken }),
-            }).catch(() => {});
-          }
-          window.localStorage.removeItem(WHEEL_SPIN_STORAGE_KEY);
-        }
+        window.localStorage.removeItem(WHEEL_SPIN_STORAGE_KEY);
       } catch {}
 
       const res = await fetch("/api/my/coupons", {
