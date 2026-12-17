@@ -27,11 +27,11 @@
       "nameHu": "Román lej",
       "rate": 5.3487,
       "lastSyncRate": 5.3487,
-      "lastChecked": "2026-12-16T14:10:01.044Z",
+      "lastChecked": "2026-12-17T09:32:16.858Z",
       "decimals": 2,
       "symbolPosition": "after",
-      "latestObservedRate": 5.3463,
-      "observationDate": "2026-12-15",
+      "latestObservedRate": 5.3471,
+      "observationDate": "2026-12-16",
       "lastSyncDate": "2026-12-14T18:57:47.944Z"
     },
     "HUF": {
@@ -43,7 +43,7 @@
       "nameHu": "Magyar forint",
       "rate": 368.15,
       "lastSyncRate": 368.15,
-      "lastChecked": "2026-12-16T13:51:23.754Z",
+      "lastChecked": "2026-12-17T09:03:22.989Z",
       "decimals": 0,
       "symbolPosition": "after",
       "latestObservedRate": 368.45,
