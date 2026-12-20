@@ -5431,7 +5431,7 @@ export default {
           }
           applySecurityHeaders(headers, { includeCsp: isHtml });
 
-          if (!isHtml) {
+          if (!isHtml || /^\/google[a-f0-9]+\.html$/i.test(pathname)) {
             return new Response(response.body, {
               status: response.status,
               statusText: response.statusText,
