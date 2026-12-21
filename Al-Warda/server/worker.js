@@ -5312,6 +5312,20 @@ export default {
         if (generatedRes) return generatedRes;
       }
 
+      // Google Search Console verification file
+      if ((method === "GET" || method === "HEAD") && pathname === "/google65cfee19b39234a3.html") {
+        return new Response(
+          method === "HEAD" ? null : "google-site-verification: google65cfee19b39234a3.html",
+          {
+            status: 200,
+            headers: {
+              "Content-Type": "text/html; charset=utf-8",
+              "Cache-Control": "no-store",
+            },
+          },
+        );
+      }
+
       // SEO: /robots.txt (never SPA fallback)
       if ((method === "GET" || method === "HEAD") && pathname === "/robots.txt") {
         const headers = new Headers({
