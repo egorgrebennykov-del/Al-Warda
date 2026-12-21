@@ -3,9 +3,9 @@
   "rates": {
     "EUR": 1,
     "RON": 5.3487,
-    "HUF": 368.15
+    "HUF": 365.7
   },
-  "lastUpdated": "2026-12-14T18:57:47.944Z",
+  "lastUpdated": "2026-12-21T09:54:22.126Z",
   "currencies": {
     "EUR": {
       "code": "EUR",
@@ -41,14 +41,14 @@
       "nameRu": "Венгерский форинт",
       "nameEn": "Hungarian Forint",
       "nameHu": "Magyar forint",
-      "rate": 368.15,
-      "lastSyncRate": 368.15,
-      "lastChecked": "2026-12-20T08:53:24.059Z",
+      "rate": 365.7,
+      "lastSyncRate": 365.7,
+      "lastChecked": "2026-12-21T09:54:22.126Z",
       "decimals": 0,
       "symbolPosition": "after",
       "latestObservedRate": 365.7,
       "observationDate": "2026-12-18",
-      "lastSyncDate": "2026-12-14T18:12:26.510Z"
+      "lastSyncDate": "2026-12-21T09:54:22.126Z"
     }
   }
 }
