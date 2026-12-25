@@ -43,11 +43,11 @@
       "nameHu": "Magyar forint",
       "rate": 365.7,
       "lastSyncRate": 365.7,
-      "lastChecked": "2026-12-24T09:39:11.527Z",
+      "lastChecked": "2026-12-25T09:41:49.680Z",
       "decimals": 0,
       "symbolPosition": "after",
-      "latestObservedRate": 366.83,
-      "observationDate": "2026-12-23",
+      "latestObservedRate": 365.58,
+      "observationDate": "2026-12-24",
       "lastSyncDate": "2026-12-21T09:54:22.126Z"
     }
   }
